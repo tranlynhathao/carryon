@@ -24,13 +24,13 @@ class CorruptError(ValueError):
     """Stored data that is not what was saved."""
 
 
-def _compress(data: bytes) -> bytes:
+def compress(data: bytes) -> bytes:
     if not hasattr(_local, "compressor"):  # one per thread: they must not be shared
         _local.compressor = zstandard.ZstdCompressor(level=LEVEL)
     return bytes(_local.compressor.compress(data))
 
 
-def _decompress(data: bytes | memoryview, limit: int) -> bytes:
+def decompress(data: bytes | memoryview, limit: int) -> bytes:
     if not hasattr(_local, "decompressor"):
         _local.decompressor = zstandard.ZstdDecompressor()
     size = zstandard.frame_content_size(data)
@@ -46,7 +46,7 @@ def build(chunks: Iterable[tuple[bytes, bytes]]) -> Pack:
     waiting: list[tuple[bytes, int, int]] = []
 
     def close() -> None:
-        packed = _compress(bytes(frame))
+        packed = compress(bytes(frame))
         placed.extend((i, len(body), len(packed), offset, size) for i, offset, size in waiting)
         body.extend(packed)
         frame.clear()
@@ -66,7 +66,7 @@ def build(chunks: Iterable[tuple[bytes, bytes]]) -> Pack:
 def unpack(frame: bytes | memoryview, chunks: dict[bytes, Place]) -> Iterator[tuple[bytes, bytes]]:
     """The chunks of one frame, each checked against its id."""
     needed = max(p.offset + p.size for p in chunks.values())
-    data = _decompress(frame, max(FRAME, needed))
+    data = decompress(frame, max(FRAME, needed))
     for chunk, place in chunks.items():
         part = data[place.offset : place.offset + place.size]
         if digest(part) != chunk:

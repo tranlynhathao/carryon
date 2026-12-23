@@ -1,0 +1,202 @@
+"""What is stored where, in Postgres."""
+
+from __future__ import annotations
+
+import hashlib
+import uuid
+from collections.abc import Collection
+from datetime import timedelta
+from importlib import resources
+
+from psycopg import errors
+from psycopg_pool import ConnectionPool
+
+from .remote import MissingChunksError, Place
+from .tree import Manifest
+from .wire import NewPack, SnapshotInfo
+
+
+class UnknownObjectError(LookupError):
+    """An upload that was not asked for, or is registered already."""
+
+
+class Catalog:
+    def __init__(self, pool: ConnectionPool) -> None:
+        self.pool = pool
+
+    def migrate(self) -> None:
+        with self.pool.connection() as db:
+            db.execute("SELECT pg_advisory_xact_lock(7261)")  # servers may start together
+            db.execute(resources.files("carryon").joinpath("schema.sql").read_bytes())
+
+    def add_tenant(self, key: str) -> None:
+        with self.pool.connection() as db:
+            db.execute(
+                "INSERT INTO tenants (key_hash) VALUES (%s) ON CONFLICT DO NOTHING", (_hash(key),)
+            )
+
+    def tenant(self, key: str) -> int | None:
+        with self.pool.connection() as db:
+            row = db.execute("SELECT id FROM tenants WHERE key_hash = %s", (_hash(key),)).fetchone()
+        return row[0] if row else None
+
+    def missing(self, tenant: int, chunks: Collection[bytes]) -> set[bytes]:
+        with self.pool.connection() as db:
+            known = db.execute(
+                "SELECT id FROM chunks WHERE tenant = %s AND id = ANY(%s)", (tenant, list(chunks))
+            )
+            return set(chunks) - {row[0] for row in known}
+
+    def start_uploads(self, tenant: int, count: int) -> list[str]:
+        objects = [f"{tenant}/packs/{uuid.uuid4().hex}" for _ in range(count)]
+        with self.pool.connection() as db:
+            db.execute(
+                "INSERT INTO uploads (object, tenant) SELECT unnest(%s::text[]), %s",
+                (objects, tenant),
+            )
+        return objects
+
+    def expect(self, tenant: int, object_: str) -> None:
+        """Note an object the server is about to write, so that it is removed if that fails."""
+        with self.pool.connection() as db:
+            db.execute("INSERT INTO uploads (object, tenant) VALUES (%s, %s)", (object_, tenant))
+
+    def add_pack(self, tenant: int, pack: NewPack) -> None:
+        """Make an uploaded pack known. Doing it twice changes nothing."""
+        with self.pool.connection() as db:
+            started = db.execute(
+                "DELETE FROM uploads WHERE object = %s AND tenant = %s", (pack.object, tenant)
+            )
+            if not started.rowcount:
+                known = db.execute(
+                    "SELECT 1 FROM packs WHERE object = %s AND tenant = %s", (pack.object, tenant)
+                )
+                if known.fetchone():
+                    return
+                raise UnknownObjectError(pack.object)
+            added = db.execute(
+                "INSERT INTO packs (tenant, id, object, size) VALUES (%s, %s, %s, %s)"
+                " ON CONFLICT DO NOTHING",
+                (tenant, pack.id, pack.object, pack.size),
+            )
+            if not added.rowcount:  # the same bytes came twice, so the second object is not needed
+                db.execute("INSERT INTO garbage VALUES (%s)", (pack.object,))
+                return
+            places = pack.places.items()
+            db.execute(
+                "INSERT INTO chunks"
+                " SELECT %s, id, %s, frame_start, frame_length, chunk_offset, size"
+                " FROM unnest(%s::bytea[], %s::int[], %s::int[], %s::int[], %s::int[])"
+                " AS new (id, frame_start, frame_length, chunk_offset, size)"
+                " ORDER BY id ON CONFLICT DO NOTHING",  # one order, so that two cannot deadlock
+                (
+                    tenant,
+                    pack.id,
+                    [chunk for chunk, _ in places],
+                    [p.start for _, p in places],
+                    [p.length for _, p in places],
+                    [p.offset for _, p in places],
+                    [p.size for _, p in places],
+                ),
+            )
+
+    def locate(
+        self, tenant: int, chunks: Collection[bytes]
+    ) -> tuple[dict[bytes, Place], dict[bytes, str]]:
+        """The place of each chunk, and the object of each pack."""
+        with self.pool.connection() as db:
+            rows = db.execute(
+                "SELECT c.id, c.pack, frame_start, frame_length, chunk_offset, c.size, p.object"
+                " FROM chunks c JOIN packs p ON p.tenant = c.tenant AND p.id = c.pack"
+                " WHERE c.tenant = %s AND c.id = ANY(%s)",
+                (tenant, list(chunks)),
+            ).fetchall()
+        places = {row[0]: Place(*row[1:6]) for row in rows}
+        if lost := set(chunks) - places.keys():
+            raise MissingChunksError(lost)
+        return places, {row[1]: row[6] for row in rows}
+
+    def commit(
+        self, tenant: int, workspace: str, snapshot: str, manifest: Manifest, object_: str
+    ) -> None:
+        """Add a snapshot. When it is there already, `object_` stays an upload nobody finished."""
+        chunks = {chunk for file in manifest.files() for chunk in file.chunks}
+        try:
+            with self.pool.connection() as db:
+                rows = db.execute(
+                    "SELECT id, pack FROM chunks WHERE tenant = %s AND id = ANY(%s)",
+                    (tenant, list(chunks)),
+                ).fetchall()
+                if lost := chunks - {row[0] for row in rows}:
+                    raise MissingChunksError(lost)
+                files = [f.size for f in manifest.files()]
+                added = db.execute(
+                    "INSERT INTO snapshots (tenant, id, workspace, object, files, bytes)"
+                    " VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT (tenant, id) DO NOTHING",
+                    (tenant, snapshot, workspace, object_, len(files), sum(files)),
+                )
+                if added.rowcount:
+                    db.execute("DELETE FROM uploads WHERE object = %s", (object_,))
+                    db.execute(
+                        "INSERT INTO snapshot_packs SELECT %s, %s, unnest(%s::bytea[])",
+                        (tenant, snapshot, sorted({row[1] for row in rows})),
+                    )
+        except errors.ForeignKeyViolation as e:  # a pack was collected at the same moment
+            raise MissingChunksError(chunks) from e
+
+    def manifest(self, tenant: int, snapshot: str) -> str | None:
+        with self.pool.connection() as db:
+            row = db.execute(
+                "SELECT object FROM snapshots WHERE tenant = %s AND id = %s", (tenant, snapshot)
+            ).fetchone()
+        return row[0] if row else None
+
+    def snapshots(self, tenant: int, workspace: str) -> list[SnapshotInfo]:
+        with self.pool.connection() as db:
+            rows = db.execute(
+                "SELECT id, files, bytes, extract(epoch FROM created_at)::float8 FROM snapshots"
+                " WHERE tenant = %s AND workspace = %s ORDER BY created_at DESC LIMIT 1000",
+                (tenant, workspace),
+            )
+            return [SnapshotInfo(*row) for row in rows]
+
+    def delete(self, tenant: int, snapshot: str) -> bool:
+        with self.pool.connection() as db:
+            row = db.execute(
+                "DELETE FROM snapshots WHERE tenant = %s AND id = %s RETURNING object",
+                (tenant, snapshot),
+            ).fetchone()
+            if row:
+                db.execute("INSERT INTO garbage VALUES (%s)", row)
+        return row is not None
+
+    def collect(self, older_than: timedelta) -> list[str]:
+        """Forget packs that no snapshot needs and uploads nobody finished.
+
+        Returns the objects to remove. A pack is safe for `older_than` after its upload. That has to
+        be longer than any save takes, because its snapshot is only committed at the end.
+        """
+        try:
+            with self.pool.connection() as db:
+                db.execute(
+                    "WITH dead AS (DELETE FROM packs p WHERE created_at < now() - %(age)s"
+                    "  AND NOT EXISTS (SELECT FROM snapshot_packs s"
+                    "                  WHERE s.tenant = p.tenant AND s.pack = p.id)"
+                    "  RETURNING object),"
+                    " stale AS (DELETE FROM uploads WHERE created_at < now() - %(age)s"
+                    "  RETURNING object)"
+                    " INSERT INTO garbage SELECT object FROM dead UNION SELECT object FROM stale",
+                    {"age": older_than},
+                )
+        except errors.ForeignKeyViolation:
+            pass  # a snapshot took one of the packs just now: nothing was removed, try next time
+        with self.pool.connection() as db:
+            return [row[0] for row in db.execute("SELECT object FROM garbage LIMIT 1000")]
+
+    def removed(self, objects: list[str]) -> None:
+        with self.pool.connection() as db:
+            db.execute("DELETE FROM garbage WHERE object = ANY(%s)", (objects,))
+
+
+def _hash(key: str) -> bytes:
+    return hashlib.sha256(key.encode()).digest()

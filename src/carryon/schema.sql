@@ -1,0 +1,61 @@
+CREATE TABLE IF NOT EXISTS tenants (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  key_hash bytea NOT NULL UNIQUE
+);
+
+-- Objects a client may be writing right now. One that is never registered is garbage later.
+CREATE TABLE IF NOT EXISTS uploads (
+  object text PRIMARY KEY,
+  tenant bigint NOT NULL REFERENCES tenants,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- The object's name is new for every upload: removing an old pack can never remove a new one
+-- that holds the same bytes.
+CREATE TABLE IF NOT EXISTS packs (
+  tenant bigint NOT NULL REFERENCES tenants,
+  id bytea NOT NULL,
+  object text NOT NULL UNIQUE,
+  size bigint NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant, id)
+);
+
+-- Known per tenant only: whether a chunk is stored must not tell one tenant about another.
+CREATE TABLE IF NOT EXISTS chunks (
+  tenant bigint NOT NULL,
+  id bytea NOT NULL,
+  pack bytea NOT NULL,
+  frame_start integer NOT NULL,
+  frame_length integer NOT NULL,
+  chunk_offset integer NOT NULL,
+  size integer NOT NULL,
+  PRIMARY KEY (tenant, id),
+  FOREIGN KEY (tenant, pack) REFERENCES packs ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS chunks_by_pack ON chunks (tenant, pack);
+
+CREATE TABLE IF NOT EXISTS snapshots (
+  tenant bigint NOT NULL REFERENCES tenants,
+  id text NOT NULL,
+  workspace text NOT NULL,
+  object text NOT NULL UNIQUE,
+  files integer NOT NULL,
+  bytes bigint NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant, id)
+);
+CREATE INDEX IF NOT EXISTS snapshots_by_workspace ON snapshots (tenant, workspace, created_at DESC);
+
+-- Without ON DELETE, this key is what stops a pack from being removed under a new snapshot.
+CREATE TABLE IF NOT EXISTS snapshot_packs (
+  tenant bigint NOT NULL,
+  snapshot text NOT NULL,
+  pack bytea NOT NULL,
+  PRIMARY KEY (tenant, snapshot, pack),
+  FOREIGN KEY (tenant, snapshot) REFERENCES snapshots ON DELETE CASCADE,
+  FOREIGN KEY (tenant, pack) REFERENCES packs
+);
+CREATE INDEX IF NOT EXISTS snapshot_packs_by_pack ON snapshot_packs (tenant, pack);
+
+CREATE TABLE IF NOT EXISTS garbage (object text PRIMARY KEY);

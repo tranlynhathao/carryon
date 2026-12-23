@@ -7,7 +7,10 @@ requires-python = ">=3.12"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 keywords = ["agents", "snapshot", "deduplication", "content-defined-chunking", "s3"]
-dependencies = ["blake3>=1.0", "msgspec>=0.20", "numpy>=2.2", "zstandard>=0.25"]
+dependencies = ["blake3>=1.0", "httpx>=0.28", "msgspec>=0.20", "numpy>=2.2", "zstandard>=0.25"]
+
+[project.optional-dependencies]
+server = ["boto3>=1.40", "psycopg[binary,pool]>=3.2", "starlette>=0.48", "uvicorn>=0.37"]
 
 [dependency-groups]
 dev = ["hypothesis>=6.140", "mypy>=2.0", "pytest>=9.0", "ruff>=0.14"]
@@ -29,6 +32,10 @@ select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "PT", "C4", "N"]
 [tool.mypy]
 strict = true
 files = ["src", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["boto3.*", "botocore.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

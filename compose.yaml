@@ -1,0 +1,30 @@
+# What the service needs, on one machine. The credentials are for local use only: every port is
+# bound to the loopback interface.
+name: carryon
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment: { POSTGRES_USER: carryon, POSTGRES_PASSWORD: carryon-dev, POSTGRES_DB: carryon }
+    ports: ["127.0.0.1:55433:5432"]
+    volumes: ["postgres:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U carryon -d carryon"]
+      interval: 1s
+      retries: 60
+
+  s3:
+    image: chrislusf/seaweedfs:4.59
+    command: ["server", "-dir=/data", "-s3", "-master.volumeSizeLimitMB=256"]
+    environment: { AWS_ACCESS_KEY_ID: carryon-dev, AWS_SECRET_ACCESS_KEY: carryon-dev-secret }
+    ports: ["127.0.0.1:58334:8333"]
+    volumes: ["s3:/data"]
+    healthcheck:
+      # Any HTTP answer means the gateway is up; anonymous listing is refused.
+      test: ["CMD-SHELL", "wget -qS -O /dev/null http://127.0.0.1:8333/ 2>&1 | grep -q 'HTTP/'"]
+      interval: 1s
+      retries: 60
+
+volumes:
+  postgres:
+  s3:

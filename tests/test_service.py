@@ -1,0 +1,142 @@
+import uuid
+from datetime import timedelta
+from pathlib import Path
+
+import httpx
+import msgspec
+import pytest
+from starlette.applications import Starlette
+
+from carryon import client as clients
+from carryon import packs
+from carryon.chunks import digest
+from carryon.client import ServiceError
+from carryon.remote import MissingChunksError, Pack
+from carryon.restore import restore
+from carryon.save import save
+from carryon.server import collect_garbage
+from carryon.tree import Entry, Manifest
+from carryon.wire import NewPack, Upload
+
+from .conftest import Connect
+from .test_roundtrip import picture, root  # noqa: F401
+
+NOW = timedelta(0)
+
+
+def tree(*chunks: bytes) -> bytes:
+    files = (Entry(b"%d" % i, "file", 0o644, 0, len(c), (digest(c),)) for i, c in enumerate(chunks))
+    return Manifest(tuple(files)).encode()
+
+
+def pack(*chunks: bytes) -> Pack:
+    return packs.build((digest(c), c) for c in chunks)
+
+
+def test_a_key_is_needed(connect: Connect) -> None:
+    with pytest.raises(ServiceError, match="unknown API key"):
+        connect(key="wrong").missing([])
+
+
+def test_tenants_cannot_see_each_other(app: Starlette, connect: Connect) -> None:
+    other = uuid.uuid4().hex
+    app.state.catalog.add_tenant(other)
+    mine, theirs = connect(), connect(key=other)
+    mine.upload(pack(b"secret"))
+    snapshot = mine.commit(tree(b"secret"))
+    assert mine.missing([digest(b"secret")]) == set()
+    assert theirs.missing([digest(b"secret")]) == {digest(b"secret")}
+    assert theirs.snapshots() == []
+    with pytest.raises(MissingChunksError):
+        theirs.commit(tree(b"secret"))
+    with pytest.raises(MissingChunksError):
+        theirs.locate([digest(b"secret")])
+    for refused in (theirs.manifest, theirs.delete):
+        with pytest.raises(ServiceError, match="no such snapshot"):
+            refused(snapshot)
+
+
+def test_a_snapshot_needs_all_its_chunks(connect: Connect) -> None:
+    remote = connect()
+    remote.upload(pack(b"one"))
+    with pytest.raises(MissingChunksError) as refused:
+        remote.commit(tree(b"one", b"two"))
+    assert refused.value.chunks == {digest(b"two")}
+    assert remote.snapshots() == []
+
+
+def test_saving_the_same_tree_twice_gives_one_snapshot(connect: Connect) -> None:
+    remote = connect()
+    remote.upload(pack(b"one"))
+    assert remote.commit(tree(b"one")) == remote.commit(tree(b"one"))
+    assert [(s.files, s.bytes) for s in remote.snapshots()] == [(1, 3)]
+
+
+def test_an_upload_that_did_not_arrive_is_refused(connect: Connect) -> None:
+    remote, body = connect(), pack(b"one")
+    upload = remote._ask("POST", "/v1/uploads", list[Upload], msgspec.msgpack.encode(1))[0]
+    new = msgspec.msgpack.encode(NewPack(body.id, upload.object, len(body.body), body.places))
+    with pytest.raises(ServiceError, match="not complete"):
+        clients._send(remote._api, "POST", "/v1/packs", new)
+
+
+def test_garbage_is_what_no_snapshot_needs(app: Starlette, connect: Connect) -> None:
+    catalog, store, remote = app.state.catalog, app.state.store, connect()
+    remote.upload(pack(b"kept"))
+    remote.upload(pack(b"dropped"))
+    kept, dropped = remote.commit(tree(b"kept")), remote.commit(tree(b"dropped"))
+    remote.delete(dropped)
+    collect_garbage(catalog, store, timedelta(hours=1))
+    assert remote.missing([digest(b"dropped")]) == set()  # too young to be removed
+    assert collect_garbage(catalog, store, NOW) >= 2  # the pack and the manifest
+    assert remote.missing([digest(b"dropped"), digest(b"kept")]) == {digest(b"dropped")}
+    place = remote.locate([digest(b"kept")])[digest(b"kept")]
+    frame = remote.fetch(place.pack, place.start, place.length)
+    assert dict(packs.unpack(frame, {digest(b"kept"): place})) == {digest(b"kept"): b"kept"}
+    assert remote.manifest(kept) == tree(b"kept")
+    assert catalog.collect(NOW) == []
+
+
+def test_a_pack_that_comes_back_after_it_was_removed_stays(
+    app: Starlette, connect: Connect
+) -> None:
+    catalog, store, remote = app.state.catalog, app.state.store, connect()
+    remote.upload(pack(b"again"))
+    doomed = catalog.collect(NOW)  # the catalog forgot it, and its object is about to go
+    remote.upload(pack(b"again"))
+    remote.commit(tree(b"again"))
+    store.remove(doomed)
+    place = remote.locate([digest(b"again")])[digest(b"again")]
+    assert len(remote.fetch(place.pack, place.start, place.length)) == place.length
+
+
+def test_an_expired_url_is_renewed(connect: Connect) -> None:
+    remote = connect()
+    remote.upload(pack(b"one"))
+    place = remote.locate([digest(b"one")])[digest(b"one")]
+    remote._urls[place.pack] = remote._urls[place.pack].replace("X-Amz-Date=2", "X-Amz-Date=1")
+    assert len(remote.fetch(place.pack, place.start, place.length)) == place.length
+
+
+def test_a_busy_service_is_asked_again(
+    root: Path,  # noqa: F811
+    tmp_path: Path,
+    connect: Connect,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    real, seen = httpx.Client.request, dict[str, int]()
+
+    def flaky(self: httpx.Client, method: str, url: str, **more: object) -> httpx.Response:
+        seen[f"{method} {url}"] = count = seen.get(f"{method} {url}", 0) + 1
+        if count == 1:
+            return httpx.Response(503, request=httpx.Request(method, "http://service"))
+        reply = real(self, method, url, **more)  # type: ignore[arg-type]
+        if count == 2:  # it was done, but the answer got lost
+            raise httpx.ReadError("dropped")
+        return reply
+
+    monkeypatch.setattr(httpx.Client, "request", flaky)
+    remote = connect()
+    restore(tmp_path / "back", remote, save(root, remote).snapshot)
+    assert picture(tmp_path / "back") == picture(root)
+    assert len(remote.snapshots()) == 1

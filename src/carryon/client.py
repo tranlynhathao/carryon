@@ -1,0 +1,123 @@
+"""A Remote that talks to the service, and to the object store it signs URLs for."""
+
+from __future__ import annotations
+
+import random
+import threading
+import time
+from collections.abc import Collection
+from typing import TypeVar
+from urllib.parse import quote
+
+import httpx
+import msgspec
+
+from .packs import CorruptError, compress, decompress
+from .remote import MissingChunksError, Pack, Place
+from .wire import Committed, Located, NewPack, Problem, SnapshotInfo, Upload
+
+TRIES = 5
+T = TypeVar("T")
+
+
+class ServiceError(RuntimeError):
+    """The service or the store refused a request."""
+
+
+class HttpRemote:
+    def __init__(self, url: str, key: str, workspace: str, *, connections: int = 32) -> None:
+        limits = httpx.Limits(max_connections=connections, max_keepalive_connections=connections)
+        timeout = httpx.Timeout(60, connect=10)
+        self._api = httpx.Client(
+            base_url=url,
+            headers={"Authorization": f"Bearer {key}"},
+            limits=limits,
+            timeout=timeout,
+        )
+        self._store = httpx.Client(limits=limits, timeout=timeout)  # never sees the key
+        self._workspace = quote(workspace, safe="")
+        self._urls: dict[bytes, str] = {}
+        self._chunk_of: dict[bytes, bytes] = {}
+        self._lock = threading.Lock()
+
+    def close(self) -> None:
+        self._api.close()
+        self._store.close()
+
+    def missing(self, chunks: Collection[bytes]) -> set[bytes]:
+        return self._ask("POST", "/v1/chunks/missing", set[bytes], b"".join(chunks))
+
+    def upload(self, pack: Pack) -> None:
+        upload = self._ask("POST", "/v1/uploads", list[Upload], msgspec.msgpack.encode(1))[0]
+        _send(self._store, "PUT", upload.url, pack.body)
+        new = NewPack(pack.id, upload.object, len(pack.body), pack.places)
+        _send(self._api, "POST", "/v1/packs", msgspec.msgpack.encode(new))
+
+    def commit(self, manifest: bytes) -> str:
+        path = f"/v1/workspaces/{self._workspace}/snapshots"
+        return self._ask("POST", path, Committed, compress(manifest)).snapshot
+
+    def manifest(self, snapshot: str) -> bytes:
+        stored = self._ask("GET", f"/v1/snapshots/{quote(snapshot, safe='')}", bytes)
+        return decompress(stored, 1 << 30)
+
+    def snapshots(self) -> list[SnapshotInfo]:
+        return self._ask("GET", f"/v1/workspaces/{self._workspace}/snapshots", list[SnapshotInfo])
+
+    def delete(self, snapshot: str) -> None:
+        _send(self._api, "DELETE", f"/v1/snapshots/{quote(snapshot, safe='')}")
+
+    def locate(self, chunks: Collection[bytes]) -> dict[bytes, Place]:
+        found = self._ask("POST", "/v1/chunks/locate", Located, b"".join(chunks))
+        with self._lock:
+            self._urls |= found.urls
+            self._chunk_of |= {place.pack: chunk for chunk, place in found.places.items()}
+        return found.places
+
+    def fetch(self, pack: bytes, start: int, length: int) -> bytes:
+        wanted = {"Range": f"bytes={start}-{start + length - 1}"}
+        try:
+            reply = _send(self._store, "GET", self._urls[pack], headers=wanted)
+        except ServiceError:  # the URL may have expired
+            self.locate([self._chunk_of[pack]])
+            reply = _send(self._store, "GET", self._urls[pack], headers=wanted)
+        if len(reply.content) != length:
+            raise CorruptError(f"asked for {length} bytes of a pack and got {len(reply.content)}")
+        return reply.content
+
+    def _ask(self, method: str, path: str, kind: type[T], body: bytes = b"") -> T:
+        reply = _send(self._api, method, path, body)
+        return msgspec.msgpack.decode(reply.content, type=kind)
+
+
+def _send(
+    client: httpx.Client,
+    method: str,
+    url: str,
+    body: bytes = b"",
+    headers: dict[str, str] | None = None,
+) -> httpx.Response:
+    """Every request can be repeated, so a dropped connection or a busy server is tried again."""
+    for left in reversed(range(TRIES)):
+        try:
+            reply = client.request(method, url, content=body, headers=headers)
+        except httpx.TransportError:
+            if not left:
+                raise
+        else:
+            if reply.is_success:
+                return reply
+            if not left or reply.status_code not in (429, 500, 502, 503, 504):
+                raise _error(reply)
+        time.sleep(random.uniform(0, 0.1 * 2 ** (TRIES - left)))
+    raise AssertionError("unreachable")
+
+
+def _error(reply: httpx.Response) -> Exception:
+    try:
+        problem = msgspec.msgpack.decode(reply.content, type=Problem)
+    except msgspec.DecodeError:
+        return ServiceError(f"{reply.request.url.host} answered {reply.status_code}")
+    if problem.missing:
+        return MissingChunksError(problem.missing)
+    return ServiceError(problem.message)

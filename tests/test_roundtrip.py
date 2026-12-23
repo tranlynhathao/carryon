@@ -12,6 +12,7 @@ from carryon import packs
 from carryon.chunks import read_chunks
 from carryon.index import TICK
 from carryon.packs import CorruptError
+from carryon.remote import Remote
 from carryon.restore import NotEmptyError, restore
 from carryon.save import WorkspaceChangedError, save
 from carryon.tree import Entry, Manifest, UnsafeManifestError, scan
@@ -86,8 +87,7 @@ def test_any_tree_comes_back(tmp_path_factory: pytest.TempPathFactory, tree: obj
     assert picture(base / "b") == picture(base / "a")
 
 
-def test_everything_comes_back(root: Path, tmp_path: Path) -> None:
-    remote = MemoryRemote()
+def test_everything_comes_back(root: Path, tmp_path: Path, remote: Remote) -> None:
     saved = save(root, remote)
     restore(tmp_path / "back", remote, saved.snapshot)
     assert picture(tmp_path / "back") == picture(root)
@@ -127,9 +127,9 @@ def test_a_file_written_just_before_the_save_is_read_again(root: Path) -> None:
 
 
 def test_restoring_over_an_old_state_fetches_only_the_difference(
-    root: Path, tmp_path: Path
+    root: Path, tmp_path: Path, remote: Remote
 ) -> None:
-    remote, back = MemoryRemote(), tmp_path / "back"
+    back = tmp_path / "back"
     age(root)
     first = save(root, remote).snapshot
     restore(back, remote, first)

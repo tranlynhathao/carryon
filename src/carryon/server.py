@@ -1,0 +1,245 @@
+"""The HTTP service. It keeps the catalog and signs URLs; file contents never pass through it."""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import timedelta
+from typing import Any
+
+import boto3
+import msgspec
+from botocore.config import Config
+from botocore.exceptions import ClientError
+from psycopg_pool import ConnectionPool
+from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool
+from starlette.requests import Request
+from starlette.responses import Response
+from starlette.routing import Route
+
+from .catalog import Catalog, UnknownObjectError
+from .chunks import digest
+from .packs import CorruptError, decompress
+from .remote import MissingChunksError
+from .tree import Manifest, UnsafeManifestError
+from .wire import Committed, Located, NewPack, Problem, Upload
+
+LARGEST_BODY = 64 << 20
+LARGEST_MANIFEST = 512 << 20  # once decompressed
+URL_LIFE = 3600  # seconds
+MOST_UPLOADS = 1000
+
+
+@dataclass(frozen=True)
+class Settings:
+    database: str
+    s3_endpoint: str
+    s3_access_key: str
+    s3_secret_key: str
+    bucket: str = "carryon"
+    s3_public_endpoint: str = ""
+    """Where clients reach the store, if that is not where the server does."""
+    keep: timedelta = timedelta(hours=24)
+
+
+class Refused(Exception):  # noqa: N818
+    def __init__(self, status: int, message: str, missing: list[bytes] | None = None) -> None:
+        self.status, self.problem = status, Problem(message, missing or [])
+
+
+class Store:
+    """Objects in S3."""
+
+    def __init__(self, settings: Settings) -> None:
+        def client(endpoint: str) -> Any:
+            return boto3.client(
+                "s3",
+                endpoint_url=endpoint,
+                aws_access_key_id=settings.s3_access_key,
+                aws_secret_access_key=settings.s3_secret_key,
+                region_name="us-east-1",
+                config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
+            )
+
+        self.s3 = client(settings.s3_endpoint)
+        self.signer = client(settings.s3_public_endpoint or settings.s3_endpoint)
+        self.bucket = settings.bucket
+
+    def create_bucket(self) -> None:
+        try:
+            self.s3.create_bucket(Bucket=self.bucket)
+        except ClientError as e:
+            if e.response["Error"]["Code"] not in (
+                "BucketAlreadyOwnedByYou",
+                "BucketAlreadyExists",
+            ):
+                raise
+
+    def url(self, method: str, name: str) -> str:
+        return str(
+            self.signer.generate_presigned_url(
+                method, Params={"Bucket": self.bucket, "Key": name}, ExpiresIn=URL_LIFE
+            )
+        )
+
+    def size(self, name: str) -> int | None:
+        try:
+            return int(self.s3.head_object(Bucket=self.bucket, Key=name)["ContentLength"])
+        except ClientError as e:
+            if e.response["ResponseMetadata"]["HTTPStatusCode"] == 404:
+                return None
+            raise
+
+    def write(self, name: str, data: bytes) -> None:
+        self.s3.put_object(Bucket=self.bucket, Key=name, Body=data)
+
+    def read(self, name: str) -> bytes:
+        return bytes(self.s3.get_object(Bucket=self.bucket, Key=name)["Body"].read())
+
+    def remove(self, names: list[str]) -> None:
+        gone = self.s3.delete_objects(
+            Bucket=self.bucket, Delete={"Objects": [{"Key": n} for n in names], "Quiet": True}
+        )
+        if gone.get("Errors"):
+            raise RuntimeError(f"could not remove {len(gone['Errors'])} objects")
+
+
+def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
+    pool = ConnectionPool(settings.database, min_size=2, max_size=16, open=True)
+    catalog, store = Catalog(pool), Store(settings)
+    catalog.migrate()
+    store.create_bucket()
+    if bootstrap_key:
+        catalog.add_tenant(bootstrap_key)
+
+    def handler(work: Callable[[int, Request, bytes], object]) -> Any:
+        """Run `work` for the tenant of the request, in a thread, and encode what it returns."""
+
+        async def answer(request: Request) -> Response:
+            try:
+                scheme, _, key = request.headers.get("authorization", "").partition(" ")
+                known = catalog.tenant if scheme.lower() == "bearer" and key else None
+                tenant = await run_in_threadpool(known, key) if known else None
+                if tenant is None:
+                    raise Refused(401, "unknown API key")
+                body = await _read(request)
+                result = await run_in_threadpool(work, tenant, request, body)
+            except Refused as e:
+                return _reply(e.problem, e.status)
+            except MissingChunksError as e:
+                return _reply(Problem(str(e), sorted(e.chunks)), 409)
+            except (UnsafeManifestError, CorruptError, msgspec.DecodeError) as e:
+                return _reply(Problem(str(e)), 422)
+            return _reply(result, 200)
+
+        return answer
+
+    def missing(tenant: int, _: Request, body: bytes) -> object:
+        return catalog.missing(tenant, _ids(body))
+
+    def start_uploads(tenant: int, _: Request, body: bytes) -> object:
+        count = msgspec.msgpack.decode(body, type=int)
+        if not 0 < count <= MOST_UPLOADS:
+            raise Refused(422, f"ask for 1 to {MOST_UPLOADS} uploads")
+        names = catalog.start_uploads(tenant, count)
+        return [Upload(name, store.url("put_object", name)) for name in names]
+
+    def add_pack(tenant: int, _: Request, body: bytes) -> object:
+        pack = msgspec.msgpack.decode(body, type=NewPack)
+        if any(len(i) != 32 for i in (pack.id, *pack.places)):
+            raise Refused(422, "ids have 32 bytes")
+        if any(
+            min(p.start, p.length, p.offset, p.size) < 0 or p.start + p.length > pack.size
+            for p in pack.places.values()
+        ):
+            raise Refused(422, "a chunk lies outside its pack")
+        if not pack.object.startswith(f"{tenant}/"):
+            raise Refused(404, "no such upload")
+        if store.size(pack.object) != pack.size:
+            raise Refused(409, "the upload is not complete")
+        try:
+            catalog.add_pack(tenant, pack)
+        except UnknownObjectError:
+            raise Refused(404, "no such upload") from None
+        return None
+
+    def locate(tenant: int, _: Request, body: bytes) -> object:
+        places, objects = catalog.locate(tenant, _ids(body))
+        return Located(places, {p: store.url("get_object", o) for p, o in objects.items()})
+
+    def commit(tenant: int, request: Request, body: bytes) -> object:
+        raw = decompress(body, LARGEST_MANIFEST)
+        manifest = Manifest.decode(raw)
+        workspace = request.path_params["workspace"]
+        # The same tree saved twice in one workspace is one snapshot, so a commit can be repeated.
+        snapshot = digest(workspace.encode() + b"\0" + raw).hex()[:32]
+        name = f"{tenant}/manifests/{uuid.uuid4().hex}"
+        catalog.expect(tenant, name)
+        store.write(name, body)
+        catalog.commit(tenant, workspace, snapshot, manifest, name)
+        return Committed(snapshot)
+
+    def manifest(tenant: int, request: Request, _: bytes) -> object:
+        name = catalog.manifest(tenant, request.path_params["snapshot"])
+        if name is None:
+            raise Refused(404, "no such snapshot")
+        return store.read(name)
+
+    def snapshots(tenant: int, request: Request, _: bytes) -> object:
+        return catalog.snapshots(tenant, request.path_params["workspace"])
+
+    def delete(tenant: int, request: Request, _: bytes) -> object:
+        if not catalog.delete(tenant, request.path_params["snapshot"]):
+            raise Refused(404, "no such snapshot")
+        return None
+
+    async def healthy(_: Request) -> Response:
+        await run_in_threadpool(catalog.tenant, "")
+        return Response("ok\n")
+
+    app = Starlette(
+        routes=[
+            Route("/v1/chunks/missing", handler(missing), methods=["POST"]),
+            Route("/v1/chunks/locate", handler(locate), methods=["POST"]),
+            Route("/v1/uploads", handler(start_uploads), methods=["POST"]),
+            Route("/v1/packs", handler(add_pack), methods=["POST"]),
+            Route("/v1/workspaces/{workspace}/snapshots", handler(commit), methods=["POST"]),
+            Route("/v1/workspaces/{workspace}/snapshots", handler(snapshots), methods=["GET"]),
+            Route("/v1/snapshots/{snapshot}", handler(manifest), methods=["GET"]),
+            Route("/v1/snapshots/{snapshot}", handler(delete), methods=["DELETE"]),
+            Route("/healthz", healthy, methods=["GET"]),
+        ]
+    )
+    app.state.catalog, app.state.store = catalog, store
+    return app
+
+
+def collect_garbage(catalog: Catalog, store: Store, older_than: timedelta) -> int:
+    """Remove what no snapshot needs. Safe to stop at any point and to run twice at once."""
+    count = 0
+    while objects := catalog.collect(older_than):
+        store.remove(objects)
+        catalog.removed(objects)
+        count += len(objects)
+    return count
+
+
+def _ids(body: bytes) -> set[bytes]:
+    if len(body) % 32:
+        raise Refused(422, "ids have 32 bytes")
+    return {body[i : i + 32] for i in range(0, len(body), 32)}
+
+
+async def _read(request: Request) -> bytes:
+    body = bytearray()
+    async for part in request.stream():
+        body += part
+        if len(body) > LARGEST_BODY:
+            raise Refused(413, f"a body may have {LARGEST_BODY} bytes")
+    return bytes(body)
+
+
+def _reply(value: object, status: int) -> Response:
+    return Response(msgspec.msgpack.encode(value), status, media_type="application/msgpack")
