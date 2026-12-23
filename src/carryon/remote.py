@@ -1,0 +1,48 @@
+"""Where snapshots are kept, as seen by a client."""
+
+from __future__ import annotations
+
+from collections.abc import Collection
+from typing import Protocol
+
+import msgspec
+
+
+class Place(msgspec.Struct, array_like=True, frozen=True):
+    """Where a chunk lies: `size` bytes from `offset` on in a frame, once it is decompressed."""
+
+    pack: bytes
+    start: int
+    length: int
+    offset: int
+    size: int
+
+
+class Pack(msgspec.Struct, frozen=True):
+    id: bytes
+    body: bytes
+    places: dict[bytes, Place]
+
+
+class MissingChunksError(LookupError):
+    """A snapshot names chunks that are not stored."""
+
+    def __init__(self, chunks: Collection[bytes]) -> None:
+        super().__init__(f"{len(chunks)} chunks are not stored")
+        self.chunks = frozenset(chunks)
+
+
+class Remote(Protocol):
+    def missing(self, chunks: Collection[bytes]) -> set[bytes]:
+        """Those of `chunks` that have to be uploaded."""
+
+    def upload(self, pack: Pack) -> None: ...
+
+    def commit(self, manifest: bytes) -> str:
+        """Make a snapshot and return its id, or raise MissingChunksError."""
+
+    def manifest(self, snapshot: str) -> bytes: ...
+
+    def locate(self, chunks: Collection[bytes]) -> dict[bytes, Place]: ...
+
+    def fetch(self, pack: bytes, start: int, length: int) -> bytes: ...

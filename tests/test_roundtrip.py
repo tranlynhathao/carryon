@@ -1,0 +1,236 @@
+import os
+import stat
+import time
+from pathlib import Path
+
+import numpy as np
+import pytest
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
+
+from carryon import packs
+from carryon.chunks import read_chunks
+from carryon.index import TICK
+from carryon.packs import CorruptError
+from carryon.restore import NotEmptyError, restore
+from carryon.save import WorkspaceChangedError, save
+from carryon.tree import Entry, Manifest, UnsafeManifestError, scan
+
+from .memory import MemoryRemote
+
+
+def picture(root: Path) -> dict[bytes, tuple[object, ...]]:
+    """Everything a snapshot promises to bring back."""
+    out: dict[bytes, tuple[object, ...]] = {}
+    for f in scan(root):
+        e = f.entry
+        path = os.path.join(os.fsencode(root), e.path)
+        data = open(path, "rb").read() if e.kind == "file" else e.target  # noqa: SIM115
+        out[e.path] = (e.kind, 0 if e.kind == "link" else e.mode, e.mtime_ns, data)
+    return out
+
+
+def age(root: Path) -> None:
+    """Move everything into the past, as if written well before the save."""
+    for f in scan(root):
+        path = os.path.join(os.fsencode(root), f.entry.path)
+        os.utime(path, ns=(10**18, 10**18), follow_symlinks=False)
+    time.sleep(3 * TICK / 1e9)  # that changed the files too, as the file system sees it
+
+
+@pytest.fixture
+def root(tmp_path: Path) -> Path:
+    root = tmp_path / "work"
+    (root / "src" / "deep").mkdir(parents=True)
+    (root / "empty").mkdir()
+    (root / "src" / "main.py").write_text("print('hello')\n")
+    (root / "src" / "deep" / "copy.py").write_text("print('hello')\n")
+    (root / "src" / "nothing").touch()
+    (root / "run.sh").write_text("#!/bin/sh\n")
+    (root / "run.sh").chmod(0o750)
+    (root / "big.bin").write_bytes(np.random.default_rng(3).bytes(21 << 20))
+    (root / "link").symlink_to("src/main.py")
+    (root / "broken").symlink_to("/nowhere")
+    (root / "src" / "deep").chmod(0o555)
+    return root
+
+
+names = st.text(st.characters(exclude_characters="/\0", exclude_categories=["Cs"]), min_size=1)
+trees = st.recursive(
+    st.binary(max_size=2000),
+    lambda inner: st.dictionaries(names.filter(lambda n: n not in (".", "..")), inner, max_size=5),
+    max_leaves=25,
+)
+
+
+def grow(path: Path, tree: object) -> None:
+    if isinstance(tree, dict):
+        path.mkdir()
+        for name, inner in tree.items():
+            try:
+                grow(path / name, inner)
+            except OSError:  # a name this file system refuses, or treats as one it has
+                continue
+    else:
+        assert isinstance(tree, bytes)
+        with path.open("xb") as file:
+            file.write(tree)
+
+
+@settings(max_examples=60, deadline=None, suppress_health_check=list(HealthCheck))
+@given(tree=st.dictionaries(names, trees, max_size=6))
+def test_any_tree_comes_back(tmp_path_factory: pytest.TempPathFactory, tree: object) -> None:
+    base, remote = tmp_path_factory.mktemp("any"), MemoryRemote()
+    grow(base / "a", tree)
+    restore(base / "b", remote, save(base / "a", remote).snapshot)
+    assert picture(base / "b") == picture(base / "a")
+
+
+def test_everything_comes_back(root: Path, tmp_path: Path) -> None:
+    remote = MemoryRemote()
+    saved = save(root, remote)
+    restore(tmp_path / "back", remote, saved.snapshot)
+    assert picture(tmp_path / "back") == picture(root)
+    assert stat.S_IMODE((tmp_path / "back" / "run.sh").stat().st_mode) == 0o750
+
+
+def test_a_second_save_reads_and_sends_only_what_changed(root: Path) -> None:
+    remote = MemoryRemote()
+    age(root)
+    save(root, remote)
+    first = set(remote.places)
+    (root / "src" / "main.py").write_text("print('bye')\n")
+    second = save(root, remote)
+    assert (second.read, second.packs, second.sent < 200) == (1, 1, True)
+    assert len(set(remote.places) - first) == 1
+    third = save(root, remote)
+    assert (third.packs, third.sent) == (0, 0)
+
+
+def test_a_change_that_keeps_size_and_time_is_seen(root: Path) -> None:
+    remote = MemoryRemote()
+    file = root / "src" / "main.py"
+    age(root)
+    save(root, remote)
+    before = file.stat()
+    file.write_text("print('HELLO')\n")
+    os.utime(file, ns=(before.st_atime_ns, before.st_mtime_ns))
+    assert save(root, remote).packs == 1
+
+
+def test_a_file_written_just_before_the_save_is_read_again(root: Path) -> None:
+    remote = MemoryRemote()
+    age(root)
+    (root / "src" / "main.py").write_text("new")
+    save(root, remote)
+    assert save(root, remote).read >= 1
+
+
+def test_restoring_over_an_old_state_fetches_only_the_difference(
+    root: Path, tmp_path: Path
+) -> None:
+    remote, back = MemoryRemote(), tmp_path / "back"
+    age(root)
+    first = save(root, remote).snapshot
+    restore(back, remote, first)
+    (root / "src" / "main.py").write_text("print('bye')\n")
+    (root / "src" / "nothing").unlink()
+    (root / "link").unlink()
+    (root / "link").mkdir()
+    (root / "link" / "inside").write_text("now a folder")
+    second = save(root, remote).snapshot
+    with pytest.raises(NotEmptyError):
+        restore(back, remote, second)
+    done = restore(back, remote, second, overwrite=True)
+    assert (done.written, done.fetched < 1000) == (2, True)
+    assert picture(back) == picture(root)
+    restore(back, remote, first, overwrite=True)
+    assert (back / "link").is_symlink()
+
+
+def test_an_interrupted_restore_goes_on_where_it_stopped(root: Path, tmp_path: Path) -> None:
+    class Unplugged(MemoryRemote):
+        left = 1
+
+        def fetch(self, pack: bytes, start: int, length: int) -> bytes:
+            if self.left == 0:
+                raise ConnectionError("unplugged")
+            self.left -= 1
+            return super().fetch(pack, start, length)
+
+    remote, back = Unplugged(), tmp_path / "back"
+    snapshot = save(root, remote).snapshot
+    with pytest.raises(ConnectionError):
+        restore(back, remote, snapshot, workers=1)
+    remote.left = 100
+    done = restore(back, remote, snapshot, overwrite=True)
+    assert 0 < done.written < done.files
+    assert picture(back) == picture(root)
+
+
+def test_damaged_data_is_refused(root: Path, tmp_path: Path) -> None:
+    remote = MemoryRemote()
+    snapshot = save(root, remote).snapshot
+    # A pack whose frames are intact but hold something else.
+    for pack in list(remote.packs):
+        chunks = [(c, bytes(p.size)) for c, p in remote.places.items() if p.pack == pack]
+        forged = packs.build(chunks)
+        remote.packs[pack] = forged.body
+        remote.places |= {
+            c: type(p)(pack, p.start, p.length, p.offset, p.size) for c, p in forged.places.items()
+        }
+    with pytest.raises(CorruptError):
+        restore(tmp_path / "back", remote, snapshot)
+
+
+def test_a_store_that_lost_chunks_gets_them_again(root: Path, tmp_path: Path) -> None:
+    remote = MemoryRemote()
+    age(root)
+    save(root, remote)
+    remote.places.clear()
+    remote.packs.clear()
+    restore(tmp_path / "back", remote, save(root, remote).snapshot)
+    assert picture(tmp_path / "back") == picture(root)
+
+
+def test_a_file_that_never_rests_is_reported(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    count = iter(range(1000))
+
+    def busy(path: bytes):  # type: ignore[no-untyped-def]
+        yield from read_chunks(path)
+        if path.endswith(b"main.py"):
+            (root / "src" / "main.py").write_text(f"line {next(count)}")
+
+    monkeypatch.setattr("carryon.save.read_chunks", busy)
+    with pytest.raises(WorkspaceChangedError):
+        save(root, MemoryRemote())
+
+
+FILE = Entry(b"x", "file", 0o644, 0)
+
+
+@pytest.mark.parametrize(
+    "entries",
+    [
+        [Entry(b"../out", "file", 0o644, 0)],
+        [Entry(b"/etc/passwd", "file", 0o644, 0)],
+        [Entry(b"a", "link", 0o777, 0, target=b"/etc"), Entry(b"a/passwd", "file", 0o644, 0)],
+        [Entry(b"a", "folder", 0o755, 0), Entry(b"a/..", "folder", 0o755, 0)],
+        [Entry(b".carryon", "folder", 0o755, 0)],
+        [Entry(b"", "file", 0o644, 0)],
+        [FILE, FILE],
+    ],
+)
+def test_a_manifest_cannot_reach_outside(tmp_path: Path, entries: list[Entry]) -> None:
+    remote = MemoryRemote()
+    remote.manifests["bad"] = Manifest(tuple(entries)).encode()
+    with pytest.raises(UnsafeManifestError):
+        restore(tmp_path / "back", remote, "bad")
+    assert not (tmp_path / "back").exists()
+
+
+def test_ignored_names_are_left_out(root: Path, tmp_path: Path) -> None:
+    remote = MemoryRemote()
+    restore(tmp_path / "back", remote, save(root, remote, ignore=frozenset({b"src"})).snapshot)
+    assert not (tmp_path / "back" / "src").exists()
+    assert (tmp_path / "back" / "run.sh").exists()
