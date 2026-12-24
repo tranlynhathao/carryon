@@ -1,8 +1,8 @@
 """Encryption on the client: the store keeps what it cannot read.
 
 Wraps any Remote. Frames and manifests are sealed with AES-GCM and chunks are known to the store by
-a keyed hash, so that it cannot test a guess about their contents. What it still sees: how many
-chunks there are, their sizes, and which of them two snapshots share.
+a keyed hash, so that it cannot test a guess about their contents. What it still sees: the notes of
+snapshots, how many chunks there are, their sizes, and which of them two snapshots share.
 
 The nonce of a message is a keyed hash of the message, so that sealing is repeatable: the same tree
 saved twice is one snapshot. It tells the store only that two messages are equal.
@@ -20,6 +20,7 @@ from . import packs
 from .chunks import LARGEST, digest
 from .remote import MissingChunksError, Pack, Place, Remote
 from .tree import Entry, Manifest
+from .wire import SnapshotInfo
 
 NONCE = 12
 
@@ -62,7 +63,7 @@ class Sealed:
             )
         )
 
-    def commit(self, manifest: bytes) -> str:
+    def commit(self, manifest: bytes, parent: str = "", note: str = "") -> str:
         """The store gets the chunks it has to keep, and the manifest as more chunks of them."""
         chunks = {c for f in Manifest.decode(manifest).files() for c in f.chunks}
         hidden = self._hide(chunks)
@@ -79,7 +80,7 @@ class Sealed:
                 Entry(b"chunks", "file", 0o600, 0, size, tuple(sorted(hidden))),
                 Entry(b"manifest", "file", 0o600, 0, len(blob), tuple(ids)),
             )
-            return self.inner.commit(Manifest(outer, format=2).encode())
+            return self.inner.commit(Manifest(outer, format=2).encode(), parent, note)
         except MissingChunksError as e:
             raise MissingChunksError([hidden.get(c, c) for c in e.chunks]) from e
 
@@ -95,6 +96,9 @@ class Sealed:
             pieces.update(packs.unpack(frame, {chunk: p}))
         blob = b"".join(pieces[i] for i in ids)
         return packs.decompress(self._open(blob), 1 << 30)
+
+    def snapshots(self) -> list[SnapshotInfo]:
+        return self.inner.snapshots()
 
     def locate(self, chunks: Collection[bytes]) -> dict[bytes, Place]:
         hidden = self._hide(chunks)

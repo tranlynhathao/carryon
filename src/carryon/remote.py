@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Collection
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 import msgspec
+
+if TYPE_CHECKING:
+    from .wire import SnapshotInfo
 
 
 class Place(msgspec.Struct, array_like=True, frozen=True):
@@ -38,10 +41,13 @@ class Remote(Protocol):
 
     def upload(self, pack: Pack) -> None: ...
 
-    def commit(self, manifest: bytes) -> str:
+    def commit(self, manifest: bytes, parent: str = "", note: str = "") -> str:
         """Make a snapshot and return its id, or raise MissingChunksError."""
 
     def manifest(self, snapshot: str) -> bytes: ...
+
+    def snapshots(self) -> list[SnapshotInfo]:
+        """The snapshots of this workspace, the newest first."""
 
     def locate(self, chunks: Collection[bytes]) -> dict[bytes, Place]: ...
 

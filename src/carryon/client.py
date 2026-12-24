@@ -7,7 +7,7 @@ import threading
 import time
 from collections.abc import Collection
 from typing import TypeVar
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 import httpx
 import msgspec
@@ -53,8 +53,9 @@ class HttpRemote:
         new = NewPack(pack.id, upload.object, len(pack.body), pack.places)
         _send(self._api, "POST", "/v1/packs", msgspec.msgpack.encode(new))
 
-    def commit(self, manifest: bytes) -> str:
-        path = f"/v1/workspaces/{self._workspace}/snapshots"
+    def commit(self, manifest: bytes, parent: str = "", note: str = "") -> str:
+        said = urlencode({"parent": parent, "note": note})
+        path = f"/v1/workspaces/{self._workspace}/snapshots?{said}"
         return self._ask("POST", path, Committed, compress(manifest)).snapshot
 
     def manifest(self, snapshot: str) -> bytes:

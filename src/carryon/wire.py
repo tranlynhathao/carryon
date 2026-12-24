@@ -39,3 +39,5 @@ class SnapshotInfo(msgspec.Struct):
     files: int
     bytes: int
     created_at: float
+    parent: str = ""
+    note: str = ""

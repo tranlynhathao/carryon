@@ -215,6 +215,31 @@ def _carry_over(
             _copy(old, new)
 
 
+def _carry_ignored(
+    base: bytes, target: bytes, folders: list[bytes], names: frozenset[bytes]
+) -> None:
+    """Link what is ignored into the new tree. The old one is left as it is until the swap."""
+    for folder in folders:
+        for name in names:
+            old = os.path.join(base, folder, name)
+            if os.path.lexists(old) and not os.path.islink(os.path.join(base, folder)):
+                _link_tree(old, os.path.join(target, folder, name))
+
+
+def _link_tree(old: bytes, new: bytes) -> None:
+    info = os.lstat(old)
+    if stat.S_ISLNK(info.st_mode):
+        os.symlink(os.readlink(old), new)
+    elif stat.S_ISDIR(info.st_mode):
+        os.mkdir(new, 0o700)
+        with os.scandir(old) as inside:
+            for item in inside:
+                _link_tree(item.path, os.path.join(new, item.name))
+        os.chmod(new, stat.S_IMODE(info.st_mode))
+    elif stat.S_ISREG(info.st_mode):
+        os.link(old, new)
+
+
 @one_at_a_time
 def restore(
     root: Path,
@@ -223,6 +248,7 @@ def restore(
     *,
     overwrite: bool = False,
     in_place: bool = False,
+    ignore: frozenset[bytes] = frozenset(),
     max_bytes: int = MOST_BYTES,
     max_entries: int = MOST_ENTRIES,
     workers: int = 16,
@@ -236,6 +262,9 @@ def restore(
     killed leaves the old tree or the new one. Whoever stands in `root` has to enter it again. With
     `in_place`, for a mount point, files are changed where they are, and a killed restore is
     finished by running it again.
+
+    Names in `ignore` are not part of snapshots: what the folder holds under them stays, as long as
+    the folder they are in is still there afterwards.
     """
     root = Path(os.path.realpath(root))
     base, report = os.fsencode(root), Restored()
@@ -256,7 +285,7 @@ def restore(
     replace = root.exists()
     if replace and not root.is_dir():
         raise NotEmptyError(f"{root} is not a folder")
-    present = scan(root) if replace else []
+    present = scan(root, ignore) if replace else []
     if present and not overwrite:
         raise NotEmptyError(f"{root} is not empty")
     if replace and not in_place and os.path.ismount(root):
@@ -284,6 +313,12 @@ def restore(
                 inodes.add(found.stamp.inode)
         for found in reversed(present):  # what a folder holds comes before the folder
             if found.entry.path not in kept:
+                if (
+                    found.entry.kind == "folder"
+                    and ignore
+                    and os.listdir(os.path.join(base, found.entry.path))
+                ):
+                    continue  # what is ignored lives on in it
                 _remove(base, found.entry)
     else:
         if os.path.lexists(staging):  # left by a restore that was killed
@@ -303,6 +338,8 @@ def restore(
         kept &= {e.path for e in manifest.files()}
         have = {f.entry.path: f.entry for f in present}
         _carry_over(base, target, (e for e in manifest.files() if e.path in kept), have)
+        if replace and ignore:
+            _carry_ignored(base, target, [b"", *(f.path for f in folders)], ignore)
     files = [e for e in manifest.files() if e.path not in kept and not e.target]
     places = remote.locate({chunk for file in files for chunk in file.chunks})
     writer = _Writer(target, files, {chunk: place.size for chunk, place in places.items()})
@@ -353,7 +390,7 @@ def restore(
     time.sleep(2 * TICK / 1e9)
     taken_ns = time.time_ns()
     chunks = {e.path: e.chunks for e in manifest.files()}
-    stamps = {f.entry.path: f.stamp for f in scan(root) if f.entry.kind == "file"}
+    stamps = {f.entry.path: f.stamp for f in scan(root, ignore) if f.entry.kind == "file"}
     Index(snapshot, taken_ns, {p: (s, chunks[p]) for p, s in stamps.items() if p in chunks}).store(
         root
     )

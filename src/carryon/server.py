@@ -36,6 +36,7 @@ LARGEST_BODY = 64 << 20
 LARGEST_MANIFEST = 512 << 20  # once decompressed
 URL_LIFE = 3600  # seconds
 MOST_UPLOADS = 1000
+LONGEST_NOTE = 500
 
 
 @dataclass(frozen=True)
@@ -190,12 +191,20 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
         manifest = Manifest.decode(raw)
         manifest.limit(entries=settings.max_entries, size=settings.max_bytes)
         workspace = request.path_params["workspace"]
-        # The same tree saved twice in one workspace is one snapshot, so a commit can be repeated.
-        snapshot = digest(workspace.encode() + b"\0" + raw).hex()[:32]
+        parent = request.query_params.get("parent", "")[:64]
+        note = request.query_params.get("note", "")[:LONGEST_NOTE]
+        tree = digest(raw)
+        # Nothing changed since the snapshot this one follows: that one is the answer.
+        if parent and catalog.tree(tenant, workspace, parent) == tree:
+            return Committed(parent)
+        # One tree after one parent is one snapshot, so a commit can be repeated.
+        snapshot = digest("\0".join((workspace, parent, "")).encode() + raw).hex()[:32]
         name = f"{tenant}/manifests/{uuid.uuid4().hex}"
         catalog.expect(tenant, name)
         store.write(name, body)
-        catalog.commit(tenant, workspace, snapshot, manifest, name)
+        catalog.commit(
+            tenant, workspace, snapshot, manifest, name, parent=parent, note=note, tree=tree
+        )
         return Committed(snapshot)
 
     def manifest(tenant: int, request: Request, _: bytes) -> object:

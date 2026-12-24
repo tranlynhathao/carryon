@@ -68,11 +68,21 @@ def _holds(entry: Entry) -> bool:
 
 @one_at_a_time
 def save(
-    root: Path, remote: Remote, *, ignore: frozenset[bytes] = frozenset(), workers: int = 8
+    root: Path,
+    remote: Remote,
+    *,
+    ignore: frozenset[bytes] = frozenset(),
+    note: str = "",
+    workers: int = 8,
 ) -> Saved:
-    """Save the workspace below `root`. Only new contents are read and sent."""
+    """Save the workspace below `root`. Only new contents are read and sent.
+
+    The snapshot follows the one the folder was last saved as or restored from. When nothing has
+    changed since, that one is returned and `note` is dropped.
+    """
     base = os.fsencode(root)
     index, report = Index.load(root), Saved()
+    parent = index.snapshot
     clock = time.perf_counter()
 
     def lap(name: str) -> None:
@@ -144,7 +154,7 @@ def save(
                 report.sent += sum(pool.map(send, groups))
                 report.packs += len(groups)
                 lap("send")
-                report.snapshot = remote.commit(Manifest(entries).encode())
+                report.snapshot = remote.commit(Manifest(entries).encode(), parent, note)
             except _ChangedError:
                 continue
             except MissingChunksError:

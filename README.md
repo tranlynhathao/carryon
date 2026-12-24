@@ -11,6 +11,7 @@ Files are cut into chunks where their content says so, chunks are packed and com
 - `save` reads only files that changed and uploads only chunks the store does not hold.
 - `restore` builds the new tree beside the folder and swaps it in with one rename, so a killed restore leaves the old tree or the new one.
 - Chunks are checked against their BLAKE3 hash on the way back. A snapshot cannot write outside the folder it is restored to.
+- Every save is a turn with a parent and a note: `log`, `diff`, `restore @3` to go back, `fork` to branch a workspace into several that share their chunks.
 - Symbolic links, hard links, modes, times, empty folders, sparse files and names that are not text come back as they were.
 - The size and number of files of a snapshot are bounded, by the service and again by the client.
 - With `CARRYON_SECRET` set (`carryon keygen`), contents and names are encrypted before they leave the machine. The store still sees the number and sizes of chunks and which snapshots share them, and could hand back another of your snapshots unnoticed.
@@ -33,9 +34,21 @@ In another terminal:
 
 ```sh
 export CARRYON_KEY=dev-key
-uv run carryon save path/to/workspace     # prints the snapshot's id
-uv run carryon restore <id> another/folder
+uv run carryon save path/to/workspace --note "turn 1"   # prints the snapshot's id
 uv run carryon log
+uv run carryon diff @1 @-1
+uv run carryon restore @1 another/folder
+uv run carryon fork @1 attempt-a attempt-b
+```
+
+To save after every turn of an agent, call `carryon save --note ... <folder>` from the runtime's end-of-turn hook, or from Python:
+
+```python
+from carryon import HttpRemote, Workspace
+
+workspace = Workspace("work", HttpRemote(url, key, "task-17"), ignore=["node_modules"])
+with workspace.turn("fix the parser"):  # saves when the block ends, also on error
+    agent.run()
 ```
 
 Tests: `uv run pytest`, and `CARRYON_SERVICES=1 uv run pytest` to include those against Postgres and the object store.
@@ -45,6 +58,6 @@ Tests: `uv run pytest`, and `CARRYON_SERVICES=1 uv run pytest` to include those 
 - Extended attributes, owners and the set-id bits are not saved.
 - A snapshot is not one instant across files that are being written while it is taken.
 - Replacing a folder that holds files needs a file system that can swap two folders; `--in-place` does without, and then a killed restore has to be run again.
-- No history per agent turn, no forking and no benchmark, so no claim about speed.
+- No benchmark yet, so no claim about speed.
 
 Apache-2.0.

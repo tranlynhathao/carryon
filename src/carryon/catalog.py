@@ -130,8 +130,26 @@ class Catalog:
             raise MissingChunksError(lost)
         return places, {row[1]: row[6] for row in rows}
 
+    def tree(self, tenant: int, workspace: str, snapshot: str) -> bytes | None:
+        """The hash of the tree of a snapshot of this workspace."""
+        with self.pool.connection() as db:
+            row = db.execute(
+                "SELECT tree FROM snapshots WHERE tenant = %s AND workspace = %s AND id = %s",
+                (tenant, workspace, snapshot),
+            ).fetchone()
+        return row[0] if row else None
+
     def commit(
-        self, tenant: int, workspace: str, snapshot: str, manifest: Manifest, object_: str
+        self,
+        tenant: int,
+        workspace: str,
+        snapshot: str,
+        manifest: Manifest,
+        object_: str,
+        *,
+        parent: str = "",
+        note: str = "",
+        tree: bytes = b"",
     ) -> None:
         """Add a snapshot. When it is there already, `object_` stays an upload nobody finished."""
         chunks = {chunk for file in manifest.files() for chunk in file.chunks}
@@ -149,9 +167,21 @@ class Catalog:
                         raise CorruptError("the chunks of a file do not add up to its size")
                 files = sum(1 for _ in manifest.files())
                 added = db.execute(
-                    "INSERT INTO snapshots (tenant, id, workspace, object, files, bytes)"
-                    " VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT (tenant, id) DO NOTHING",
-                    (tenant, snapshot, workspace, object_, files, manifest.size()),
+                    "INSERT INTO snapshots"
+                    " (tenant, id, workspace, object, files, bytes, parent, note, tree)"
+                    " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)"
+                    " ON CONFLICT (tenant, id) DO NOTHING",
+                    (
+                        tenant,
+                        snapshot,
+                        workspace,
+                        object_,
+                        files,
+                        manifest.size(),
+                        parent,
+                        note,
+                        tree,
+                    ),
                 )
                 if added.rowcount:
                     db.execute("DELETE FROM uploads WHERE object = %s", (object_,))
@@ -172,7 +202,8 @@ class Catalog:
     def snapshots(self, tenant: int, workspace: str) -> list[SnapshotInfo]:
         with self.pool.connection() as db:
             rows = db.execute(
-                "SELECT id, files, bytes, extract(epoch FROM created_at)::float8 FROM snapshots"
+                "SELECT id, files, bytes, extract(epoch FROM created_at)::float8, parent, note"
+                " FROM snapshots"
                 " WHERE tenant = %s AND workspace = %s ORDER BY created_at DESC LIMIT 1000",
                 (tenant, workspace),
             )

@@ -321,7 +321,7 @@ def test_two_saves_do_not_overwrite_each_others_index(tmp_path: Path) -> None:
     entered, go = threading.Event(), threading.Event()
 
     class Slow(MemoryRemote):
-        def commit(self, manifest: bytes) -> str:
+        def commit(self, manifest: bytes, parent: str = "", note: str = "") -> str:
             if not entered.is_set():
                 entered.set()
                 go.wait(30)
@@ -352,7 +352,7 @@ def test_a_save_asks_about_every_chunk_it_relies_on(tmp_path: Path) -> None:
             asked.update(chunks)
             return super().missing(chunks)
 
-        def commit(self, manifest: bytes) -> str:
+        def commit(self, manifest: bytes, parent: str = "", note: str = "") -> str:
             before_commit.clear()
             before_commit.update(asked)  # the store's own check below asks too
             return super().commit(manifest)

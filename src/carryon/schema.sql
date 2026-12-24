@@ -45,6 +45,10 @@ CREATE TABLE IF NOT EXISTS snapshots (
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (tenant, id)
 );
+-- Where a snapshot came from, what was said about it, and the hash of its tree.
+ALTER TABLE snapshots ADD COLUMN IF NOT EXISTS parent text NOT NULL DEFAULT '';
+ALTER TABLE snapshots ADD COLUMN IF NOT EXISTS note text NOT NULL DEFAULT '';
+ALTER TABLE snapshots ADD COLUMN IF NOT EXISTS tree bytea NOT NULL DEFAULT ''::bytea;
 CREATE INDEX IF NOT EXISTS snapshots_by_workspace ON snapshots (tenant, workspace, created_at DESC);
 
 -- Without ON DELETE, this key is what stops a pack from being removed under a new snapshot.

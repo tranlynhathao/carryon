@@ -20,6 +20,7 @@ from .remote import Remote
 from .restore import NotEmptyError, SwapError, restore
 from .save import WorkspaceChangedError, save
 from .tree import MOST_BYTES, TooLargeError, UnsafeManifestError
+from .workspace import diff, fork
 
 if TYPE_CHECKING:
     from .server import Settings
@@ -75,34 +76,79 @@ def _keygen(args: argparse.Namespace) -> None:
     print(secrets.token_hex(32))
 
 
+def _ignored(args: argparse.Namespace) -> frozenset[bytes]:
+    return frozenset(os.fsencode(n) for n in args.ignore)
+
+
+def _turn(remote: Remote, ref: str) -> str:
+    """A snapshot's id from "@3" (the third of this workspace), "@-1" (the newest), or the start
+    of an id."""
+    oldest_first = [s.id for s in remote.snapshots()][::-1]
+    if ref.startswith("@"):
+        try:
+            number = int(ref[1:])
+            return oldest_first[number - 1 if number > 0 else number]
+        except (ValueError, IndexError):
+            sys.exit(f"carryon: no snapshot {ref} among {len(oldest_first)}")
+    found = [s for s in oldest_first if s.startswith(ref)]
+    if len(found) > 1:
+        sys.exit(f"carryon: {ref} could be any of {len(found)} snapshots")
+    return found[0] if found else ref  # perhaps of another workspace
+
+
 def _save(args: argparse.Namespace) -> None:
     start = time.perf_counter()
-    done = save(args.folder, _remote(args), ignore=frozenset(os.fsencode(n) for n in args.ignore))
+    done = save(args.folder, _remote(args), ignore=_ignored(args), note=args.note)
     print(done.snapshot)
     _note(f"{done.files} files, {done.read} read, {_size(done.sent)} sent", start)
 
 
 def _restore(args: argparse.Namespace) -> None:
     start = time.perf_counter()
+    remote = _remote(args)
     done = restore(
         args.folder,
-        _remote(args),
-        args.snapshot,
+        remote,
+        _turn(remote, args.snapshot),
         overwrite=args.overwrite,
         in_place=args.in_place,
+        ignore=_ignored(args),
         max_bytes=args.max_bytes,
     )
     _note(f"{done.files} files, {done.written} written, {_size(done.fetched)} fetched", start)
 
 
 def _log(args: argparse.Namespace) -> None:
-    for s in _service(args).snapshots():
-        when = time.strftime("%Y-%m-%d %H:%M", time.localtime(s.created_at))
-        print(f"{s.id}  {when}  {s.files:>7} files  {_size(s.bytes):>9}")
+    snapshots = _service(args).snapshots()[::-1]
+    turns = {s.id: f"@{n}" for n, s in enumerate(snapshots, 1)}
+    for s in snapshots:
+        when = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(s.created_at))
+        # The store cannot count the files of an encrypted snapshot.
+        holds = (
+            "" if os.environ.get("CARRYON_SECRET") else f"{s.files:>7} files {_size(s.bytes):>9}"
+        )
+        parent = turns.get(s.parent, s.parent[:8])
+        after = f"after {parent}" if parent else ""
+        print(f"{turns[s.id]:>5}  {s.id}  {when}  {holds}  {after:<10}  {s.note}".rstrip())
+
+
+def _diff(args: argparse.Namespace) -> None:
+    remote = _remote(args)
+    for what, path in diff(remote, _turn(remote, args.old), _turn(remote, args.new)):
+        print(f"{what[0].upper() if what != 'changed' else 'M'}  {os.fsdecode(path)}")
+
+
+def _fork(args: argparse.Namespace) -> None:
+    source = _remote(args)
+    snapshot = _turn(source, args.snapshot)
+    for name in args.into:
+        into = _remote(argparse.Namespace(server=args.server, workspace=name))
+        print(f"{name}  {fork(source, snapshot, into)}")
 
 
 def _delete(args: argparse.Namespace) -> None:
-    _service(args).delete(args.snapshot)
+    service = _service(args)
+    service.delete(_turn(service, args.snapshot))
 
 
 def _serve(args: argparse.Namespace) -> None:
@@ -173,6 +219,7 @@ def _parser() -> argparse.ArgumentParser:
     c = command("save", _save, "Save a folder and print the snapshot's id", parents=[client])
     c.add_argument("folder", type=Path, nargs="?", default=Path())
     c.add_argument("--ignore", action="append", default=[], metavar="NAME", help="repeatable")
+    c.add_argument("--note", default="", help="what happened in this turn")
     c = command("restore", _restore, "Make a folder equal to a snapshot", parents=[client])
     c.add_argument("snapshot")
     c.add_argument("folder", type=Path)
@@ -183,9 +230,18 @@ def _parser() -> argparse.ArgumentParser:
         "--in-place", action="store_true", help="change files where they are, for a mount point"
     )
     c.add_argument(
+        "--ignore", action="append", default=[], metavar="NAME", help="keep what the folder holds"
+    )
+    c.add_argument(
         "--max-bytes", type=int, default=MOST_BYTES, help="refuse a snapshot that holds more"
     )
     command("log", _log, "List a workspace's snapshots", parents=[client])
+    c = command("diff", _diff, "List what differs between two snapshots", parents=[client])
+    c.add_argument("old")
+    c.add_argument("new")
+    c = command("fork", _fork, "Start other workspaces from a snapshot", parents=[client])
+    c.add_argument("snapshot")
+    c.add_argument("into", nargs="+", metavar="workspace")
     c = command("rm", _delete, "Delete a snapshot", parents=[client])
     c.add_argument("snapshot")
     command("keygen", _keygen, "Print a new secret for CARRYON_SECRET")
