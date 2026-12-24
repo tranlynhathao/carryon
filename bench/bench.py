@@ -109,6 +109,11 @@ class Bench:
         pages = self.s3.get_paginator("list_objects_v2").paginate(Bucket=bucket)
         return sum(o["Size"] for page in pages for o in page.get("Contents", []))
 
+    def empty(self, bucket: str) -> None:
+        for page in self.s3.get_paginator("list_objects_v2").paginate(Bucket=bucket):
+            if found := [{"Key": o["Key"]} for o in page.get("Contents", [])]:
+                self.s3.delete_objects(Bucket=bucket, Delete={"Objects": found, "Quiet": True})
+
     def measure(self, command: list[str], **row: object) -> None:
         times = self.root / "time"
         sent, received = counter("tx_bytes"), counter("rx_bytes")
@@ -269,6 +274,8 @@ class Bench:
                     shutil.rmtree(cold)
         for tool in buckets:
             shutil.rmtree(self.root / f"warm-{tool}", ignore_errors=True)
+        for bucket in buckets.values():  # a runner's disk does not hold two links' worth
+            self.empty(bucket)
 
 
 def walk(root: Path) -> dict[str, tuple[object, ...]]:
