@@ -188,3 +188,20 @@ def test_only_what_differs_from_the_parent_travels(connect: Connect) -> None:
     assert remote.manifest(third) == tree(b"two")
     remote.delete(first)
     assert remote.manifest(third, (first, base)) == tree(b"two")
+
+
+def test_a_renewed_snapshot_keeps_its_packs_though_it_is_deleted(
+    app: Starlette, connect: Connect
+) -> None:
+    catalog, store, remote = app.state.catalog, app.state.store, connect()
+    held = pack(b"held")
+    remote.upload(held)
+    first = remote.commit(tree(b"held"))
+    with catalog.pool.connection() as db:
+        old = "UPDATE packs SET created_at = now() - interval '2 days' WHERE id = %s"
+        db.execute(old, (held.id,))
+    assert remote.renew(first)  # the save that follows will not ask about these chunks
+    remote.delete(first)
+    collect_garbage(catalog, store, timedelta(hours=1))
+    assert not remote.renew(first)  # it is gone, but what it held is still there
+    remote.commit(tree(b"held"))

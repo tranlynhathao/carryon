@@ -49,6 +49,9 @@ class HttpRemote:
     def missing(self, chunks: Collection[bytes]) -> set[bytes]:
         return self._ask("POST", "/v1/chunks/missing", set[bytes], b"".join(chunks))
 
+    def renew(self, snapshot: str) -> bool:
+        return self._ask("POST", f"/v1/snapshots/{quote(snapshot, safe='')}/renew", bool)
+
     def upload(self, pack: Pack) -> None:
         upload = self._ask("POST", "/v1/uploads", list[Upload], msgspec.msgpack.encode(1))[0]
         _send(self._store, "PUT", upload.url, pack.body)

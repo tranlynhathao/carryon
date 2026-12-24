@@ -61,6 +61,24 @@ class Catalog:
             )
             return set(chunks) - {row[0] for row in known}
 
+    def renew(self, tenant: int, snapshot: str) -> bool:
+        """Count the packs of a snapshot as new again, so that they outlive a save that follows
+        it, even if the snapshot is deleted meanwhile."""
+        with self.pool.connection() as db:
+            db.execute(
+                "WITH held AS (SELECT p.id FROM snapshot_packs s"
+                "  JOIN packs p ON p.tenant = s.tenant AND p.id = s.pack"
+                "  WHERE s.tenant = %(tenant)s AND s.snapshot = %(snapshot)s"
+                "  ORDER BY p.id FOR NO KEY UPDATE OF p)"
+                " UPDATE packs SET created_at = now()"
+                " WHERE tenant = %(tenant)s AND id IN (SELECT id FROM held)",
+                {"tenant": tenant, "snapshot": snapshot},
+            )
+            there = db.execute(
+                "SELECT 1 FROM snapshots WHERE tenant = %s AND id = %s", (tenant, snapshot)
+            ).fetchone()
+        return there is not None
+
     def start_uploads(self, tenant: int, count: int) -> list[str]:
         objects = [f"{tenant}/packs/{uuid.uuid4().hex}" for _ in range(count)]
         with self.pool.connection() as db:

@@ -39,6 +39,9 @@ class Remote(Protocol):
     def missing(self, chunks: Collection[bytes]) -> set[bytes]:
         """Those of `chunks` that have to be uploaded."""
 
+    def renew(self, snapshot: str) -> bool:
+        """Keep what `snapshot` uses from garbage collection, or say that it is gone."""
+
     def upload(self, pack: Pack) -> None: ...
 
     def commit(self, manifest: bytes, parent: str = "", note: str = "", base: bytes = b"") -> str:

@@ -41,6 +41,9 @@ class Sealed:
         known = self._hide(chunks)
         return {known[h] for h in self.inner.missing(known.keys())}
 
+    def renew(self, snapshot: str) -> bool:
+        return self.inner.renew(snapshot)
+
     def upload(self, pack: Pack) -> None:
         body, moved = bytearray(), dict[tuple[int, int], tuple[int, int]]()
         places: dict[bytes, Place] = {}

@@ -48,6 +48,9 @@ class Branch:
     def missing(self, chunks: Collection[bytes]) -> set[bytes]:
         return set(chunks) - self.store.places.keys()
 
+    def renew(self, snapshot: str) -> bool:
+        return snapshot in self.store.manifests
+
     def upload(self, pack: Pack) -> None:
         self.store.packs[pack.id] = pack.body
         self.store.places.update(pack.places)

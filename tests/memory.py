@@ -18,6 +18,9 @@ class MemoryRemote:
     def missing(self, chunks: Collection[bytes]) -> set[bytes]:
         return set(chunks) - self.places.keys()
 
+    def renew(self, snapshot: str) -> bool:
+        return snapshot in self.manifests
+
     def upload(self, pack: Pack) -> None:
         self.packs[pack.id] = pack.body
         self.places.update(pack.places)

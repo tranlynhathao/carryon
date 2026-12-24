@@ -232,6 +232,9 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
         base, whole = (decompress(store.read(str(n)), LARGEST_MANIFEST) for n in names)
         return compress(msgspec.msgpack.encode(between(base, whole)))
 
+    def renew(tenant: int, request: Request, _: bytes) -> object:
+        return catalog.renew(tenant, request.path_params["snapshot"])
+
     def snapshots(tenant: int, request: Request, _: bytes) -> object:
         return catalog.snapshots(tenant, request.path_params["workspace"])
 
@@ -253,6 +256,7 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
             Route("/v1/workspaces/{workspace}/snapshots", handler(commit), methods=["POST"]),
             Route("/v1/workspaces/{workspace}/snapshots", handler(snapshots), methods=["GET"]),
             Route("/v1/snapshots/{snapshot}", handler(manifest), methods=["GET"]),
+            Route("/v1/snapshots/{snapshot}/renew", handler(renew), methods=["POST"]),
             Route("/v1/snapshots/{snapshot}/since/{base}", handler(since), methods=["GET"]),
             Route("/v1/snapshots/{snapshot}", handler(delete), methods=["DELETE"]),
             Route("/healthz", healthy, methods=["GET"]),

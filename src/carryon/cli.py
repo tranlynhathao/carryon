@@ -116,6 +116,8 @@ def _restore(args: argparse.Namespace) -> None:
         ignore=_ignored(args),
         max_bytes=args.max_bytes,
     )
+    if args.json:
+        print(msgspec.json.encode(done).decode())
     _note(f"{done.files} files, {done.written} written, {_size(done.fetched)} fetched", start)
 
 
@@ -234,6 +236,7 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument(
         "--ignore", action="append", default=[], metavar="NAME", help="keep what the folder holds"
     )
+    c.add_argument("--json", action="store_true", help="print what was done, with its times")
     c.add_argument(
         "--max-bytes", type=int, default=MOST_BYTES, help="refuse a snapshot that holds more"
     )

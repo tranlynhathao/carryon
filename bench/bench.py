@@ -135,6 +135,8 @@ class Bench:
         if done.stdout.startswith("{"):  # carryon says where its time went
             said = json.loads(done.stdout)
             row["phases"] = {name: round(took, 2) for name, took in said["seconds"].items()}
+            if "requests" in said:
+                row["requests"] = said["requests"]
         print(json.dumps(row), flush=True)
         self.rows.append(row)
 
@@ -221,7 +223,8 @@ class Bench:
 
     def restore(self, tool: str, link: str, turn: int, into: Path) -> list[str]:
         if tool == "carryon":
-            return ["carryon", "restore", "@-1", str(into), "--workspace", link, "--overwrite"]
+            about = ["--workspace", link, "--overwrite", "--json"]
+            return ["carryon", "restore", "@-1", str(into), *about]
         if tool == "restic":
             return [
                 "restic",
