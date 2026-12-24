@@ -13,7 +13,7 @@ from hypothesis import strategies as st
 
 from carryon import packs
 from carryon.chunks import read_chunks
-from carryon.index import TICK, Index
+from carryon.index import TICK, Index, UnsafeStateError
 from carryon.packs import CorruptError
 from carryon.remote import Remote
 from carryon.restore import NotEmptyError, SwapError, restore
@@ -295,6 +295,22 @@ def test_a_save_asks_about_every_chunk_it_relies_on(tmp_path: Path) -> None:
     asked.clear()
     save(work, remote)
     assert before_commit == remote.places.keys()
+
+
+def test_a_link_where_the_lock_or_the_index_belongs_is_not_followed(tmp_path: Path) -> None:
+    work, other = tmp_path / "work", tmp_path / "other"
+    work.mkdir()
+    other.mkdir()
+    (work / "a").write_text("a")
+    lock = tmp_path / ".work.carryon-lock"
+    lock.symlink_to(other / "made")
+    with pytest.raises(UnsafeStateError):
+        save(work, MemoryRemote())
+    lock.unlink()
+    (work / ".carryon").symlink_to(other)
+    with pytest.raises(UnsafeStateError):
+        save(work, MemoryRemote())
+    assert not list(other.iterdir())
 
 
 def test_damaged_data_is_refused(root: Path, tmp_path: Path) -> None:

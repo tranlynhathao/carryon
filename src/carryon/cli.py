@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .client import HttpRemote, ServiceError
+from .index import UnsafeStateError
 from .packs import CorruptError
 from .restore import NotEmptyError, SwapError, restore
 from .save import WorkspaceChangedError, save
@@ -20,6 +21,7 @@ if TYPE_CHECKING:
     from .server import Settings
 
 FAILURES = (
+    UnsafeStateError,
     SwapError,
     ServiceError,
     CorruptError,

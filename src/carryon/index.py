@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import errno
 import fcntl
 import os
+import stat
 from collections.abc import Callable
 from functools import wraps
 from pathlib import Path
@@ -15,6 +17,10 @@ from .tree import STATE, Found, Stamp
 
 # A file written in the same tick of the clock as the scan can change again without a new time.
 TICK = 20_000_000  # nanoseconds; the coarsest clock of common Linux kernels has 10 ms
+
+
+class UnsafeStateError(OSError):
+    """Something else is where carryon keeps a file or folder of its own."""
 
 
 class Index(msgspec.Struct):
@@ -46,11 +52,42 @@ class Index(msgspec.Struct):
 
 
 def _path(root: Path) -> Path:
-    return root / os.fsdecode(STATE) / "index"
+    folder = root / os.fsdecode(STATE)
+    if folder.is_symlink():  # the workspace is untrusted: nothing is written through its links
+        raise UnsafeStateError(f"{folder} is a link: remove it")
+    return folder / "index"
 
 
 def forget(root: Path) -> None:
     _path(root).unlink(missing_ok=True)
+
+
+def _open_lock(root: Path) -> int:
+    """The lock of a folder: beside it, because a restore replaces the folder itself."""
+    flags = os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW
+    beside = root.parent / f".{root.name}.carryon-lock"
+    try:
+        try:
+            fd = os.open(beside, flags, 0o600)
+        except PermissionError:
+            if os.path.lexists(beside):
+                raise UnsafeStateError(f"{beside} belongs to someone else") from None
+            folder = _path(root).parent  # nothing may be made beside: no restore can swap either
+            folder.mkdir(exist_ok=True)
+            at = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                fd = os.open("lock", flags, 0o600, dir_fd=at)
+            finally:
+                os.close(at)
+    except OSError as e:
+        if e.errno != errno.ELOOP:
+            raise
+        raise UnsafeStateError(f"the lock of {root} is a link: remove it") from None
+    info = os.fstat(fd)
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid():
+        os.close(fd)
+        raise UnsafeStateError(f"the lock of {root} is not a file of this user")
+    return fd
 
 
 def one_at_a_time[**P, R](
@@ -62,12 +99,7 @@ def one_at_a_time[**P, R](
     def locked(root: Path, *args: P.args, **more: P.kwargs) -> R:
         real = Path(os.path.realpath(root))
         real.parent.mkdir(parents=True, exist_ok=True)
-        flags = os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW
-        try:  # beside the folder, because a restore replaces the folder itself
-            fd = os.open(real.parent / f".{real.name}.carryon-lock", flags, 0o600)
-        except PermissionError:  # nothing may be made there, so no restore can replace the folder
-            (real / os.fsdecode(STATE)).mkdir(exist_ok=True)
-            fd = os.open(real / os.fsdecode(STATE) / "lock", flags, 0o600)
+        fd = _open_lock(real)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX)
             return work(root, *args, **more)
