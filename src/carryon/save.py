@@ -128,7 +128,11 @@ def save(
                 else e
                 for e in (f.entry for f in found)
             )
-            missing = remote.missing(sources.keys())
+            # Also the chunks of unchanged files: asking is what keeps their packs from collection.
+            missing = remote.missing({c for chunks in contents.values() for c in chunks or ()})
+            if missing - sources.keys():
+                index = Index()  # the store lost chunks the index counts on: read everything
+                continue
             lap("ask")
             groups = list(_plan({c: s for c, s in sources.items() if c in missing}))
             try:

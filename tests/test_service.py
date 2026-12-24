@@ -97,6 +97,20 @@ def test_garbage_is_what_no_snapshot_needs(app: Starlette, connect: Connect) -> 
     assert catalog.collect(NOW) == []
 
 
+def test_a_pack_a_save_relies_on_outlives_garbage_collection(
+    app: Starlette, connect: Connect
+) -> None:
+    catalog, store, remote = app.state.catalog, app.state.store, connect()
+    shared = pack(b"shared")
+    remote.upload(shared)
+    with catalog.pool.connection() as db:
+        old = "UPDATE packs SET created_at = now() - interval '2 days' WHERE id = %s"
+        db.execute(old, (shared.id,))
+    assert remote.missing([digest(b"shared")]) == set()  # the save will not send it again
+    collect_garbage(catalog, store, timedelta(hours=1))
+    remote.commit(tree(b"shared"))
+
+
 def test_a_pack_that_comes_back_after_it_was_removed_stays(
     app: Starlette, connect: Connect
 ) -> None:

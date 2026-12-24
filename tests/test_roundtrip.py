@@ -3,7 +3,7 @@ import os
 import stat
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from pathlib import Path
 
 import numpy as np
@@ -270,6 +270,31 @@ def test_two_saves_do_not_overwrite_each_others_index(tmp_path: Path) -> None:
     older.join()
     newer.join()
     assert Index.load(work).snapshot == done[0]
+
+
+def test_a_save_asks_about_every_chunk_it_relies_on(tmp_path: Path) -> None:
+    asked: set[bytes] = set()
+    before_commit: set[bytes] = set()
+
+    class Asked(MemoryRemote):
+        def missing(self, chunks: Collection[bytes]) -> set[bytes]:
+            asked.update(chunks)
+            return super().missing(chunks)
+
+        def commit(self, manifest: bytes) -> str:
+            before_commit.clear()
+            before_commit.update(asked)  # the store's own check below asks too
+            return super().commit(manifest)
+
+    work, remote = tmp_path / "work", Asked()
+    work.mkdir()
+    (work / "kept").write_text("kept")
+    age(work)
+    save(work, remote)
+    (work / "new").write_text("new")
+    asked.clear()
+    save(work, remote)
+    assert before_commit == remote.places.keys()
 
 
 def test_damaged_data_is_refused(root: Path, tmp_path: Path) -> None:

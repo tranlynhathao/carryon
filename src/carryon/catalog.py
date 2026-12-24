@@ -41,9 +41,22 @@ class Catalog:
         return row[0] if row else None
 
     def missing(self, tenant: int, chunks: Collection[bytes]) -> set[bytes]:
+        """Those of `chunks` that are not stored.
+
+        A pack that holds one of the others counts as new again, so that garbage collection leaves
+        it to the save that asked.
+        """
         with self.pool.connection() as db:
             known = db.execute(
-                "SELECT id FROM chunks WHERE tenant = %s AND id = ANY(%s)", (tenant, list(chunks))
+                "WITH found AS"
+                " (SELECT id, pack FROM chunks WHERE tenant = %(tenant)s AND id = ANY(%(ids)s)),"
+                # locked in one order, so that two saves cannot deadlock
+                " held AS (SELECT id FROM packs WHERE tenant = %(tenant)s"
+                "  AND id IN (SELECT pack FROM found) ORDER BY id FOR NO KEY UPDATE),"
+                " renewed AS (UPDATE packs SET created_at = now()"
+                "  WHERE tenant = %(tenant)s AND id IN (SELECT id FROM held) RETURNING id)"
+                " SELECT found.id FROM found JOIN renewed ON renewed.id = found.pack",
+                {"tenant": tenant, "ids": list(chunks)},
             )
             return set(chunks) - {row[0] for row in known}
 
@@ -173,8 +186,9 @@ class Catalog:
     def collect(self, older_than: timedelta) -> list[str]:
         """Forget packs that no snapshot needs and uploads nobody finished.
 
-        Returns the objects to remove. A pack is safe for `older_than` after its upload. That has to
-        be longer than any save takes, because its snapshot is only committed at the end.
+        Returns the objects to remove. A pack is safe for `older_than` after
+        its upload, or after a save last asked about it. That has to be longer than any save takes,
+        because its snapshot is only committed at the end.
         """
         try:
             with self.pool.connection() as db:
@@ -188,7 +202,7 @@ class Catalog:
                     " INSERT INTO garbage SELECT object FROM dead UNION SELECT object FROM stale",
                     {"age": older_than},
                 )
-        except errors.ForeignKeyViolation:
+        except (errors.ForeignKeyViolation, errors.DeadlockDetected):
             pass  # a snapshot took one of the packs just now: nothing was removed, try next time
         with self.pool.connection() as db:
             return [row[0] for row in db.execute("SELECT object FROM garbage LIMIT 1000")]
