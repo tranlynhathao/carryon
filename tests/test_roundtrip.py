@@ -118,12 +118,18 @@ def test_a_change_that_keeps_size_and_time_is_seen(root: Path) -> None:
     assert save(root, remote).packs == 1
 
 
-def test_a_file_written_just_before_the_save_is_read_again(root: Path) -> None:
+def test_a_file_written_just_before_the_save_is_read_again(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     remote = MemoryRemote()
     age(root)
-    (root / "src" / "main.py").write_text("new")
+    file = root / "src" / "main.py"
+    file.write_text("new")
+    # The save starts within one tick of the write, however slow this machine is.
+    soon = file.stat().st_ctime_ns + TICK // 2
+    monkeypatch.setattr("carryon.save.time.time_ns", lambda: soon)
     save(root, remote)
-    assert save(root, remote).read >= 1
+    assert save(root, remote).read == 1
 
 
 def test_restoring_over_an_old_state_fetches_only_the_difference(
