@@ -18,6 +18,7 @@ from pathlib import Path
 import msgspec
 
 from carryon.chunks import digest
+from carryon.delta import between
 from carryon.packs import compress
 from carryon.remote import MissingChunksError, Pack, Place
 from carryon.tree import Manifest
@@ -97,6 +98,10 @@ class Recorder:
         snapshot = workspace.save(note)
         manifest = workspace.remote.manifest(snapshot)
         entries = Manifest.decode(manifest)
+        parent = workspace.remote.snapshots()[0].parent
+        travels = manifest  # the first time whole, afterwards what differs from the parent
+        if parent:
+            travels = msgspec.msgpack.encode(between(self.store.manifests[parent], manifest))
         for chunk, size in self.store.new.items():
             self.number[chunk] = len(self.sizes)
             self.sizes.append(size)
@@ -104,11 +109,11 @@ class Recorder:
         self.turns.append(
             {
                 "id": snapshot,
-                "parent": workspace.remote.snapshots()[0].parent,
+                "parent": parent,
                 "workspace": name,
                 "note": note,
                 "sent": self.store.sent,
-                "manifest": len(compress(manifest)),
+                "manifest": len(compress(travels)),
                 "whole": len(compress(whole)),
                 "new": [self.number[c] for c in self.store.new],
                 "files": [
