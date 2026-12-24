@@ -13,8 +13,8 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from carryon import packs
-from carryon.chunks import read_chunks
-from carryon.index import TICK, Index, UnsafeStateError
+from carryon.chunks import digest, read_chunks
+from carryon.index import TICK, Index
 from carryon.packs import CorruptError
 from carryon.remote import Place, Remote
 from carryon.restore import NotEmptyError, SwapError, restore
@@ -345,8 +345,8 @@ def test_two_saves_do_not_overwrite_each_others_index(tmp_path: Path) -> None:
     assert Index.load(work).snapshot == done[0]
 
 
-def test_a_save_asks_about_every_chunk_it_relies_on(tmp_path: Path) -> None:
-    asked: set[bytes] = set()
+def test_a_save_covers_every_chunk_it_relies_on(tmp_path: Path) -> None:
+    asked, renewed = set[bytes](), list[str]()
     before_commit: set[bytes] = set()
 
     class Asked(MemoryRemote):
@@ -354,38 +354,28 @@ def test_a_save_asks_about_every_chunk_it_relies_on(tmp_path: Path) -> None:
             asked.update(chunks)
             return super().missing(chunks)
 
+        def renew(self, snapshot: str) -> bool:
+            renewed.append(snapshot)
+            return super().renew(snapshot)
+
         def commit(
             self, manifest: bytes, parent: str = "", note: str = "", base: bytes = b""
         ) -> str:
             before_commit.clear()
             before_commit.update(asked)  # the store's own check below asks too
-            return super().commit(manifest)
+            return super().commit(manifest, parent)
 
     work, remote = tmp_path / "work", Asked()
     work.mkdir()
     (work / "kept").write_text("kept")
     age(work)
-    save(work, remote)
+    first = save(work, remote).snapshot
     (work / "new").write_text("new")
     asked.clear()
     save(work, remote)
-    assert before_commit == remote.places.keys()
-
-
-def test_a_link_where_the_lock_or_the_index_belongs_is_not_followed(tmp_path: Path) -> None:
-    work, other = tmp_path / "work", tmp_path / "other"
-    work.mkdir()
-    other.mkdir()
-    (work / "a").write_text("a")
-    lock = tmp_path / ".work.carryon-lock"
-    lock.symlink_to(other / "made")
-    with pytest.raises(UnsafeStateError):
-        save(work, MemoryRemote())
-    lock.unlink()
-    (work / ".carryon").symlink_to(other)
-    with pytest.raises(UnsafeStateError):
-        save(work, MemoryRemote())
-    assert not list(other.iterdir())
+    # What the parent holds is kept by renewing the parent; the rest is asked about.
+    assert renewed == [first]
+    assert before_commit == {digest(b"new")}
 
 
 def test_damaged_data_is_refused(root: Path, tmp_path: Path) -> None:

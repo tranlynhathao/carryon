@@ -143,8 +143,13 @@ def save(
                 else e
                 for e in (f.entry for f in found)
             )
-            # Also the chunks of unchanged files: asking is what keeps their packs from collection.
-            missing = remote.missing({c for chunks in contents.values() for c in chunks or ()})
+            # Every chunk the snapshot needs has to be kept from collection until the commit.
+            # The parent's are kept by renewing it, which costs one small request.
+            held = {c for _, chunks in index.files.values() for c in chunks}
+            if held and not remote.renew(index.snapshot):
+                held = set()
+            ask = {c for chunks in contents.values() for c in chunks or ()} - held
+            missing = remote.missing(ask) if ask else set()
             if missing - sources.keys():
                 index = Index()  # the store lost chunks the index counts on: read everything
                 continue
@@ -155,8 +160,8 @@ def save(
                 report.packs += len(groups)
                 lap("send")
                 manifest = Manifest(entries).encode()
-                base = kept_manifest(root, parent) if parent else b""
-                report.snapshot = remote.commit(manifest, parent, note, base)
+                previous = kept_manifest(root, parent) if parent else b""
+                report.snapshot = remote.commit(manifest, parent, note, previous)
             except _ChangedError:
                 continue
             except MissingChunksError:
