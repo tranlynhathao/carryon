@@ -1,3 +1,4 @@
+import contextlib
 import itertools
 import os
 import stat
@@ -15,10 +16,10 @@ from carryon import packs
 from carryon.chunks import read_chunks
 from carryon.index import TICK, Index, UnsafeStateError
 from carryon.packs import CorruptError
-from carryon.remote import Remote
+from carryon.remote import Place, Remote
 from carryon.restore import NotEmptyError, SwapError, restore
 from carryon.save import WorkspaceChangedError, save
-from carryon.tree import Entry, Manifest, UnsafeManifestError, scan
+from carryon.tree import Entry, Manifest, TooLargeError, UnsafeManifestError, scan
 
 from .memory import MemoryRemote
 
@@ -26,11 +27,13 @@ from .memory import MemoryRemote
 def picture(root: Path) -> dict[bytes, tuple[object, ...]]:
     """Everything a snapshot promises to bring back."""
     out: dict[bytes, tuple[object, ...]] = {}
+    first: dict[int, bytes] = {}
     for f in scan(root):
         e = f.entry
         path = os.path.join(os.fsencode(root), e.path)
         data = open(path, "rb").read() if e.kind == "file" else e.target  # noqa: SIM115
-        out[e.path] = (e.kind, 0 if e.kind == "link" else e.mode, e.mtime_ns, data)
+        same = first.setdefault(f.stamp.inode, e.path) if e.kind == "file" else b""
+        out[e.path] = (e.kind, 0 if e.kind == "link" else e.mode, e.mtime_ns, data, same)
     return out
 
 
@@ -88,6 +91,74 @@ def test_any_tree_comes_back(tmp_path_factory: pytest.TempPathFactory, tree: obj
     grow(base / "a", tree)
     restore(base / "b", remote, save(base / "a", remote).snapshot)
     assert picture(base / "b") == picture(base / "a")
+
+
+names_as_bytes = st.one_of(
+    st.binary(min_size=1, max_size=12), st.text(min_size=1, max_size=8).map(os.fsencode)
+).filter(lambda n: b"/" not in n and b"\0" not in n and n not in (b".", b"..", b".carryon"))
+things = st.lists(
+    st.tuples(
+        st.sampled_from(["file", "folder", "link", "hard"]),
+        st.integers(0, 1000),  # which folder it goes into
+        names_as_bytes,
+        st.binary(max_size=300),
+        st.sampled_from([0o400, 0o600, 0o640, 0o755]),
+        st.integers(0, 4_000_000_000 * 10**9),
+    ),
+    max_size=20,
+)
+Things = list[tuple[str, int, bytes, bytes, int, int]]
+
+
+def build(root: Path, wanted: Things) -> None:
+    """Make what the file system lets us make: it may refuse a name, or a read-only folder."""
+    base = os.fsencode(root)
+    have = scan(root)
+    folders = [base] + [os.path.join(base, f.entry.path) for f in have if f.entry.kind == "folder"]
+    files = [os.path.join(base, f.entry.path) for f in have if f.entry.kind == "file"]
+    made = []
+    for kind, where, name, data, mode, mtime in wanted:
+        path = os.path.join(folders[where % len(folders)], name)
+        try:
+            if kind == "folder":
+                os.mkdir(path)
+                folders.append(path)
+            elif kind == "file":
+                with open(path, "xb") as file:
+                    file.write(data)
+                files.append(path)
+            elif kind == "link":
+                os.symlink(data.replace(b"\0", b"") or b"x", path)
+            elif files:
+                os.link(files[where % len(files)], path)
+        except OSError:
+            continue
+        made.append((path, kind, mode, mtime))
+    for path, kind, mode, mtime in reversed(made):
+        if kind in ("file", "folder"):
+            os.chmod(path, mode | 0o500 if kind == "folder" else mode)
+        if kind != "hard" and os.path.lexists(path):
+            os.utime(path, ns=(mtime, mtime), follow_symlinks=False)
+
+
+@settings(max_examples=80, deadline=None, suppress_health_check=list(HealthCheck))
+@given(first=things, then=things, in_place=st.booleans())
+def test_any_workspace_comes_back_also_over_an_earlier_one(
+    tmp_path_factory: pytest.TempPathFactory, first: Things, then: Things, in_place: bool
+) -> None:
+    base, remote = tmp_path_factory.mktemp("any"), MemoryRemote()
+    work, back = base / "work", base / "back"
+    work.mkdir()
+    build(work, first)
+    restore(back, remote, save(work, remote).snapshot)
+    assert picture(back) == picture(work)
+    for found in scan(work)[::3]:
+        if found.entry.kind != "folder":
+            with contextlib.suppress(OSError):  # its folder may be read-only
+                os.unlink(os.path.join(os.fsencode(work), found.entry.path))
+    build(work, then)
+    restore(back, remote, save(work, remote).snapshot, overwrite=True, in_place=in_place)
+    assert picture(back) == picture(work)
 
 
 def test_everything_comes_back(root: Path, tmp_path: Path, remote: Remote) -> None:
@@ -382,3 +453,95 @@ def test_ignored_names_are_left_out(root: Path, tmp_path: Path) -> None:
     restore(tmp_path / "back", remote, save(root, remote, ignore=frozenset({b"src"})).snapshot)
     assert not (tmp_path / "back" / "src").exists()
     assert (tmp_path / "back" / "run.sh").exists()
+
+
+@pytest.mark.parametrize("in_place", [False, True])
+def test_hard_links_stay_links_and_broken_ones_stay_broken(tmp_path: Path, in_place: bool) -> None:
+    work, back, remote = tmp_path / "work", tmp_path / "back", MemoryRemote()
+    (work / "dir").mkdir(parents=True)
+    (work / "a").write_text("one")
+    os.link(work / "a", work / "dir" / "b")
+    linked = save(work, remote)
+    assert linked.files == 2
+    restore(back, remote, linked.snapshot)
+    assert picture(back) == picture(work)
+    assert (back / "a").stat().st_ino == (back / "dir" / "b").stat().st_ino
+    times = (work / "a").stat().st_mtime_ns
+    (work / "dir" / "b").unlink()
+    (work / "dir" / "b").write_text("one")
+    os.utime(work / "dir" / "b", ns=(times, times))
+    apart = save(work, remote).snapshot
+    restore(back, remote, apart, overwrite=True, in_place=in_place)
+    assert picture(back) == picture(work)
+    assert (back / "a").stat().st_ino != (back / "dir" / "b").stat().st_ino
+    restore(back, remote, linked.snapshot, overwrite=True, in_place=in_place)
+    assert (back / "a").stat().st_ino == (back / "dir" / "b").stat().st_ino
+
+
+@pytest.mark.parametrize("at", [0, 17 << 20])
+def test_a_sparse_file_comes_back_as_sparse_as_it_was(tmp_path: Path, at: int) -> None:
+    work, back, remote = tmp_path / "work", tmp_path / "back", MemoryRemote()
+    work.mkdir()
+    with (work / "disk.img").open("wb") as file:
+        file.truncate(32 << 20)
+        file.seek(at)
+        file.write(b"data")
+    restore(back, remote, save(work, remote).snapshot)
+    assert picture(back) == picture(work)
+    # How much a file system allocates for a hole is its own affair (APFS fills what lies before
+    # a write in the middle), so the measure is the file the snapshot was made from.
+    was, now = ((d / "disk.img").stat().st_blocks * 512 for d in (work, back))
+    assert now <= was + (1 << 20)
+    assert now < 24 << 20
+
+
+def test_a_snapshot_larger_than_allowed_is_refused(tmp_path: Path) -> None:
+    work, back, remote = tmp_path / "work", tmp_path / "back", MemoryRemote()
+    work.mkdir()
+    (work / "a").write_bytes(bytes(1000))
+    (work / "b").write_bytes(bytes(1000))
+    snapshot = save(work, remote).snapshot
+    with pytest.raises(TooLargeError):
+        restore(back, remote, snapshot, max_bytes=1999)
+    with pytest.raises(TooLargeError):
+        restore(back, remote, snapshot, max_entries=1)
+    assert not back.exists()
+
+
+def test_a_chunk_cannot_claim_more_than_a_frame_holds() -> None:
+    frame = packs.compress(bytes(8 << 20))
+    with pytest.raises(CorruptError):
+        list(packs.unpack(frame, {bytes(32): Place(bytes(32), 0, len(frame), 0, 8 << 20)}))
+
+
+def test_a_file_that_changes_while_it_is_read_is_read_again(
+    root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    remote, changed = MemoryRemote(), list[bytes]()
+
+    def once(path: bytes):  # type: ignore[no-untyped-def]
+        yield from read_chunks(path)
+        if path.endswith(b"main.py") and not changed:
+            changed.append(path)
+            (root / "src" / "main.py").write_text("changed under the reader\n")
+
+    monkeypatch.setattr("carryon.save.read_chunks", once)
+    restore(tmp_path / "back", remote, save(root, remote).snapshot)
+    assert changed
+    assert picture(tmp_path / "back") == picture(root)
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        Entry(b"b", "file", 0o644, 0, target=b"/etc/passwd"),
+        Entry(b"b", "file", 0o644, 0, target=b"b"),
+        Entry(b"b", "file", 0o600, 0, target=b"x"),
+        Entry(b"b", "link", 0o644, 0, target=b""),
+    ],
+)
+def test_a_manifest_cannot_link_to_what_it_does_not_hold(tmp_path: Path, entry: Entry) -> None:
+    remote = MemoryRemote()
+    remote.manifests["bad"] = Manifest((FILE, entry)).encode()
+    with pytest.raises(UnsafeManifestError):
+        restore(tmp_path / "back", remote, "bad")

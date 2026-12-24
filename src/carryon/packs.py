@@ -11,12 +11,15 @@ from collections.abc import Iterable, Iterator
 
 import zstandard
 
-from .chunks import digest
+from .chunks import LARGEST, digest
 from .remote import Pack, Place
 
 FRAME = 1 << 20  # bytes before compression
 PACK = 16 << 20
 LEVEL = 3
+LARGEST_FRAME = max(FRAME, LARGEST)  # before compression: a chunk that is larger goes alone
+LARGEST_COMPRESSED = LARGEST_FRAME + LARGEST_FRAME // 128 + 1024
+LARGEST_PACK = 2 * PACK
 _local = threading.local()
 
 
@@ -66,7 +69,9 @@ def build(chunks: Iterable[tuple[bytes, bytes]]) -> Pack:
 def unpack(frame: bytes | memoryview, chunks: dict[bytes, Place]) -> Iterator[tuple[bytes, bytes]]:
     """The chunks of one frame, each checked against its id."""
     needed = max(p.offset + p.size for p in chunks.values())
-    data = decompress(frame, max(FRAME, needed))
+    if needed > LARGEST_FRAME:
+        raise CorruptError(f"a chunk is said to end at {needed} bytes of a frame")
+    data = decompress(frame, LARGEST_FRAME)
     for chunk, place in chunks.items():
         part = data[place.offset : place.offset + place.size]
         if digest(part) != chunk:

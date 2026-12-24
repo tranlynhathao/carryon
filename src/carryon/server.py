@@ -20,10 +20,16 @@ from starlette.responses import Response
 from starlette.routing import Route
 
 from .catalog import Catalog, UnknownObjectError
-from .chunks import digest
-from .packs import CorruptError, decompress
+from .chunks import LARGEST, digest
+from .packs import (
+    LARGEST_COMPRESSED,
+    LARGEST_FRAME,
+    LARGEST_PACK,
+    CorruptError,
+    decompress,
+)
 from .remote import MissingChunksError
-from .tree import Manifest, UnsafeManifestError
+from .tree import MOST_BYTES, MOST_ENTRIES, Manifest, TooLargeError, UnsafeManifestError
 from .wire import Committed, Located, NewPack, Problem, Upload
 
 LARGEST_BODY = 64 << 20
@@ -41,6 +47,9 @@ class Settings:
     bucket: str = "carryon"
     s3_public_endpoint: str = ""
     """Where clients reach the store, if that is not where the server does."""
+    max_bytes: int = MOST_BYTES
+    """The most the files of one snapshot may hold."""
+    max_entries: int = MOST_ENTRIES
 
 
 class Refused(Exception):  # noqa: N818
@@ -127,6 +136,8 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
                 result = await run_in_threadpool(work, tenant, request, body)
             except Refused as e:
                 return _reply(e.problem, e.status)
+            except TooLargeError as e:
+                return _reply(Problem(str(e)), 413)
             except MissingChunksError as e:
                 return _reply(Problem(str(e), sorted(e.chunks)), 409)
             except (UnsafeManifestError, CorruptError, msgspec.DecodeError) as e:
@@ -149,11 +160,17 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
         pack = msgspec.msgpack.decode(body, type=NewPack)
         if any(len(i) != 32 for i in (pack.id, *pack.places)):
             raise Refused(422, "ids have 32 bytes")
+        if not 0 < pack.size <= LARGEST_PACK:
+            raise Refused(413, f"a pack may have {LARGEST_PACK} bytes")
         if any(
-            min(p.start, p.length, p.offset, p.size) < 0 or p.start + p.length > pack.size
+            min(p.start, p.length, p.offset, p.size) < 0
+            or p.start + p.length > pack.size
+            or p.length > LARGEST_COMPRESSED
+            or p.size > LARGEST
+            or p.offset + p.size > LARGEST_FRAME
             for p in pack.places.values()
         ):
-            raise Refused(422, "a chunk lies outside its pack")
+            raise Refused(422, "a chunk lies outside its pack or is too large")
         if not pack.object.startswith(f"{tenant}/"):
             raise Refused(404, "no such upload")
         if store.size(pack.object) != pack.size:
@@ -171,6 +188,7 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
     def commit(tenant: int, request: Request, body: bytes) -> object:
         raw = decompress(body, LARGEST_MANIFEST)
         manifest = Manifest.decode(raw)
+        manifest.limit(entries=settings.max_entries, size=settings.max_bytes)
         workspace = request.path_params["workspace"]
         # The same tree saved twice in one workspace is one snapshot, so a commit can be repeated.
         snapshot = digest(workspace.encode() + b"\0" + raw).hex()[:32]

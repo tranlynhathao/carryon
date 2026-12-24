@@ -11,6 +11,7 @@ from importlib import resources
 from psycopg import errors
 from psycopg_pool import ConnectionPool
 
+from .packs import CorruptError
 from .remote import MissingChunksError, Place
 from .tree import Manifest
 from .wire import NewPack, SnapshotInfo
@@ -137,16 +138,20 @@ class Catalog:
         try:
             with self.pool.connection() as db:
                 rows = db.execute(
-                    "SELECT id, pack FROM chunks WHERE tenant = %s AND id = ANY(%s)",
+                    "SELECT id, pack, size FROM chunks WHERE tenant = %s AND id = ANY(%s)",
                     (tenant, list(chunks)),
                 ).fetchall()
                 if lost := chunks - {row[0] for row in rows}:
                     raise MissingChunksError(lost)
-                files = [f.size for f in manifest.files()]
+                sizes = {row[0]: row[2] for row in rows}
+                for file in manifest.files():
+                    if sum(sizes[c] for c in file.chunks) != file.size:
+                        raise CorruptError("the chunks of a file do not add up to its size")
+                files = sum(1 for _ in manifest.files())
                 added = db.execute(
                     "INSERT INTO snapshots (tenant, id, workspace, object, files, bytes)"
                     " VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT (tenant, id) DO NOTHING",
-                    (tenant, snapshot, workspace, object_, len(files), sum(files)),
+                    (tenant, snapshot, workspace, object_, files, manifest.size()),
                 )
                 if added.rowcount:
                     db.execute("DELETE FROM uploads WHERE object = %s", (object_,))

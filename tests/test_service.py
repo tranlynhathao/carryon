@@ -154,3 +154,22 @@ def test_a_busy_service_is_asked_again(
     restore(tmp_path / "back", remote, save(root, remote).snapshot)
     assert picture(tmp_path / "back") == picture(root)
     assert len(remote.snapshots()) == 1
+
+
+def test_the_sizes_of_a_snapshot_are_checked(connect: Connect) -> None:
+    remote = connect()
+    remote.upload(pack(b"one"))
+    lying = Manifest((Entry(b"a", "file", 0o644, 0, 4000, (digest(b"one"),)),))
+    with pytest.raises(ServiceError, match="add up"):
+        remote.commit(lying.encode())
+    huge = Manifest((Entry(b"a", "file", 0o644, 0, 1 << 50, (digest(b"one"),)),))
+    with pytest.raises(ServiceError, match="more than"):
+        remote.commit(huge.encode())
+
+
+def test_a_pack_that_claims_too_much_is_refused(connect: Connect) -> None:
+    remote, body = connect(), pack(b"one")
+    ((chunk, place),) = body.places.items()
+    large = msgspec.structs.replace(place, size=1 << 30)
+    with pytest.raises(ServiceError, match="too large"):
+        remote.upload(Pack(body.id, body.body, {chunk: large}))

@@ -11,6 +11,8 @@ Files are cut into chunks where their content says so, chunks are packed and com
 - `save` reads only files that changed and uploads only chunks the store does not hold.
 - `restore` builds the new tree beside the folder and swaps it in with one rename, so a killed restore leaves the old tree or the new one.
 - Chunks are checked against their BLAKE3 hash on the way back. A snapshot cannot write outside the folder it is restored to.
+- Symbolic links, hard links, modes, times, empty folders, sparse files and names that are not text come back as they were.
+- The size and number of files of a snapshot are bounded, by the service and again by the client.
 - Deduplication is kept apart per tenant. Garbage collection leaves alone what a running save relies on.
 
 ## Run it
@@ -39,8 +41,7 @@ Tests: `uv run pytest`, and `CARRYON_SERVICES=1 uv run pytest` to include those 
 
 ## What it cannot do yet
 
-- Hard links come back as separate files and sparse files may come back dense. Extended attributes and owners are not saved.
-- The size of a snapshot is not limited, and there is no client-side encryption.
+- Extended attributes, owners and the set-id bits are not saved. There is no client-side encryption.
 - A snapshot is not one instant across files that are being written while it is taken.
 - Replacing a folder that holds files needs a file system that can swap two folders; `--in-place` does without, and then a killed restore has to be run again.
 - No history per agent turn, no forking and no benchmark, so no claim about speed.

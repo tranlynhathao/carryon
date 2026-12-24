@@ -20,10 +20,11 @@ from . import packs
 from .chunks import read_chunks
 from .index import TICK, Index, forget, one_at_a_time
 from .remote import Place, Remote
-from .tree import Entry, Found, Manifest, scan
+from .tree import MOST_BYTES, MOST_ENTRIES, Entry, Found, Manifest, scan
 
 GAP = 256 << 10  # unwanted bytes worth reading over to save a request
 RANGE = 8 << 20  # the most one request asks for
+ZEROS = bytes(64 << 10)
 
 
 class NotEmptyError(FileExistsError):
@@ -95,9 +96,8 @@ class _Writer:
         flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
         fd = os.open(os.path.join(self.base, file.path), flags, 0o600)
         try:
-            view = memoryview(data)
-            while view:
-                view = view[os.write(fd, view) :]
+            os.ftruncate(fd, file.size)
+            _put(fd, data, 0)
             if done:
                 _finish(fd, file)
         finally:
@@ -110,10 +110,7 @@ class _Writer:
                 continue
             fd = os.open(os.path.join(self.base, file.path), os.O_WRONLY | os.O_NOFOLLOW)
             try:
-                view, at = memoryview(data), offset
-                while view:
-                    count = os.pwrite(fd, view, at)
-                    view, at = view[count:], at + count
+                _put(fd, data, offset)
                 with self.lock:
                     self.left[file.path] -= 1
                     last = not self.left[file.path]
@@ -121,6 +118,34 @@ class _Writer:
                     _finish(fd, file)
             finally:
                 os.close(fd)
+
+
+def _put(fd: int, data: bytes, at: int) -> None:
+    """Write `data` at `at` into a file of zeros, leaving out blocks that are zeros already."""
+    for start in range(0, len(data), len(ZEROS)):
+        block = data[start : start + len(ZEROS)]
+        if block == ZEROS[: len(block)]:
+            continue  # what is never written takes no space: sparse files stay sparse
+        view, offset = memoryview(block), at + start
+        while view:
+            count = os.pwrite(fd, view, offset)
+            view, offset = view[count:], offset + count
+
+
+def _copy(old: bytes, new: bytes) -> None:
+    source = os.open(old, os.O_RDONLY | os.O_NOFOLLOW)
+    try:
+        target = os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        try:
+            os.ftruncate(target, os.fstat(source).st_size)
+            at = 0
+            while data := os.read(source, 1 << 20):
+                _put(target, data, at)
+                at += len(data)
+        finally:
+            os.close(target)
+    finally:
+        os.close(source)
 
 
 def _finish(fd: int, file: Entry) -> None:
@@ -145,6 +170,8 @@ def _is_same(base: bytes, index: Index, found: Found, want: Entry | None) -> boo
         return have.target == want.target
     if have.kind == "folder":
         return True
+    if want.target:
+        return False  # a hard link is made again, to whatever its first path becomes
     if (known := index.chunks(found)) is None and have.size == want.size:
         # Not in the index, for example because an earlier restore was interrupted.
         known = tuple(chunk for chunk, _, _ in read_chunks(os.path.join(base, have.path)))
@@ -185,7 +212,7 @@ def _carry_over(
         if (was.mode, was.mtime_ns) == (file.mode, file.mtime_ns) and os.lstat(old).st_nlink == 1:
             os.link(old, new)
         else:
-            shutil.copyfile(old, new, follow_symlinks=False)
+            _copy(old, new)
 
 
 @one_at_a_time
@@ -196,6 +223,8 @@ def restore(
     *,
     overwrite: bool = False,
     in_place: bool = False,
+    max_bytes: int = MOST_BYTES,
+    max_entries: int = MOST_ENTRIES,
     workers: int = 16,
 ) -> Restored:
     """Make `root` equal to the snapshot.
@@ -219,6 +248,7 @@ def restore(
         clock = now
 
     manifest = Manifest.decode(remote.manifest(snapshot))
+    manifest.limit(entries=max_entries, size=max_bytes)
     lap("manifest")
 
     replace = root.exists()
@@ -243,6 +273,13 @@ def restore(
     staging = root.parent / f".{root.name}.carryon-restore"
     target = base if in_place else os.fsencode(staging)
     if in_place:
+        # Two files that are one now, and are not to be: only one of them may stay.
+        inodes: set[int] = set()
+        for found in present:
+            if found.entry.kind == "file" and found.entry.path in kept:
+                if found.stamp.inode in inodes:
+                    kept.discard(found.entry.path)
+                inodes.add(found.stamp.inode)
         for found in reversed(present):  # what a folder holds comes before the folder
             if found.entry.path not in kept:
                 _remove(base, found.entry)
@@ -264,7 +301,7 @@ def restore(
         kept &= {e.path for e in manifest.files()}
         have = {f.entry.path: f.entry for f in present}
         _carry_over(base, target, (e for e in manifest.files() if e.path in kept), have)
-    files = [e for e in manifest.files() if e.path not in kept]
+    files = [e for e in manifest.files() if e.path not in kept and not e.target]
     places = remote.locate({chunk for file in files for chunk in file.chunks})
     writer = _Writer(target, files, {chunk: place.size for chunk, place in places.items()})
     lap("prepare")
@@ -283,6 +320,9 @@ def restore(
     report.requests = len(ranges)
     lap("fetch")
 
+    for entry in manifest.files():
+        if entry.target:
+            os.link(os.path.join(target, entry.target), os.path.join(target, entry.path))
     for entry in manifest.entries:
         path = os.path.join(target, entry.path)
         if entry.kind == "link" and entry.path not in kept:
@@ -298,7 +338,10 @@ def restore(
     if not in_place:
         if replace:
             os.chmod(target, stat.S_IMODE(os.stat(base).st_mode))
-            _exchange(target, base)  # the one step that changes `root`
+        # The one step that changes `root`. An empty folder is renamed over, which every file
+        # system can do; one that holds something has to be swapped.
+        if replace and os.listdir(base):
+            _exchange(target, base)
             _discard(staging)
         else:
             os.rename(target, base)

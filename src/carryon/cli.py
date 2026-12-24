@@ -10,17 +10,20 @@ from datetime import timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import httpx
+
 from .client import HttpRemote, ServiceError
 from .index import UnsafeStateError
 from .packs import CorruptError
 from .restore import NotEmptyError, SwapError, restore
 from .save import WorkspaceChangedError, save
-from .tree import UnsafeManifestError
+from .tree import MOST_BYTES, TooLargeError, UnsafeManifestError
 
 if TYPE_CHECKING:
     from .server import Settings
 
 FAILURES = (
+    TooLargeError,
     UnsafeStateError,
     SwapError,
     ServiceError,
@@ -35,6 +38,8 @@ def main() -> None:
     args = _parser().parse_args()
     try:
         args.run(args)
+    except httpx.TransportError as e:
+        sys.exit(f"carryon: cannot reach {e.request.url.host}:{e.request.url.port}: {e}")
     except FAILURES as e:
         sys.exit(f"carryon: {e}")
     except KeyboardInterrupt:
@@ -58,7 +63,12 @@ def _save(args: argparse.Namespace) -> None:
 def _restore(args: argparse.Namespace) -> None:
     start = time.perf_counter()
     done = restore(
-        args.folder, _remote(args), args.snapshot, overwrite=args.overwrite, in_place=args.in_place
+        args.folder,
+        _remote(args),
+        args.snapshot,
+        overwrite=args.overwrite,
+        in_place=args.in_place,
+        max_bytes=args.max_bytes,
     )
     _note(f"{done.files} files, {done.written} written, {_size(done.fetched)} fetched", start)
 
@@ -149,6 +159,9 @@ def _parser() -> argparse.ArgumentParser:
     )
     c.add_argument(
         "--in-place", action="store_true", help="change files where they are, for a mount point"
+    )
+    c.add_argument(
+        "--max-bytes", type=int, default=MOST_BYTES, help="refuse a snapshot that holds more"
     )
     command("log", _log, "List a workspace's snapshots", parents=[client])
     c = command("rm", _delete, "Delete a snapshot", parents=[client])

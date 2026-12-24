@@ -13,6 +13,14 @@ import msgspec
 STATE = b".carryon"  # the folder a workspace keeps its own index in; never part of a snapshot
 
 
+MOST_ENTRIES = 2_000_000
+MOST_BYTES = 64 << 30  # of files once restored, unless the caller allows more
+
+
+class TooLargeError(ValueError):
+    """A snapshot that holds more than the caller allows."""
+
+
 class UnsafeManifestError(ValueError):
     """A manifest that would write outside the folder it is restored to."""
 
@@ -26,6 +34,7 @@ class Entry(msgspec.Struct, array_like=True, frozen=True):
     size: int = 0
     chunks: tuple[bytes, ...] = ()
     target: bytes = b""
+    """What a link points to. For a file, the earlier path it is a hard link of."""
 
 
 class Manifest(msgspec.Struct, array_like=True, frozen=True):
@@ -40,6 +49,16 @@ class Manifest(msgspec.Struct, array_like=True, frozen=True):
         manifest = msgspec.msgpack.decode(data, type=Manifest)
         check(manifest.entries)
         return manifest
+
+    def size(self) -> int:
+        """Bytes of the files, hard links counted once."""
+        return sum(e.size for e in self.files() if not e.target)
+
+    def limit(self, *, entries: int = MOST_ENTRIES, size: int = MOST_BYTES) -> None:
+        if len(self.entries) > entries:
+            raise TooLargeError(f"{len(self.entries)} entries, more than the {entries} allowed")
+        if self.size() > size:
+            raise TooLargeError(f"{self.size()} bytes of files, more than the {size} allowed")
 
     def files(self) -> Iterator[Entry]:
         return (e for e in self.entries if e.kind == "file")
@@ -70,6 +89,7 @@ def scan(root: Path, ignore: frozenset[bytes] = frozenset()) -> list[Found]:
     """
     skip = ignore | {STATE}
     found: list[Found] = []
+    linked: dict[tuple[int, int], bytes] = {}  # the first path of a file that has several
     folders = [b""]
     while folders:
         folder = folders.pop()
@@ -85,7 +105,11 @@ def scan(root: Path, ignore: frozenset[bytes] = frozenset()) -> list[Found]:
             elif stat.S_ISLNK(info.st_mode):
                 entry = Entry(path, "link", mode, info.st_mtime_ns, target=os.readlink(item.path))
             elif stat.S_ISREG(info.st_mode):
-                entry = Entry(path, "file", mode, info.st_mtime_ns, info.st_size)
+                first = path
+                if info.st_nlink > 1:
+                    first = linked.setdefault((info.st_dev, info.st_ino), path)
+                again = b"" if first == path else first
+                entry = Entry(path, "file", mode, info.st_mtime_ns, info.st_size, target=again)
             else:
                 continue
             found.append(Found(entry, Stamp.of(info)))
@@ -100,6 +124,7 @@ def check(entries: Iterable[Entry]) -> None:
     with "a" a link to /etc, is refused that way, because "a" is no folder.
     """
     folders, seen = {b""}, set()
+    files: dict[bytes, Entry] = {}
     for entry in entries:
         parent, _, name = entry.path.rpartition(b"/")
         if (
@@ -118,3 +143,20 @@ def check(entries: Iterable[Entry]) -> None:
         seen.add(entry.path)
         if entry.kind == "folder":
             folders.add(entry.path)
+        elif entry.kind == "link" and (not entry.target or b"\0" in entry.target):
+            raise UnsafeManifestError(f"{os.fsdecode(entry.path)!r} points nowhere possible")
+        elif entry.kind == "file":
+            if entry.target and not _same_file(files.get(entry.target), entry):
+                raise UnsafeManifestError(f"{os.fsdecode(entry.path)!r} links to no such file")
+            files[entry.path] = entry
+
+
+def _same_file(first: Entry | None, again: Entry) -> bool:
+    if first is None or first.target:
+        return False
+    return (first.mode, first.mtime_ns, first.size, first.chunks) == (
+        again.mode,
+        again.mtime_ns,
+        again.size,
+        again.chunks,
+    )

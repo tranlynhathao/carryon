@@ -61,6 +61,11 @@ def _plan(wanted: dict[bytes, Source]) -> Iterator[list[tuple[bytes, Source]]]:
         yield group
 
 
+def _holds(entry: Entry) -> bool:
+    """Whether the contents are this entry's to read: a further hard link has another's."""
+    return entry.kind == "file" and not entry.target
+
+
 @one_at_a_time
 def save(
     root: Path, remote: Remote, *, ignore: frozenset[bytes] = frozenset(), workers: int = 8
@@ -107,7 +112,7 @@ def save(
             found = scan(root, ignore)
             lap("scan")
 
-            contents = {f.entry.path: index.chunks(f) for f in found if f.entry.kind == "file"}
+            contents = {f.entry.path: index.chunks(f) for f in found if _holds(f.entry)}
             changed = [f for f in found if contents.get(f.entry.path, ()) is None]
             sources: dict[bytes, Source] = {}
             for file, read in zip(changed, pool.map(fingerprint, changed), strict=True):
@@ -123,7 +128,7 @@ def save(
                 continue
 
             entries = tuple(
-                Entry(e.path, e.kind, e.mode, e.mtime_ns, e.size, contents[e.path] or ())
+                msgspec.structs.replace(e, chunks=contents[e.target or e.path] or ())
                 if e.kind == "file"
                 else e
                 for e in (f.entry for f in found)
@@ -151,7 +156,7 @@ def save(
             stamps = {f.entry.path: f.stamp for f in found}
             files = {p: (stamps[p], c) for p, c in contents.items() if c is not None}
             Index(report.snapshot, taken_ns, files).store(root)
-            report.files = len(files)
+            report.files = sum(e.kind == "file" for e in entries)
             lap("index")
             return report
     raise WorkspaceChangedError(f"files in {root} changed during each of {TRIES} tries")
