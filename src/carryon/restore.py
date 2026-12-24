@@ -18,7 +18,7 @@ import msgspec
 
 from . import packs
 from .chunks import read_chunks
-from .index import TICK, Index, forget
+from .index import TICK, Index, forget, one_at_a_time
 from .remote import Place, Remote
 from .tree import Entry, Found, Manifest, scan
 
@@ -188,6 +188,7 @@ def _carry_over(
             shutil.copyfile(old, new, follow_symlinks=False)
 
 
+@one_at_a_time
 def restore(
     root: Path,
     remote: Remote,

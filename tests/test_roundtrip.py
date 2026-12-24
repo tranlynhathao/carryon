@@ -1,6 +1,7 @@
 import itertools
 import os
 import stat
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -12,7 +13,7 @@ from hypothesis import strategies as st
 
 from carryon import packs
 from carryon.chunks import read_chunks
-from carryon.index import TICK
+from carryon.index import TICK, Index
 from carryon.packs import CorruptError
 from carryon.remote import Remote
 from carryon.restore import NotEmptyError, SwapError, restore
@@ -243,6 +244,32 @@ def test_a_link_in_place_of_the_staging_folder_is_not_followed(tmp_path: Path) -
     with pytest.raises(SwapError):
         restore(back, store, save(work, store).snapshot)
     assert stat.S_IMODE(other.stat().st_mode) == 0o755
+
+
+def test_two_saves_do_not_overwrite_each_others_index(tmp_path: Path) -> None:
+    entered, go = threading.Event(), threading.Event()
+
+    class Slow(MemoryRemote):
+        def commit(self, manifest: bytes) -> str:
+            if not entered.is_set():
+                entered.set()
+                go.wait(30)
+            return super().commit(manifest)
+
+    work, remote, done = tmp_path / "work", Slow(), list[str]()
+    work.mkdir()
+    (work / "a").write_text("one")
+    older = threading.Thread(target=lambda: save(work, remote))
+    older.start()
+    assert entered.wait(30)
+    (work / "a").write_text("two")
+    newer = threading.Thread(target=lambda: done.append(save(work, remote).snapshot))
+    newer.start()
+    newer.join(3)  # it has to wait for the older one
+    go.set()
+    older.join()
+    newer.join()
+    assert Index.load(work).snapshot == done[0]
 
 
 def test_damaged_data_is_refused(root: Path, tmp_path: Path) -> None:

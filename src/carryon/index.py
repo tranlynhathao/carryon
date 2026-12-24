@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import fcntl
 import os
+from collections.abc import Callable
+from functools import wraps
 from pathlib import Path
+from typing import Concatenate, cast
 
 import msgspec
 
@@ -47,3 +51,27 @@ def _path(root: Path) -> Path:
 
 def forget(root: Path) -> None:
     _path(root).unlink(missing_ok=True)
+
+
+def one_at_a_time[**P, R](
+    work: Callable[Concatenate[Path, P], R],
+) -> Callable[Concatenate[Path, P], R]:
+    """Let one save or restore of a folder run at a time, also across processes."""
+
+    @wraps(work)
+    def locked(root: Path, *args: P.args, **more: P.kwargs) -> R:
+        real = Path(os.path.realpath(root))
+        real.parent.mkdir(parents=True, exist_ok=True)
+        flags = os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW
+        try:  # beside the folder, because a restore replaces the folder itself
+            fd = os.open(real.parent / f".{real.name}.carryon-lock", flags, 0o600)
+        except PermissionError:  # nothing may be made there, so no restore can replace the folder
+            (real / os.fsdecode(STATE)).mkdir(exist_ok=True)
+            fd = os.open(real / os.fsdecode(STATE) / "lock", flags, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            return work(root, *args, **more)
+        finally:
+            os.close(fd)
+
+    return cast("Callable[Concatenate[Path, P], R]", locked)

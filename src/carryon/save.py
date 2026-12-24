@@ -12,7 +12,7 @@ import msgspec
 
 from . import packs
 from .chunks import digest, read_chunks
-from .index import Index
+from .index import Index, one_at_a_time
 from .remote import MissingChunksError, Remote
 from .tree import Entry, Found, Manifest, Stamp, scan
 
@@ -61,6 +61,7 @@ def _plan(wanted: dict[bytes, Source]) -> Iterator[list[tuple[bytes, Source]]]:
         yield group
 
 
+@one_at_a_time
 def save(
     root: Path, remote: Remote, *, ignore: frozenset[bytes] = frozenset(), workers: int = 8
 ) -> Saved:
