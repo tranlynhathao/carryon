@@ -13,6 +13,7 @@ Files are cut into chunks where their content says so, chunks are packed and com
 - Chunks are checked against their BLAKE3 hash on the way back. A snapshot cannot write outside the folder it is restored to.
 - Symbolic links, hard links, modes, times, empty folders, sparse files and names that are not text come back as they were.
 - The size and number of files of a snapshot are bounded, by the service and again by the client.
+- With `CARRYON_SECRET` set (`carryon keygen`), contents and names are encrypted before they leave the machine. The store still sees the number and sizes of chunks and which snapshots share them, and could hand back another of your snapshots unnoticed.
 - Deduplication is kept apart per tenant. Garbage collection leaves alone what a running save relies on.
 
 ## Run it
@@ -21,7 +22,7 @@ Needs [uv](https://docs.astral.sh/uv/) and Docker.
 
 ```sh
 docker compose up -d --wait   # Postgres and SeaweedFS, on the loopback interface only
-uv sync --extra server
+uv sync --all-extras
 
 export DATABASE_URL=postgresql://carryon:carryon-dev@127.0.0.1:55433/carryon
 export S3_ENDPOINT=http://127.0.0.1:58334 S3_ACCESS_KEY=carryon-dev S3_SECRET_KEY=carryon-dev-secret
@@ -41,7 +42,7 @@ Tests: `uv run pytest`, and `CARRYON_SERVICES=1 uv run pytest` to include those 
 
 ## What it cannot do yet
 
-- Extended attributes, owners and the set-id bits are not saved. There is no client-side encryption.
+- Extended attributes, owners and the set-id bits are not saved.
 - A snapshot is not one instant across files that are being written while it is taken.
 - Replacing a folder that holds files needs a file system that can swap two folders; `--in-place` does without, and then a killed restore has to be run again.
 - No history per agent turn, no forking and no benchmark, so no claim about speed.

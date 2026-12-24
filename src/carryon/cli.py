@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import secrets
 import sys
 import time
 from datetime import timedelta
@@ -15,6 +16,7 @@ import httpx
 from .client import HttpRemote, ServiceError
 from .index import UnsafeStateError
 from .packs import CorruptError
+from .remote import Remote
 from .restore import NotEmptyError, SwapError, restore
 from .save import WorkspaceChangedError, save
 from .tree import MOST_BYTES, TooLargeError, UnsafeManifestError
@@ -46,11 +48,31 @@ def main() -> None:
         sys.exit(130)
 
 
-def _remote(args: argparse.Namespace) -> HttpRemote:
+def _service(args: argparse.Namespace) -> HttpRemote:
     key = os.environ.get("CARRYON_KEY")
     if not key:
         sys.exit("carryon: set CARRYON_KEY to your API key")
     return HttpRemote(args.server, key, args.workspace)
+
+
+def _remote(args: argparse.Namespace) -> Remote:
+    """The service, behind encryption if CARRYON_SECRET holds a secret."""
+    service = _service(args)
+    secret = os.environ.get("CARRYON_SECRET")
+    if not secret:
+        return service
+    try:
+        from .sealed import Sealed
+
+        return Sealed(service, bytes.fromhex(secret))
+    except ImportError:
+        sys.exit("carryon: encryption needs the 'crypto' extra")
+    except ValueError:
+        sys.exit("carryon: CARRYON_SECRET must be 64 hex digits, as `carryon keygen` prints")
+
+
+def _keygen(args: argparse.Namespace) -> None:
+    print(secrets.token_hex(32))
 
 
 def _save(args: argparse.Namespace) -> None:
@@ -74,13 +96,13 @@ def _restore(args: argparse.Namespace) -> None:
 
 
 def _log(args: argparse.Namespace) -> None:
-    for s in _remote(args).snapshots():
+    for s in _service(args).snapshots():
         when = time.strftime("%Y-%m-%d %H:%M", time.localtime(s.created_at))
         print(f"{s.id}  {when}  {s.files:>7} files  {_size(s.bytes):>9}")
 
 
 def _delete(args: argparse.Namespace) -> None:
-    _remote(args).delete(args.snapshot)
+    _service(args).delete(args.snapshot)
 
 
 def _serve(args: argparse.Namespace) -> None:
@@ -166,6 +188,7 @@ def _parser() -> argparse.ArgumentParser:
     command("log", _log, "List a workspace's snapshots", parents=[client])
     c = command("rm", _delete, "Delete a snapshot", parents=[client])
     c.add_argument("snapshot")
+    command("keygen", _keygen, "Print a new secret for CARRYON_SECRET")
     c = command("serve", _serve, "Run the service")
     c.add_argument("--host", default="127.0.0.1")
     c.add_argument("--port", type=int, default=8080)

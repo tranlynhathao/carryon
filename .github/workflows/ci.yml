@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - run: uv sync --locked --extra server
+      - run: uv sync --locked --all-extras
       - run: uv run ruff format --check .
       - run: uv run ruff check .
       - run: uv run mypy
@@ -28,7 +28,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: ${{ matrix.python }}
-      - run: uv sync --locked --extra server
+      - run: uv sync --locked --all-extras
       # macOS runners have no Docker: the tests against real services run on Linux.
       - if: runner.os == 'Linux'
         run: |

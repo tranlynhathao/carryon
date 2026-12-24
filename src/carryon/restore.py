@@ -248,6 +248,8 @@ def restore(
         clock = now
 
     manifest = Manifest.decode(remote.manifest(snapshot))
+    if manifest.format != 1:
+        raise packs.CorruptError("this snapshot is encrypted: a secret is needed")
     manifest.limit(entries=max_entries, size=max_bytes)
     lap("manifest")
 
@@ -310,7 +312,7 @@ def restore(
         body = memoryview(remote.fetch(part.pack, part.start, part.end - part.start))
         for (start, length), chunks in part.frames.items():
             at = start - part.start
-            for chunk, data in packs.unpack(body[at : at + length], chunks):
+            for chunk, data in packs.unpack(remote.unseal(body[at : at + length]), chunks):
                 writer.write(chunk, data)
         return len(body)
 

@@ -34,5 +34,8 @@ class MemoryRemote:
     def locate(self, chunks: Collection[bytes]) -> dict[bytes, Place]:
         return {c: self.places[c] for c in chunks}
 
+    def unseal(self, frame: bytes | memoryview) -> bytes | memoryview:
+        return frame
+
     def fetch(self, pack: bytes, start: int, length: int) -> bytes:
         return self.packs[pack][start : start + length]

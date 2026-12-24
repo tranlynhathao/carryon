@@ -85,6 +85,9 @@ class HttpRemote:
             raise CorruptError(f"asked for {length} bytes of a pack and got {len(reply.content)}")
         return reply.content
 
+    def unseal(self, frame: bytes | memoryview) -> bytes | memoryview:
+        return frame
+
     def _ask(self, method: str, path: str, kind: type[T], body: bytes = b"") -> T:
         reply = _send(self._api, method, path, body)
         return msgspec.msgpack.decode(reply.content, type=kind)

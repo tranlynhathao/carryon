@@ -39,7 +39,8 @@ class Entry(msgspec.Struct, array_like=True, frozen=True):
 
 class Manifest(msgspec.Struct, array_like=True, frozen=True):
     entries: tuple[Entry, ...]
-    format: Literal[1] = 1
+    format: Literal[1, 2] = 1
+    """2 for the envelope of an encrypted snapshot."""
 
     def encode(self) -> bytes:
         return msgspec.msgpack.encode(self)

@@ -46,3 +46,6 @@ class Remote(Protocol):
     def locate(self, chunks: Collection[bytes]) -> dict[bytes, Place]: ...
 
     def fetch(self, pack: bytes, start: int, length: int) -> bytes: ...
+
+    def unseal(self, frame: bytes | memoryview) -> bytes | memoryview:
+        """A fetched frame as it was packed."""
