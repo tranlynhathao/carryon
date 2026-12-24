@@ -15,7 +15,7 @@ from carryon.chunks import read_chunks
 from carryon.index import TICK
 from carryon.packs import CorruptError
 from carryon.remote import Remote
-from carryon.restore import NotEmptyError, restore
+from carryon.restore import NotEmptyError, SwapError, restore
 from carryon.save import WorkspaceChangedError, save
 from carryon.tree import Entry, Manifest, UnsafeManifestError, scan
 
@@ -232,6 +232,17 @@ def test_a_killed_restore_leaves_the_old_tree_or_the_new_one(
         assert picture(back) in (old, new), f"a mixture after {after} steps"
         restore(back, remote, first, overwrite=True)
     assert picture(back) == new
+
+
+def test_a_link_in_place_of_the_staging_folder_is_not_followed(tmp_path: Path) -> None:
+    work, back, other = (tmp_path / n for n in ("work", "back", "other"))
+    store = MemoryRemote()
+    work.mkdir()
+    other.mkdir(mode=0o755)
+    (tmp_path / ".back.carryon-restore").symlink_to(other)
+    with pytest.raises(SwapError):
+        restore(back, store, save(work, store).snapshot)
+    assert stat.S_IMODE(other.stat().st_mode) == 0o755
 
 
 def test_damaged_data_is_refused(root: Path, tmp_path: Path) -> None:

@@ -246,7 +246,11 @@ def restore(
             if found.entry.path not in kept:
                 _remove(base, found.entry)
     else:
-        if staging.exists():  # left by a restore that was killed
+        if os.path.lexists(staging):  # left by a restore that was killed
+            left = os.lstat(staging)
+            # Anyone who can write beside `root` could put something else under this name.
+            if not stat.S_ISDIR(left.st_mode) or left.st_uid != os.getuid():
+                raise SwapError(f"{staging} is not a folder left by a restore: move it away")
             _discard(staging)
         staging.mkdir(parents=True)
     lap("compare")
