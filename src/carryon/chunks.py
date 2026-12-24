@@ -44,8 +44,11 @@ def _candidates(data: memoryview) -> Iterator[int]:
         yield from (np.flatnonzero(hashes & MASK == 0) + start + 1).tolist()
 
 
-def cut(data: bytes | memoryview) -> list[int]:
-    """The ends of the chunks of `data`. Data up to the smallest size is one chunk."""
+def cut_python(data: bytes | memoryview) -> list[int]:
+    """The ends of the chunks of `data`. Data up to the smallest size is one chunk.
+
+    This is the definition; the extension in native/ does the same, several times faster.
+    """
     size, start, ends = len(data), 0, []
     candidates = _candidates(memoryview(data)) if size > SMALLEST else iter(())
     for end in candidates:
@@ -59,6 +62,21 @@ def cut(data: bytes | memoryview) -> list[int]:
         start += LARGEST
         ends.append(start)
     return [*ends, size] if size else []
+
+
+try:
+    import carryon_native
+except ImportError:  # the extension is optional
+
+    def cut(data: bytes | memoryview) -> list[int]:
+        return cut_python(data)
+
+else:
+    _TABLE = GEAR.astype("<u4").tobytes()
+
+    def cut(data: bytes | memoryview) -> list[int]:
+        ends: list[int] = carryon_native.cut(bytes(data), _TABLE, SMALLEST, LARGEST, int(MASK))
+        return ends
 
 
 def read_chunks(path: bytes) -> Iterator[tuple[bytes, int, int]]:

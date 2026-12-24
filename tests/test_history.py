@@ -7,6 +7,7 @@ from carryon import cli
 from carryon.remote import Remote
 from carryon.workspace import Workspace
 
+from .conftest import Connect
 from .memory import MemoryRemote
 
 
@@ -112,3 +113,13 @@ def test_the_command_line(
     assert run("fork", "@2", "a", "b").count("\n") == 2
     with pytest.raises(SystemExit, match="no snapshot @9"):
         run("restore", "@9", str(folder))
+
+
+def test_a_fork_is_the_first_turn_of_its_own_workspace(tmp_path: Path, connect: Connect) -> None:
+    ws = Workspace(work(tmp_path), connect(workspace="main"))
+    first = ws.save()
+    other = Workspace(tmp_path / "other", connect(workspace="attempt"))
+    forked = ws.fork(first, other)
+    assert [(s.id, s.parent) for s in other.log()] == [(forked, first)]
+    assert [s.id for s in ws.log()] == [first]
+    assert (other.folder / "src" / "main.py").read_text() == "one"

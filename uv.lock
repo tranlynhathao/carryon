@@ -220,6 +220,9 @@ dependencies = [
 crypto = [
     { name = "cryptography" },
 ]
+native = [
+    { name = "carryon-native" },
+]
 server = [
     { name = "boto3" },
     { name = "psycopg", extra = ["binary", "pool"] },
@@ -239,6 +242,7 @@ dev = [
 requires-dist = [
     { name = "blake3", specifier = ">=1.0" },
     { name = "boto3", marker = "extra == 'server'", specifier = ">=1.40" },
+    { name = "carryon-native", marker = "extra == 'native'", directory = "native" },
     { name = "cryptography", marker = "extra == 'crypto'", specifier = ">=45" },
     { name = "httpx", specifier = ">=0.28" },
     { name = "msgspec", specifier = ">=0.20" },
@@ -248,7 +252,7 @@ requires-dist = [
     { name = "uvicorn", marker = "extra == 'server'", specifier = ">=0.37" },
     { name = "zstandard", specifier = ">=0.25" },
 ]
-provides-extras = ["server", "crypto"]
+provides-extras = ["native", "server", "crypto"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -257,6 +261,11 @@ dev = [
     { name = "pytest", specifier = ">=9.0" },
     { name = "ruff", specifier = ">=0.14" },
 ]
+
+[[package]]
+name = "carryon-native"
+version = "0.1.0"
+source = { directory = "native" }
 
 [[package]]
 name = "certifi"

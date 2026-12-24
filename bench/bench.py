@@ -19,9 +19,12 @@ import subprocess
 import sys
 import time
 import urllib.request
+from collections.abc import Callable
 from pathlib import Path
 
 import boto3
+
+from carryon import chunks, packs
 
 HOST, CLIENT = "10.200.0.1", "10.200.0.2"
 S3 = f"http://{HOST}:58334"
@@ -124,6 +127,9 @@ class Bench:
             "sent": counter("tx_bytes") - sent,
             "received": counter("rx_bytes") - received,
         }
+        if done.stdout.startswith("{"):  # carryon says where its time went
+            said = json.loads(done.stdout)
+            row["phases"] = {name: round(took, 2) for name, took in said["seconds"].items()}
         print(json.dumps(row), flush=True)
         self.rows.append(row)
 
@@ -200,7 +206,7 @@ class Bench:
 
     def save(self, tool: str, link: str, turn: int) -> list[str]:
         if tool == "carryon":
-            return ["carryon", "save", str(self.ws), "--workspace", link]
+            return ["carryon", "save", str(self.ws), "--workspace", link, "--json"]
         if tool == "restic":
             return ["restic", "backup", "-q", "--exclude", ".carryon", str(self.ws)]
         archive = self.root / "out.tar.zst"
@@ -366,7 +372,7 @@ def main() -> None:
             finally:
                 server.terminate()
                 server.wait()
-        found = {"machine": machine(), "smoke": args.smoke, "rows": bench.rows}
+        found = {"machine": machine(), "rates": rates(), "smoke": args.smoke, "rows": bench.rows}
         args.out.write_text(json.dumps(found, indent=1))
 
 
@@ -378,6 +384,27 @@ def wait_for(url: str) -> None:
         except OSError:
             time.sleep(0.2)
     sys.exit(f"{url} did not answer")
+
+
+def rates() -> dict[str, int]:
+    """MB/s of one thread for each thing a first save does to the contents of a large file."""
+    data = random.Random(3).randbytes(64 << 20)
+    half, mega = 512 << 10, 1 << 20
+    work: dict[str, Callable[[], object]] = {
+        "cut, python": lambda: chunks.cut_python(data),
+        "cut, rust": lambda: chunks.cut(data),
+        "blake3": lambda: [chunks.digest(data[i : i + half]) for i in range(0, len(data), half)],
+        "zstd -3": lambda: [packs.compress(data[i : i + mega]) for i in range(0, len(data), mega)],
+    }
+    found = {}
+    for name, one in work.items():
+        best = float("inf")
+        for _ in range(3):
+            start = time.perf_counter()
+            one()
+            best = min(best, time.perf_counter() - start)
+        found[name] = round(len(data) / best / 1e6)
+    return found
 
 
 def machine() -> dict[str, object]:

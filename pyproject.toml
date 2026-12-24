@@ -10,6 +10,7 @@ keywords = ["agents", "snapshot", "deduplication", "content-defined-chunking", "
 dependencies = ["blake3>=1.0", "httpx>=0.28", "msgspec>=0.20", "numpy>=2.2", "zstandard>=0.25"]
 
 [project.optional-dependencies]
+native = ["carryon-native"]
 server = ["boto3>=1.40", "psycopg[binary,pool]>=3.2", "starlette>=0.48", "uvicorn>=0.37"]
 crypto = [
     "cryptography>=45",
@@ -17,6 +18,9 @@ crypto = [
 
 [project.scripts]
 carryon = "carryon.cli:main"
+
+[tool.uv.sources]
+carryon-native = { path = "native" }
 
 [dependency-groups]
 dev = ["hypothesis>=6.140", "mypy>=2.0", "pytest>=9.0", "ruff>=0.14"]
@@ -40,7 +44,7 @@ strict = true
 files = ["src", "tests"]
 
 [[tool.mypy.overrides]]
-module = ["boto3.*", "botocore.*"]
+module = ["boto3.*", "botocore.*", "carryon_native"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

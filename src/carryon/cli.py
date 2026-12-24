@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import httpx
+import msgspec
 
 from .client import HttpRemote, ServiceError
 from .index import UnsafeStateError
@@ -99,7 +100,7 @@ def _turn(remote: Remote, ref: str) -> str:
 def _save(args: argparse.Namespace) -> None:
     start = time.perf_counter()
     done = save(args.folder, _remote(args), ignore=_ignored(args), note=args.note)
-    print(done.snapshot)
+    print(msgspec.json.encode(done).decode() if args.json else done.snapshot)
     _note(f"{done.files} files, {done.read} read, {_size(done.sent)} sent", start)
 
 
@@ -219,6 +220,7 @@ def _parser() -> argparse.ArgumentParser:
     c = command("save", _save, "Save a folder and print the snapshot's id", parents=[client])
     c.add_argument("folder", type=Path, nargs="?", default=Path())
     c.add_argument("--ignore", action="append", default=[], metavar="NAME", help="repeatable")
+    c.add_argument("--json", action="store_true", help="print what was done, with its times")
     c.add_argument("--note", default="", help="what happened in this turn")
     c = command("restore", _restore, "Make a folder equal to a snapshot", parents=[client])
     c.add_argument("snapshot")

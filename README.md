@@ -4,7 +4,7 @@
 
 AI agents work in machines that are thrown away. carryon saves the files of an agent's workspace and restores them on another machine, sending only what changed.
 
-Files are cut into chunks where their content says so, chunks are packed and compressed, a small service keeps snapshots in Postgres, and packs go straight between the client and an S3 store.
+Files are cut into chunks where their content says so (in Rust, with a Python version that defines the result), chunks are packed and compressed, a small service keeps snapshots in Postgres, and packs go straight between the client and an S3 store.
 
 ![How a save and a restore travel: the client asks the service which chunks are missing, sends only new packs straight to the object store through signed URLs, then commits the snapshot; restore builds a new tree and swaps it in.](docs/diagrams/architecture.svg)
 
@@ -25,7 +25,7 @@ Needs [uv](https://docs.astral.sh/uv/) and Docker.
 
 ```sh
 docker compose up -d --wait   # Postgres and SeaweedFS, on the loopback interface only
-uv sync --all-extras
+uv sync --all-extras          # builds the chunking extension; needs a Rust toolchain
 
 export DATABASE_URL=postgresql://carryon:carryon-dev@127.0.0.1:55433/carryon
 export S3_ENDPOINT=http://127.0.0.1:58334 S3_ACCESS_KEY=carryon-dev S3_SECRET_KEY=carryon-dev-secret
