@@ -1,0 +1,46 @@
+:root {
+  color-scheme: light dark;
+  --back: #ffffff; --panel: #f4f5f7; --text: #16181d; --quiet: #5b6270;
+  --line: #d9dce3; --new: #d9480f; --old: #a9b4c6; --accent: #1f5fbf;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --back: #101216; --panel: #191c22; --text: #e7e9ee; --quiet: #9aa2b1;
+    --line: #2c313b; --new: #ff8a4c; --old: #4a556b; --accent: #7fb0ff;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 76rem; padding: 1.5rem; background: var(--back); color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+h1 { margin: 0; font-size: 1.6rem; }
+h2 { margin: 0; font-size: 1.15rem; }
+header p, small, dt, .legend { color: var(--quiet); }
+main { display: grid; grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr); gap: 2rem; align-items: start; }
+ol, ul { list-style: none; margin: 0; padding: 0; }
+button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#turns li { margin-bottom: .5rem; }
+#turns button { display: grid; grid-template-columns: 2rem 1fr; text-align: left; padding: .5rem .75rem;
+  width: calc(100% - var(--branch) * 1.25rem); margin-left: calc(var(--branch) * 1.25rem); }
+#turns button[aria-current="true"] { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+#turns .dot { grid-row: span 2; font-variant-numeric: tabular-nums; color: var(--quiet); }
+.title { display: flex; justify-content: space-between; gap: 1rem; align-items: start; }
+#fork { padding: .35rem .8rem; white-space: nowrap; }
+dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .5rem; }
+dl div { background: var(--panel); border-radius: 8px; padding: .6rem .8rem; }
+dt { font-size: .82rem; }
+dd { margin: 0; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+#files li { display: grid; grid-template-columns: minmax(0, 18rem) 5rem minmax(0, 1fr); gap: .75rem;
+  align-items: center; padding: .25rem 0; border-bottom: 1px solid var(--line); }
+code { font-size: .85rem; overflow-wrap: anywhere; }
+#files small { text-align: right; font-variant-numeric: tabular-nums; }
+.bar { display: flex; gap: 2px; height: .9rem; }
+.chunk { flex-basis: 3px; background: var(--old); border-radius: 2px; }
+.legend .chunk { display: inline-block; width: 1rem; height: .7rem; margin: 0 .25rem 0 .75rem; }
+.chunk.new { background: var(--new); }
+@media (max-width: 50rem) {
+  body { padding: 1rem; }
+  main { grid-template-columns: minmax(0, 1fr); }
+  #files li { grid-template-columns: minmax(0, 1fr) auto; }
+  .bar { grid-column: 1 / -1; }
+}

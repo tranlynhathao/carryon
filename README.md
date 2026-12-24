@@ -6,6 +6,8 @@ AI agents work in machines that are thrown away. carryon saves the files of an a
 
 Files are cut into chunks where their content says so, chunks are packed and compressed, a small service keeps snapshots in Postgres, and packs go straight between the client and an S3 store.
 
+![How a save and a restore travel: the client asks the service which chunks are missing, sends only new packs straight to the object store through signed URLs, then commits the snapshot; restore builds a new tree and swaps it in.](docs/diagrams/architecture.svg)
+
 ## What works today
 
 - `save` reads only files that changed and uploads only chunks the store does not hold.
@@ -52,6 +54,10 @@ with workspace.turn("fix the parser"):  # saves when the block ends, also on err
 ```
 
 Tests: `uv run pytest`, and `CARRYON_SERVICES=1 uv run pytest` to include those against Postgres and the object store.
+
+## Demo
+
+`demo/index.html` opens in a browser without a server: a recorded session of an agent, turn by turn, showing which chunks each save had to send, with a fork. `uv run python demo/record.py` records it again.
 
 ## What it cannot do yet
 

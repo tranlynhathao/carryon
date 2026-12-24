@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>carryon: a recorded session</title>
+<link rel="stylesheet" href="style.css">
+<header>
+  <h1>carryon</h1>
+  <p>A recorded agent session. Each turn was saved by carryon; pick one to see what had to be sent and what the store held already.</p>
+</header>
+<main>
+  <nav aria-label="Turns"><ol id="turns"></ol></nav>
+  <section aria-live="polite">
+    <div class="title"><h2 id="note"></h2><button id="fork" type="button">Fork from here</button></div>
+    <dl id="numbers"></dl>
+    <p class="legend"><span class="chunk new"></span> sent in this turn <span class="chunk"></span> already stored. A block is a chunk; its width follows its size.</p>
+    <ul id="files"></ul>
+  </section>
+</main>
+<script src="session.js"></script>
+<script src="app.js"></script>
+</html>
