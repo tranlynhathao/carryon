@@ -93,7 +93,8 @@ def scan(root: Path, ignore: frozenset[bytes] = frozenset()) -> list[Found]:
 
 
 def check(entries: Iterable[Entry]) -> None:
-    """Refuse entries that could leave the folder they are restored to.
+    """Refuse entries that could leave the folder they are restored to, or give more than a plain
+    mode: no set-user-id, set-group-id or sticky bit.
 
     Each entry must lie in a folder of the same manifest. A path through a link, such as "a/passwd"
     with "a" a link to /etc, is refused that way, because "a" is no folder.
@@ -101,10 +102,17 @@ def check(entries: Iterable[Entry]) -> None:
     folders, seen = {b""}, set()
     for entry in entries:
         parent, _, name = entry.path.rpartition(b"/")
-        if name in (b"", b".", b"..") or b"\0" in entry.path or STATE in entry.path.split(b"/"):
+        if (
+            entry.path.startswith(b"/")  # "/out" would otherwise pass as "out" in the top folder
+            or name in (b"", b".", b"..")
+            or b"\0" in entry.path
+            or STATE in entry.path.split(b"/")
+        ):
             raise UnsafeManifestError(f"unsafe path {os.fsdecode(entry.path)!r}")
         if parent not in folders:
             raise UnsafeManifestError(f"{os.fsdecode(entry.path)!r} is not in a known folder")
+        if entry.mode & ~0o777 or not -(2**62) < entry.mtime_ns < 2**62 or entry.size < 0:
+            raise UnsafeManifestError(f"{os.fsdecode(entry.path)!r} has an impossible mode or time")
         if entry.path in seen:
             raise UnsafeManifestError(f"{os.fsdecode(entry.path)!r} appears twice")
         seen.add(entry.path)

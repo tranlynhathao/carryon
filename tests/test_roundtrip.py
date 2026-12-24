@@ -220,6 +220,9 @@ FILE = Entry(b"x", "file", 0o644, 0)
     [
         [Entry(b"../out", "file", 0o644, 0)],
         [Entry(b"/etc/passwd", "file", 0o644, 0)],
+        [Entry(b"/out", "file", 0o644, 0)],
+        [Entry(b"suid", "file", 0o4755, 0)],
+        [Entry(b"late", "file", 0o644, 2**63)],
         [Entry(b"a", "link", 0o777, 0, target=b"/etc"), Entry(b"a/passwd", "file", 0o644, 0)],
         [Entry(b"a", "folder", 0o755, 0), Entry(b"a/..", "folder", 0o755, 0)],
         [Entry(b".carryon", "folder", 0o755, 0)],
