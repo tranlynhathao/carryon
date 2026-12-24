@@ -1,3 +1,48 @@
 # carryon
 
-Saves and restores the working files of AI agents, sending only what changed.
+[![ci](https://github.com/tranlynhathao/carryon/actions/workflows/ci.yml/badge.svg)](https://github.com/tranlynhathao/carryon/actions/workflows/ci.yml)
+
+AI agents work in machines that are thrown away. carryon saves the files of an agent's workspace and restores them on another machine, sending only what changed.
+
+Files are cut into chunks where their content says so, chunks are packed and compressed, a small service keeps snapshots in Postgres, and packs go straight between the client and an S3 store.
+
+## What works today
+
+- `save` reads only files that changed and uploads only chunks the store does not hold.
+- `restore` builds the new tree beside the folder and swaps it in with one rename, so a killed restore leaves the old tree or the new one.
+- Chunks are checked against their BLAKE3 hash on the way back. A snapshot cannot write outside the folder it is restored to.
+- Deduplication is kept apart per tenant. Garbage collection leaves alone what a running save relies on.
+
+## Run it
+
+Needs [uv](https://docs.astral.sh/uv/) and Docker.
+
+```sh
+docker compose up -d --wait   # Postgres and SeaweedFS, on the loopback interface only
+uv sync --extra server
+
+export DATABASE_URL=postgresql://carryon:carryon-dev@127.0.0.1:55433/carryon
+export S3_ENDPOINT=http://127.0.0.1:58334 S3_ACCESS_KEY=carryon-dev S3_SECRET_KEY=carryon-dev-secret
+CARRYON_BOOTSTRAP_KEY=dev-key uv run carryon serve --port 58090
+```
+
+In another terminal:
+
+```sh
+export CARRYON_KEY=dev-key
+uv run carryon save path/to/workspace     # prints the snapshot's id
+uv run carryon restore <id> another/folder
+uv run carryon log
+```
+
+Tests: `uv run pytest`, and `CARRYON_SERVICES=1 uv run pytest` to include those against Postgres and the object store.
+
+## What it cannot do yet
+
+- Hard links come back as separate files and sparse files may come back dense. Extended attributes and owners are not saved.
+- The size of a snapshot is not limited, and there is no client-side encryption.
+- A snapshot is not one instant across files that are being written while it is taken.
+- Replacing a folder that holds files needs a file system that can swap two folders; `--in-place` does without, and then a killed restore has to be run again.
+- No history per agent turn, no forking and no benchmark, so no claim about speed.
+
+Apache-2.0.
