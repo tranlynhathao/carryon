@@ -152,6 +152,8 @@ class Bench:
                 sh("git", "clone", "-q", "--depth", "1", "--branch", old, url, str(source))
                 sh("git", "-C", str(source), "fetch", "-q", "--depth", "1", "origin", "tag", new)
         sh("cp", "-a", str(source), str(self.ws))
+        # Or git would take every copied file for changed, and the switch would rewrite them all.
+        sh("git", "-C", str(self.ws), "update-index", "-q", "--refresh")
 
     def _toy(self, source: Path) -> None:
         def git(*args: str) -> None:

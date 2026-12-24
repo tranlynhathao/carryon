@@ -240,6 +240,33 @@ def _link_tree(old: bytes, new: bytes) -> None:
         os.link(old, new)
 
 
+def _is_there(index: Index, present: list[Found], wanted: dict[bytes, Entry]) -> bool:
+    """Whether the folder is the snapshot already, as far as the index and the file system say."""
+    if len(present) != len(wanted):
+        return False
+    for found in present:
+        want = wanted.get(found.entry.path)
+        if want is None or msgspec.structs.replace(want, chunks=()) != found.entry:
+            return False
+        if want.kind == "file" and index.chunks(found) != want.chunks:
+            return False
+    return True
+
+
+def _remember(
+    root: Path, snapshot: str, raw: bytes, manifest: Manifest, ignore: frozenset[bytes]
+) -> None:
+    """Note what the folder holds now, so that the next save need not read it."""
+    # Let the clock move on: files as young as the index would have to be read again next time.
+    time.sleep(2 * TICK / 1e9)
+    taken_ns = time.time_ns()
+    chunks = {e.path: e.chunks for e in manifest.files()}
+    stamps = {f.entry.path: f.stamp for f in scan(root, ignore) if f.entry.kind == "file"}
+    files = {p: (s, chunks[p]) for p, s in stamps.items() if p in chunks}
+    Index(snapshot, taken_ns, files).store(root)
+    keep_manifest(root, snapshot, raw)
+
+
 @one_at_a_time
 def restore(
     root: Path,
@@ -294,6 +321,12 @@ def restore(
         raise SwapError(f"{root} is a mount point: restore it in place")
     index = Index.load(root)
     wanted = {e.path: e for e in manifest.entries}
+    if replace and _is_there(index, present, wanted):
+        # Nothing to change: the folder keeps its files, and whoever stands in it stays there.
+        _remember(root, snapshot, raw, manifest, ignore)
+        lap("index")
+        report.files = sum(1 for _ in manifest.files())
+        return report
     if in_place:
         root.mkdir(parents=True, exist_ok=True)
         forget(root)  # until this is finished, nothing is known about the folder
@@ -383,20 +416,13 @@ def restore(
         # system can do; one that holds something has to be swapped.
         if replace and os.listdir(base):
             _exchange(target, base)
+            lap("swap")
             _discard(staging)
         else:
             os.rename(target, base)
     lap("finish")
 
-    # Let the clock move on: files as young as the index would have to be read again next time.
-    time.sleep(2 * TICK / 1e9)
-    taken_ns = time.time_ns()
-    chunks = {e.path: e.chunks for e in manifest.files()}
-    stamps = {f.entry.path: f.stamp for f in scan(root, ignore) if f.entry.kind == "file"}
-    Index(snapshot, taken_ns, {p: (s, chunks[p]) for p, s in stamps.items() if p in chunks}).store(
-        root
-    )
-    keep_manifest(root, snapshot, raw)
+    _remember(root, snapshot, raw, manifest, ignore)
     lap("index")
-    report.files, report.written = len(chunks), len(files)
+    report.files, report.written = sum(1 for _ in manifest.files()), len(files)
     return report

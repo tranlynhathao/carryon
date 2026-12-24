@@ -1,3 +1,4 @@
+import os
 import sys
 from pathlib import Path
 
@@ -123,3 +124,16 @@ def test_a_fork_is_the_first_turn_of_its_own_workspace(tmp_path: Path, connect: 
     assert [(s.id, s.parent) for s in other.log()] == [(forked, first)]
     assert [s.id for s in ws.log()] == [first]
     assert (other.folder / "src" / "main.py").read_text() == "one"
+
+
+def test_restoring_what_is_there_already_leaves_the_folder_alone(tmp_path: Path) -> None:
+    ws = Workspace(work(tmp_path), MemoryRemote())
+    os.link(ws.folder / "src" / "main.py", ws.folder / "src" / "again.py")
+    first = ws.save()
+    ws.restore(first)
+    before = ws.folder.stat().st_ino
+    done = ws.restore(first)
+    assert (done.written, done.files, ws.folder.stat().st_ino) == (0, 2, before)
+    (ws.folder / "src" / "main.py").chmod(0o600)
+    ws.restore(first)
+    assert ws.folder.stat().st_ino != before
