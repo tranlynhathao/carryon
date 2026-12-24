@@ -1,0 +1,4 @@
+# The object store also answers on the address that the benchmark's client can reach.
+services:
+  s3:
+    ports: ["10.200.0.1:58334:8333"]
