@@ -41,7 +41,6 @@ class Settings:
     bucket: str = "carryon"
     s3_public_endpoint: str = ""
     """Where clients reach the store, if that is not where the server does."""
-    keep: timedelta = timedelta(hours=24)
 
 
 class Refused(Exception):  # noqa: N818
