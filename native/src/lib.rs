@@ -20,8 +20,8 @@ fn cut(
         ));
     }
     let mut table = [0u32; 256];
-    for (entry, four) in table.iter_mut().zip(gear.chunks_exact(4)) {
-        *entry = u32::from_le_bytes([four[0], four[1], four[2], four[3]]);
+    for (entry, four) in table.iter_mut().zip(gear.as_chunks::<4>().0) {
+        *entry = u32::from_le_bytes(*four);
     }
     Ok(py.allow_threads(|| ends(data, &table, smallest, largest, mask)))
 }
