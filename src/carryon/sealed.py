@@ -63,7 +63,7 @@ class Sealed:
             )
         )
 
-    def commit(self, manifest: bytes, parent: str = "", note: str = "") -> str:
+    def commit(self, manifest: bytes, parent: str = "", note: str = "", base: bytes = b"") -> str:
         """The store gets the chunks it has to keep, and the manifest as more chunks of them."""
         chunks = {c for f in Manifest.decode(manifest).files() for c in f.chunks}
         hidden = self._hide(chunks)
@@ -84,7 +84,7 @@ class Sealed:
         except MissingChunksError as e:
             raise MissingChunksError([hidden.get(c, c) for c in e.chunks]) from e
 
-    def manifest(self, snapshot: str) -> bytes:
+    def manifest(self, snapshot: str, base: tuple[str, bytes] = ("", b"")) -> bytes:
         outer = Manifest.decode(self.inner.manifest(snapshot))
         if outer.format != 2:
             raise packs.CorruptError("this snapshot is not encrypted")

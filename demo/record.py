@@ -54,7 +54,7 @@ class Branch:
         self.store.new.update((chunk, p.size) for chunk, p in pack.places.items())
         self.store.sent += len(pack.body)
 
-    def commit(self, manifest: bytes, parent: str = "", note: str = "") -> str:
+    def commit(self, manifest: bytes, parent: str = "", note: str = "", base: bytes = b"") -> str:
         needed = {c for f in Manifest.decode(manifest).files() for c in f.chunks}
         if lost := self.missing(needed):
             raise MissingChunksError(lost)
@@ -69,7 +69,7 @@ class Branch:
     def snapshots(self) -> list[SnapshotInfo]:
         return list(self.log)
 
-    def manifest(self, snapshot: str) -> bytes:
+    def manifest(self, snapshot: str, base: tuple[str, bytes] = ("", b"")) -> bytes:
         return self.store.manifests[snapshot]
 
     def locate(self, chunks: Collection[bytes]) -> dict[bytes, Place]:

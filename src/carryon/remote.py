@@ -41,10 +41,14 @@ class Remote(Protocol):
 
     def upload(self, pack: Pack) -> None: ...
 
-    def commit(self, manifest: bytes, parent: str = "", note: str = "") -> str:
-        """Make a snapshot and return its id, or raise MissingChunksError."""
+    def commit(self, manifest: bytes, parent: str = "", note: str = "", base: bytes = b"") -> str:
+        """Make a snapshot and return its id, or raise MissingChunksError.
 
-    def manifest(self, snapshot: str) -> bytes: ...
+        `base` is the manifest of `parent`, if the caller has it.
+        """
+
+    def manifest(self, snapshot: str, base: tuple[str, bytes] = ("", b"")) -> bytes:
+        """`base`, an id and its manifest, may save most of the transfer."""
 
     def snapshots(self) -> list[SnapshotInfo]:
         """The snapshots of this workspace, the newest first."""

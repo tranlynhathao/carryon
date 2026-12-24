@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import random
 import threading
 import time
@@ -12,6 +13,7 @@ from urllib.parse import quote, urlencode
 import httpx
 import msgspec
 
+from .delta import Delta, StaleBaseError, apply, between
 from .packs import CorruptError, compress, decompress
 from .remote import MissingChunksError, Pack, Place
 from .wire import Committed, Located, NewPack, Problem, SnapshotInfo, Upload
@@ -53,14 +55,27 @@ class HttpRemote:
         new = NewPack(pack.id, upload.object, len(pack.body), pack.places)
         _send(self._api, "POST", "/v1/packs", msgspec.msgpack.encode(new))
 
-    def commit(self, manifest: bytes, parent: str = "", note: str = "") -> str:
-        said = urlencode({"parent": parent, "note": note})
-        path = f"/v1/workspaces/{self._workspace}/snapshots?{said}"
-        return self._ask("POST", path, Committed, compress(manifest)).snapshot
+    def commit(self, manifest: bytes, parent: str = "", note: str = "", base: bytes = b"") -> str:
+        path = f"/v1/workspaces/{self._workspace}/snapshots"
+        said = {"parent": parent, "note": note}
+        if parent and base:
+            packed = compress(msgspec.msgpack.encode(between(base, manifest)))
+            with contextlib.suppress(ServiceError):  # the service no longer has the base
+                url = f"{path}?{urlencode(said | {'delta': '1'})}"
+                return self._ask("POST", url, Committed, packed).snapshot
+        return self._ask(
+            "POST", f"{path}?{urlencode(said)}", Committed, compress(manifest)
+        ).snapshot
 
-    def manifest(self, snapshot: str) -> bytes:
-        stored = self._ask("GET", f"/v1/snapshots/{quote(snapshot, safe='')}", bytes)
-        return decompress(stored, 1 << 30)
+    def manifest(self, snapshot: str, base: tuple[str, bytes] = ("", b"")) -> bytes:
+        path = f"/v1/snapshots/{quote(snapshot, safe='')}"
+        since, known = base
+        if since and known:
+            with contextlib.suppress(ServiceError, StaleBaseError):
+                packed = self._ask("GET", f"{path}/since/{quote(since, safe='')}", bytes)
+                delta = msgspec.msgpack.decode(decompress(packed, 1 << 30), type=Delta)
+                return apply(known, delta)
+        return decompress(self._ask("GET", path, bytes), 1 << 30)
 
     def snapshots(self) -> list[SnapshotInfo]:
         return self._ask("GET", f"/v1/workspaces/{self._workspace}/snapshots", list[SnapshotInfo])

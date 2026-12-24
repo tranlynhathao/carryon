@@ -14,7 +14,7 @@ import zstandard
 from .chunks import LARGEST, digest
 from .remote import Pack, Place
 
-FRAME = 1 << 20  # bytes before compression
+FRAME = 256 << 10  # bytes before compression; reading one file means reading its frame
 PACK = 16 << 20
 LEVEL = 3
 LARGEST_FRAME = max(FRAME, LARGEST)  # before compression: a chunk that is larger goes alone

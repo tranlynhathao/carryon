@@ -18,11 +18,11 @@ import msgspec
 
 from . import packs
 from .chunks import read_chunks
-from .index import TICK, Index, forget, one_at_a_time
+from .index import TICK, Index, forget, keep_manifest, kept_manifest, one_at_a_time
 from .remote import Place, Remote
 from .tree import MOST_BYTES, MOST_ENTRIES, Entry, Found, Manifest, scan
 
-GAP = 256 << 10  # unwanted bytes worth reading over to save a request
+GAP = 64 << 10  # unwanted bytes worth reading over to save a request
 RANGE = 8 << 20  # the most one request asks for
 ZEROS = bytes(64 << 10)
 
@@ -276,7 +276,9 @@ def restore(
         report.seconds[name] = now - clock
         clock = now
 
-    manifest = Manifest.decode(remote.manifest(snapshot))
+    at = Index.load(root).snapshot
+    raw = remote.manifest(snapshot, (at, kept_manifest(root, at) if at else b""))
+    manifest = Manifest.decode(raw)
     if manifest.format != 1:
         raise packs.CorruptError("this snapshot is encrypted: a secret is needed")
     manifest.limit(entries=max_entries, size=max_bytes)
@@ -394,6 +396,7 @@ def restore(
     Index(snapshot, taken_ns, {p: (s, chunks[p]) for p, s in stamps.items() if p in chunks}).store(
         root
     )
+    keep_manifest(root, snapshot, raw)
     lap("index")
     report.files, report.written = len(chunks), len(files)
     return report

@@ -230,7 +230,7 @@ class Bench:
                 "--delete",
             ]
         get = f"{sys.executable} {__file__} --root {self.root} --get {link}-{turn}"
-        unpack = f"zstd -q -dc {self.root}/in.tar.zst | tar -C {into} -xf -"
+        unpack = f"zstd -q -dc {self.root}/in.tar.zst | tar -C {into} -xpf -"
         return ["sh", "-c", f"{get} && mkdir -p {into} && {unpack}"]
 
     def run(self, link: str) -> None:

@@ -22,7 +22,7 @@ class MemoryRemote:
         self.packs[pack.id] = pack.body
         self.places.update(pack.places)
 
-    def commit(self, manifest: bytes, parent: str = "", note: str = "") -> str:
+    def commit(self, manifest: bytes, parent: str = "", note: str = "", base: bytes = b"") -> str:
         needed = {c for f in Manifest.decode(manifest).files() for c in f.chunks}
         if lost := self.missing(needed):
             raise MissingChunksError(lost)
@@ -38,7 +38,7 @@ class MemoryRemote:
     def snapshots(self) -> list[SnapshotInfo]:
         return list(self.log)
 
-    def manifest(self, snapshot: str) -> bytes:
+    def manifest(self, snapshot: str, base: tuple[str, bytes] = ("", b"")) -> bytes:
         return self.manifests[snapshot]
 
     def locate(self, chunks: Collection[bytes]) -> dict[bytes, Place]:

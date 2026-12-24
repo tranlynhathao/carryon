@@ -12,7 +12,7 @@ import msgspec
 
 from . import packs
 from .chunks import digest, read_chunks
-from .index import Index, one_at_a_time
+from .index import Index, keep_manifest, kept_manifest, one_at_a_time
 from .remote import MissingChunksError, Remote
 from .tree import Entry, Found, Manifest, Stamp, scan
 
@@ -154,7 +154,9 @@ def save(
                 report.sent += sum(pool.map(send, groups))
                 report.packs += len(groups)
                 lap("send")
-                report.snapshot = remote.commit(Manifest(entries).encode(), parent, note)
+                manifest = Manifest(entries).encode()
+                base = kept_manifest(root, parent) if parent else b""
+                report.snapshot = remote.commit(manifest, parent, note, base)
             except _ChangedError:
                 continue
             except MissingChunksError:
@@ -166,6 +168,7 @@ def save(
             stamps = {f.entry.path: f.stamp for f in found}
             files = {p: (stamps[p], c) for p, c in contents.items() if c is not None}
             Index(report.snapshot, taken_ns, files).store(root)
+            keep_manifest(root, report.snapshot, manifest)
             report.files = sum(e.kind == "file" for e in entries)
             lap("index")
             return report

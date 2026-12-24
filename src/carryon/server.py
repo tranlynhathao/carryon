@@ -21,11 +21,13 @@ from starlette.routing import Route
 
 from .catalog import Catalog, UnknownObjectError
 from .chunks import LARGEST, digest
+from .delta import Delta, StaleBaseError, apply, between
 from .packs import (
     LARGEST_COMPRESSED,
     LARGEST_FRAME,
     LARGEST_PACK,
     CorruptError,
+    compress,
     decompress,
 )
 from .remote import MissingChunksError
@@ -188,10 +190,20 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
 
     def commit(tenant: int, request: Request, body: bytes) -> object:
         raw = decompress(body, LARGEST_MANIFEST)
+        parent = request.query_params.get("parent", "")[:64]
+        if request.query_params.get("delta"):
+            name = catalog.manifest(tenant, parent)
+            if name is None:
+                raise Refused(412, "the base is gone")
+            base = decompress(store.read(name), LARGEST_MANIFEST)
+            try:
+                raw = apply(base, msgspec.msgpack.decode(raw, type=Delta))
+            except StaleBaseError as e:
+                raise Refused(412, str(e)) from None
+            body = compress(raw)  # snapshots are stored whole
         manifest = Manifest.decode(raw)
         manifest.limit(entries=settings.max_entries, size=settings.max_bytes)
         workspace = request.path_params["workspace"]
-        parent = request.query_params.get("parent", "")[:64]
         note = request.query_params.get("note", "")[:LONGEST_NOTE]
         tree = digest(raw)
         # Nothing changed since the snapshot this one follows: that one is the answer.
@@ -212,6 +224,13 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
         if name is None:
             raise Refused(404, "no such snapshot")
         return store.read(name)
+
+    def since(tenant: int, request: Request, _: bytes) -> object:
+        names = [catalog.manifest(tenant, request.path_params[p]) for p in ("base", "snapshot")]
+        if not all(names):
+            raise Refused(404, "no such snapshot")
+        base, whole = (decompress(store.read(str(n)), LARGEST_MANIFEST) for n in names)
+        return compress(msgspec.msgpack.encode(between(base, whole)))
 
     def snapshots(tenant: int, request: Request, _: bytes) -> object:
         return catalog.snapshots(tenant, request.path_params["workspace"])
@@ -234,6 +253,7 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
             Route("/v1/workspaces/{workspace}/snapshots", handler(commit), methods=["POST"]),
             Route("/v1/workspaces/{workspace}/snapshots", handler(snapshots), methods=["GET"]),
             Route("/v1/snapshots/{snapshot}", handler(manifest), methods=["GET"]),
+            Route("/v1/snapshots/{snapshot}/since/{base}", handler(since), methods=["GET"]),
             Route("/v1/snapshots/{snapshot}", handler(delete), methods=["DELETE"]),
             Route("/healthz", healthy, methods=["GET"]),
         ]

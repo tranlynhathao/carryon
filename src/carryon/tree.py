@@ -84,13 +84,15 @@ class Found(msgspec.Struct, frozen=True):
 
 
 def scan(root: Path, ignore: frozenset[bytes] = frozenset()) -> list[Found]:
-    """Everything below `root`, folders before what they hold. Sockets and devices are left out.
+    """Everything below `root` in path order, so folders come before what they hold.
+
+    Sockets and devices are left out.
 
     `ignore` holds names, such as b"node_modules", that are skipped wherever they appear.
     """
     skip = ignore | {STATE}
     found: list[Found] = []
-    linked: dict[tuple[int, int], bytes] = {}  # the first path of a file that has several
+    several: dict[bytes, tuple[int, int]] = {}  # files that have more than one path
     folders = [b""]
     while folders:
         folder = folders.pop()
@@ -106,14 +108,20 @@ def scan(root: Path, ignore: frozenset[bytes] = frozenset()) -> list[Found]:
             elif stat.S_ISLNK(info.st_mode):
                 entry = Entry(path, "link", mode, info.st_mtime_ns, target=os.readlink(item.path))
             elif stat.S_ISREG(info.st_mode):
-                first = path
                 if info.st_nlink > 1:
-                    first = linked.setdefault((info.st_dev, info.st_ino), path)
-                again = b"" if first == path else first
-                entry = Entry(path, "file", mode, info.st_mtime_ns, info.st_size, target=again)
+                    several[path] = info.st_dev, info.st_ino
+                entry = Entry(path, "file", mode, info.st_mtime_ns, info.st_size)
             else:
                 continue
             found.append(Found(entry, Stamp.of(info)))
+    found.sort(key=lambda f: f.entry.path)
+    first: dict[tuple[int, int], bytes] = {}
+    for at, one in enumerate(found):
+        if inode := several.get(one.entry.path):
+            path = first.setdefault(inode, one.entry.path)
+            if path != one.entry.path:
+                entry = msgspec.structs.replace(one.entry, target=path)
+                found[at] = Found(entry, one.stamp)
     return found
 
 

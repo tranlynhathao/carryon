@@ -173,3 +173,18 @@ def test_a_pack_that_claims_too_much_is_refused(connect: Connect) -> None:
     large = msgspec.structs.replace(place, size=1 << 30)
     with pytest.raises(ServiceError, match="too large"):
         remote.upload(Pack(body.id, body.body, {chunk: large}))
+
+
+def test_only_what_differs_from_the_parent_travels(connect: Connect) -> None:
+    remote = connect()
+    remote.upload(pack(b"one", b"two", b"three"))
+    base, new = tree(b"one", b"two"), tree(b"one", b"three")
+    first = remote.commit(base)
+    second = remote.commit(new, first, base=base)
+    assert remote.manifest(second) == new
+    assert remote.manifest(second, (first, base)) == new
+    # A base that is not the parent's, and one the service has forgotten: sent whole instead.
+    third = remote.commit(tree(b"two"), second, base=base)
+    assert remote.manifest(third) == tree(b"two")
+    remote.delete(first)
+    assert remote.manifest(third, (first, base)) == tree(b"two")

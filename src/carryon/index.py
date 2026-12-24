@@ -12,7 +12,9 @@ from pathlib import Path
 from typing import Concatenate, cast
 
 import msgspec
+import zstandard
 
+from .packs import CorruptError, compress, decompress
 from .tree import STATE, Found, Stamp
 
 # A file written in the same tick of the clock as the scan can change again without a new time.
@@ -56,6 +58,25 @@ def _path(root: Path) -> Path:
     if folder.is_symlink():  # the workspace is untrusted: nothing is written through its links
         raise UnsafeStateError(f"{folder} is a link: remove it")
     return folder / "index"
+
+
+def keep_manifest(root: Path, snapshot: str, manifest: bytes) -> None:
+    """Keep the manifest of the snapshot the folder is at: the next one is sent as a difference."""
+    path = _path(root).with_name("manifest")
+    path.parent.mkdir(exist_ok=True)
+    fresh = path.with_suffix(".new")
+    fresh.write_bytes(msgspec.msgpack.encode((snapshot, compress(manifest))))
+    fresh.replace(path)
+
+
+def kept_manifest(root: Path, snapshot: str) -> bytes:
+    """The manifest of `snapshot` if it is the one kept, else nothing."""
+    try:
+        kept = _path(root).with_name("manifest").read_bytes()
+        name, packed = msgspec.msgpack.decode(kept, type=tuple[str, bytes])
+        return decompress(packed, 1 << 30) if name == snapshot else b""
+    except (FileNotFoundError, msgspec.DecodeError, CorruptError, zstandard.ZstdError):
+        return b""
 
 
 def forget(root: Path) -> None:
