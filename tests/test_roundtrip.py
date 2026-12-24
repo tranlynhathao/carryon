@@ -1,6 +1,8 @@
+import itertools
 import os
 import stat
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -167,11 +169,69 @@ def test_an_interrupted_restore_goes_on_where_it_stopped(root: Path, tmp_path: P
     remote, back = Unplugged(), tmp_path / "back"
     snapshot = save(root, remote).snapshot
     with pytest.raises(ConnectionError):
-        restore(back, remote, snapshot, workers=1)
+        restore(back, remote, snapshot, workers=1, in_place=True)
     remote.left = 100
-    done = restore(back, remote, snapshot, overwrite=True)
+    done = restore(back, remote, snapshot, overwrite=True, in_place=True)
     assert 0 < done.written < done.files
     assert picture(back) == picture(root)
+
+
+class Killed(BaseException):
+    pass
+
+
+def dies(real: Callable[..., object], left: list[int]) -> Callable[..., object]:
+    def step(*args: object, **more: object) -> object:
+        if left[0] <= 0:
+            raise Killed
+        left[0] -= 1
+        return real(*args, **more)
+
+    return step
+
+
+def test_a_killed_restore_leaves_the_old_tree_or_the_new_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    work, back, remote = tmp_path / "work", tmp_path / "back", MemoryRemote()
+    (work / "dir").mkdir(parents=True)
+    (work / "same").write_text("same")
+    (work / "dir" / "changed").write_text("one")
+    (work / "gone").write_text("x")
+    (work / "link").symlink_to("same")
+    first, old = save(work, remote).snapshot, picture(work)
+    (work / "dir" / "changed").write_text("two")
+    (work / "gone").unlink()
+    (work / "added").write_text("y")
+    (work / "same").chmod(0o600)
+    second, new = save(work, remote).snapshot, picture(work)
+    restore(back, remote, first)
+    steps = [
+        "chmod",
+        "fchmod",
+        "utime",
+        "mkdir",
+        "link",
+        "symlink",
+        "unlink",
+        "rmdir",
+        "rename",
+        "write",
+        "pwrite",
+    ]
+    for after in itertools.count():  # die before every change to the file system, one by one
+        left = [after]
+        with monkeypatch.context() as patch:
+            for name in steps:
+                patch.setattr(os, name, dies(getattr(os, name), left))
+            try:
+                restore(back, remote, second, overwrite=True)
+                break
+            except Killed:
+                pass
+        assert picture(back) in (old, new), f"a mixture after {after} steps"
+        restore(back, remote, first, overwrite=True)
+    assert picture(back) == new
 
 
 def test_damaged_data_is_refused(root: Path, tmp_path: Path) -> None:

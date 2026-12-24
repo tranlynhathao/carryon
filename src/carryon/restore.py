@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import ctypes
 import os
+import shutil
+import stat
+import sys
 import threading
 import time
 from collections import defaultdict
@@ -24,6 +28,10 @@ RANGE = 8 << 20  # the most one request asks for
 
 class NotEmptyError(FileExistsError):
     """The folder holds something that restoring would delete."""
+
+
+class SwapError(OSError):
+    """The folder cannot be replaced with one rename."""
 
 
 class Restored(msgspec.Struct):
@@ -143,14 +151,63 @@ def _is_same(base: bytes, index: Index, found: Found, want: Entry | None) -> boo
     return known == want.chunks
 
 
+def _exchange(one: bytes, other: bytes) -> None:
+    """Swap two folders in one step: nobody ever sees a state in between."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    if sys.platform == "darwin":
+        failed = libc.renamex_np(one, other, 2)  # RENAME_SWAP
+    else:
+        failed = libc.renameat2(-100, one, -100, other, 2)  # AT_FDCWD, RENAME_EXCHANGE
+    if failed:
+        reason = os.strerror(ctypes.get_errno())
+        raise SwapError(f"cannot swap {os.fsdecode(other)} ({reason}): restore it in place")
+
+
+def _discard(tree: Path) -> None:
+    """Remove a tree of our own, folders without write permission included."""
+    os.chmod(tree, 0o700)
+    for folder, inner, _ in os.walk(tree):
+        for name in inner:
+            path = os.path.join(folder, name)
+            if not os.path.islink(path):
+                os.chmod(path, 0o700)
+    shutil.rmtree(tree)
+
+
+def _carry_over(
+    base: bytes, target: bytes, files: Iterable[Entry], have: dict[bytes, Entry]
+) -> None:
+    """Put unchanged files into the new tree without touching the old one."""
+    for file in files:
+        old, new = os.path.join(base, file.path), os.path.join(target, file.path)
+        was = have[file.path]
+        # A link shares mode and time with the old file, so only a file that needs neither changed.
+        if (was.mode, was.mtime_ns) == (file.mode, file.mtime_ns) and os.lstat(old).st_nlink == 1:
+            os.link(old, new)
+        else:
+            shutil.copyfile(old, new, follow_symlinks=False)
+
+
 def restore(
-    root: Path, remote: Remote, snapshot: str, *, overwrite: bool = False, workers: int = 16
+    root: Path,
+    remote: Remote,
+    snapshot: str,
+    *,
+    overwrite: bool = False,
+    in_place: bool = False,
+    workers: int = 16,
 ) -> Restored:
     """Make `root` equal to the snapshot.
 
     With `overwrite`, files that differ are replaced and files the snapshot does not have are
     deleted. Without it, a folder that holds anything is refused.
+
+    The new tree is built beside `root` and takes its place with one rename, so a restore that is
+    killed leaves the old tree or the new one. Whoever stands in `root` has to enter it again. With
+    `in_place`, for a mount point, files are changed where they are, and a killed restore is
+    finished by running it again.
     """
+    root = Path(os.path.realpath(root))
     base, report = os.fsencode(root), Restored()
     clock = time.perf_counter()
 
@@ -163,31 +220,48 @@ def restore(
     manifest = Manifest.decode(remote.manifest(snapshot))
     lap("manifest")
 
-    root.mkdir(parents=True, exist_ok=True)
-    present = scan(root)
+    replace = root.exists()
+    if replace and not root.is_dir():
+        raise NotEmptyError(f"{root} is not a folder")
+    present = scan(root) if replace else []
     if present and not overwrite:
         raise NotEmptyError(f"{root} is not empty")
+    if replace and not in_place and os.path.ismount(root):
+        raise SwapError(f"{root} is a mount point: restore it in place")
     index = Index.load(root)
-    forget(root)  # until this is finished, nothing is known about the folder
     wanted = {e.path: e for e in manifest.entries}
-    for found in present:
-        if found.entry.kind == "folder":  # writable until its contents are right
-            os.chmod(os.path.join(base, found.entry.path), 0o700)
+    if in_place:
+        root.mkdir(parents=True, exist_ok=True)
+        forget(root)  # until this is finished, nothing is known about the folder
+        for found in present:
+            if found.entry.kind == "folder":  # writable until its contents are right
+                os.chmod(os.path.join(base, found.entry.path), 0o700)
     with ThreadPoolExecutor(workers) as pool:
         same = pool.map(lambda f: _is_same(base, index, f, wanted.get(f.entry.path)), present)
         kept = {f.entry.path for f, stays in zip(present, same, strict=True) if stays}
-    for found in reversed(present):  # what a folder holds comes before the folder
-        if found.entry.path not in kept:
-            _remove(base, found.entry)
+    staging = root.parent / f".{root.name}.carryon-restore"
+    target = base if in_place else os.fsencode(staging)
+    if in_place:
+        for found in reversed(present):  # what a folder holds comes before the folder
+            if found.entry.path not in kept:
+                _remove(base, found.entry)
+    else:
+        if staging.exists():  # left by a restore that was killed
+            _discard(staging)
+        staging.mkdir(parents=True)
     lap("compare")
 
     folders = [e for e in manifest.entries if e.kind == "folder"]
     for folder in folders:
-        if folder.path not in kept:
-            os.mkdir(os.path.join(base, folder.path), 0o700)
+        if not in_place or folder.path not in kept:
+            os.mkdir(os.path.join(target, folder.path), 0o700)
+    if not in_place:
+        kept &= {e.path for e in manifest.files()}
+        have = {f.entry.path: f.entry for f in present}
+        _carry_over(base, target, (e for e in manifest.files() if e.path in kept), have)
     files = [e for e in manifest.files() if e.path not in kept]
     places = remote.locate({chunk for file in files for chunk in file.chunks})
-    writer = _Writer(base, files, {chunk: place.size for chunk, place in places.items()})
+    writer = _Writer(target, files, {chunk: place.size for chunk, place in places.items()})
     lap("prepare")
 
     def fetch(part: _Range) -> int:
@@ -205,7 +279,7 @@ def restore(
     lap("fetch")
 
     for entry in manifest.entries:
-        path = os.path.join(base, entry.path)
+        path = os.path.join(target, entry.path)
         if entry.kind == "link" and entry.path not in kept:
             os.symlink(entry.target, path)
             os.utime(path, ns=(entry.mtime_ns, entry.mtime_ns), follow_symlinks=False)
@@ -213,9 +287,16 @@ def restore(
             os.chmod(path, entry.mode)
             os.utime(path, ns=(entry.mtime_ns, entry.mtime_ns))
     for folder in reversed(folders):
-        path = os.path.join(base, folder.path)
+        path = os.path.join(target, folder.path)
         os.chmod(path, folder.mode)
         os.utime(path, ns=(folder.mtime_ns, folder.mtime_ns))
+    if not in_place:
+        if replace:
+            os.chmod(target, stat.S_IMODE(os.stat(base).st_mode))
+            _exchange(target, base)  # the one step that changes `root`
+            _discard(staging)
+        else:
+            os.rename(target, base)
     lap("finish")
 
     # Let the clock move on: files as young as the index would have to be read again next time.

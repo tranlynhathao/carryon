@@ -12,14 +12,21 @@ from typing import TYPE_CHECKING
 
 from .client import HttpRemote, ServiceError
 from .packs import CorruptError
-from .restore import NotEmptyError, restore
+from .restore import NotEmptyError, SwapError, restore
 from .save import WorkspaceChangedError, save
 from .tree import UnsafeManifestError
 
 if TYPE_CHECKING:
     from .server import Settings
 
-FAILURES = (ServiceError, CorruptError, NotEmptyError, WorkspaceChangedError, UnsafeManifestError)
+FAILURES = (
+    SwapError,
+    ServiceError,
+    CorruptError,
+    NotEmptyError,
+    WorkspaceChangedError,
+    UnsafeManifestError,
+)
 
 
 def main() -> None:
@@ -48,7 +55,9 @@ def _save(args: argparse.Namespace) -> None:
 
 def _restore(args: argparse.Namespace) -> None:
     start = time.perf_counter()
-    done = restore(args.folder, _remote(args), args.snapshot, overwrite=args.overwrite)
+    done = restore(
+        args.folder, _remote(args), args.snapshot, overwrite=args.overwrite, in_place=args.in_place
+    )
     _note(f"{done.files} files, {done.written} written, {_size(done.fetched)} fetched", start)
 
 
@@ -135,6 +144,9 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("folder", type=Path)
     c.add_argument(
         "--overwrite", action="store_true", help="change and delete what the folder holds"
+    )
+    c.add_argument(
+        "--in-place", action="store_true", help="change files where they are, for a mount point"
     )
     command("log", _log, "List a workspace's snapshots", parents=[client])
     c = command("rm", _delete, "Delete a snapshot", parents=[client])
