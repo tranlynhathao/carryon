@@ -1,6 +1,7 @@
-"""Writes the tables of README.md from the raw results of bench.py.
+"""Writes the tables of RESULTS.md from the raw results of bench.py and mounted.py.
 
 python bench/report.py bench/results/linux-kernel-*.json
+python bench/report.py bench/results/mounted-*.json
 
 Each file is one run; every number shown is the median of the runs.
 """
@@ -20,8 +21,8 @@ STEPS = {
     "switch": "branch switched",
     "unchanged": "nothing changed",
 }
-README = Path(__file__).parent.parent / "README.md"
-START, END = "<!-- bench -->", "<!-- /bench -->"
+RESULTS = Path(__file__).parent / "RESULTS.md"
+START_END = ("<!-- bench -->", "<!-- /bench -->")
 
 Row = dict[str, float | str]
 
@@ -39,12 +40,15 @@ def table(head: list[str], lines: list[list[str]]) -> str:
     return "\n".join(f"| {' | '.join(row)} |" for row in rows)
 
 
-def medians(runs: list[list[Row]]) -> list[Row]:
+KEY = ("link", "tool", "step", "op")
+
+
+def medians(runs: list[list[Row]], names: tuple[str, ...]) -> list[Row]:
     """One row for each thing measured, each of its numbers the median of the runs."""
     found: dict[tuple[object, ...], list[Row]] = {}
     for rows in runs:
         for row in rows:
-            key = (row["link"], row["tool"], row["step"], row["op"])
+            key = tuple(row[name] for name in names)
             found.setdefault(key, []).append(row)
     if odd := [key for key, rows in found.items() if len(rows) != len(runs)]:
         sys.exit(f"not every run measured {odd[:3]}")
@@ -61,10 +65,10 @@ def medians(runs: list[list[Row]]) -> list[Row]:
 
 
 def render(runs: list[dict[str, object]], sources: list[str]) -> str:
-    rows = medians([run["rows"] for run in runs])  # type: ignore[misc]
+    rows = medians([run["rows"] for run in runs], KEY)  # type: ignore[misc]
     by = {(r["link"], r["tool"], r["step"], r["op"]): r for r in rows}
     machine: dict[str, object] = runs[0]["machine"]  # type: ignore[assignment]
-    raw = ", ".join(f"[{n}]({source})" for n, source in enumerate(sources, 1))
+    raw = links(sources)
 
     def one(link: str, tool: str, step: str, *ops: str) -> Row | None:
         return next((by[link, tool, step, op] for op in ops if (link, tool, step, op) in by), None)
@@ -144,13 +148,49 @@ def render(runs: list[dict[str, object]], sources: list[str]) -> str:
     return "\n\n".join(parts)
 
 
+def links(sources: list[str]) -> str:
+    return ", ".join(f"[{n}]({source})" for n, source in enumerate(sources, 1))
+
+
+def render_mounted(runs: list[dict[str, object]], sources: list[str]) -> str:
+    rows = medians([run["rows"] for run in runs], ("link", "how"))  # type: ignore[misc]
+    by = {(r["link"], r["how"]): r for r in rows}
+    machine: dict[str, object] = runs[0]["machine"]  # type: ignore[assignment]
+    names = {"restore": "restore all of it", "mount": "mount"}
+    lines = []
+    for link, label in (("local", "loopback"), ("200mbit", "200 Mbit/s, 10 ms")):
+        for how, name in names.items():
+            row = by[link, how]
+            cells = [f"{label}: {name}"]
+            for point in ("ready", "git_status", "test"):
+                cells.append(f"{row[point + '_seconds']:.1f} s")
+            cells.append(size(float(row["test_received"])))
+            lines.append(cells)
+    head = ["from asking until", "folder is there", "`git status` done", "test done", "received"]
+    return "\n\n".join(
+        [
+            "The same kernel tree, saved once; then a machine that has nothing brings it into a "
+            "folder, runs `git status` and then `tools/testing/kunit/kunit_tool_test.py`. git "
+            "compares times and sizes only (`core.checkStat=minimal`, `core.trustctime=false`) in "
+            "both folders. Times are counted from the start of `restore` or `mount`. A GitHub "
+            f"runner ({machine['processors']} processors, {machine['memory_gb']} GB, commit "
+            f"`{str(machine['commit'])[:7]}`), the median of {len(runs)} runs; raw data: "
+            f"{links(sources)}.",
+            table(head, lines),
+        ]
+    )
+
+
 def main() -> None:
     sources = [Path(name) for name in sys.argv[1:]]
     runs = [json.loads(source.read_text()) for source in sources]
-    text = render(runs, [source.as_posix() for source in sources])
-    before, rest = README.read_text().split(START)
-    after = rest.split(END)[1]
-    README.write_text(f"{before}{START}\n\n{text}\n\n{END}{after}")
+    mounted = "how" in runs[0]["rows"][0]
+    start, end = ("<!-- mount -->", "<!-- /mount -->") if mounted else START_END
+    here = [source.resolve().relative_to(RESULTS.parent.resolve()).as_posix() for source in sources]
+    text = (render_mounted if mounted else render)(runs, here)
+    before, rest = RESULTS.read_text().split(start)
+    after = rest.split(end)[1]
+    RESULTS.write_text(f"{before}{start}\n\n{text}\n\n{end}{after}")
 
 
 if __name__ == "__main__":

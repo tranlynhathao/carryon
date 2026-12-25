@@ -1,0 +1,57 @@
+{
+ "machine": {
+  "system": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+  "processors": 4,
+  "memory_gb": 17,
+  "python": "3.13.18",
+  "restic": "0.17.3",
+  "zstd": "*** Zstandard CLI (64-bit) v1.6.0, by Yann Collet ***",
+  "commit": "5c9bda7d56bf0846e64c3f00013708b39fcbac9c"
+ },
+ "rows": [
+  {
+   "link": "local",
+   "how": "restore",
+   "ready_seconds": 7.35,
+   "ready_received": 620982047,
+   "git_status": "",
+   "git_status_seconds": 7.49,
+   "git_status_received": 620982047,
+   "test_seconds": 7.8,
+   "test_received": 620982047
+  },
+  {
+   "link": "local",
+   "how": "mount",
+   "ready_seconds": 3.61,
+   "ready_received": 12970493,
+   "git_status": "",
+   "git_status_seconds": 13.22,
+   "git_status_received": 422961071,
+   "test_seconds": 13.5,
+   "test_received": 425019006
+  },
+  {
+   "link": "200mbit",
+   "how": "restore",
+   "ready_seconds": 28.66,
+   "ready_received": 629229352,
+   "git_status": "",
+   "git_status_seconds": 28.8,
+   "git_status_received": 629229352,
+   "test_seconds": 29.01,
+   "test_received": 629229352
+  },
+  {
+   "link": "200mbit",
+   "how": "mount",
+   "ready_seconds": 4.32,
+   "ready_received": 11652799,
+   "git_status": "",
+   "git_status_seconds": 15.31,
+   "git_status_received": 60897030,
+   "test_seconds": 15.7,
+   "test_received": 62957869
+  }
+ ]
+}

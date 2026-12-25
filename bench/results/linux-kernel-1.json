@@ -1,18 +1,18 @@
 {
  "machine": {
-  "system": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+  "system": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
   "processors": 4,
-  "memory_gb": 16,
+  "memory_gb": 17,
   "python": "3.13.18",
   "restic": "0.17.3",
   "zstd": "*** Zstandard CLI (64-bit) v1.6.0, by Yann Collet ***",
-  "commit": "3f04222d6c105deb50f6661736437210a0916542"
+  "commit": "fca48aa935cd4666577bb7b6fa630bb1c4c243a2"
  },
  "rates": {
-  "cut, python": 220,
-  "cut, rust": 1670,
-  "blake3": 4582,
-  "zstd -3": 1626
+  "cut, python": 442,
+  "cut, rust": 2180,
+  "blake3": 8297,
+  "zstd -3": 2076
  },
  "smoke": false,
  "rows": [
@@ -22,29 +22,30 @@
    "tool": "carryon",
    "step": "first",
    "files": 85823,
-   "bytes": 1847044477,
-   "seconds": 9.0,
-   "peak_rss_mb": 188,
-   "sent": 623192163,
-   "received": 3201182,
+   "bytes": 1846893032,
+   "seconds": 9.38,
+   "peak_rss_mb": 206,
+   "sent": 623092806,
+   "received": 3218049,
    "sent_each_second": [
-    124.6,
-    159.6,
-    98.3,
-    53.9,
-    22.7,
-    54.2,
-    57.6,
-    41.7,
-    10.7
+    122.8,
+    161.9,
+    97.8,
+    39.2,
+    37.1,
+    39.8,
+    48.9,
+    40.9,
+    34.8,
+    0.0
    ],
    "phases": {
     "ask": 0.0,
-    "transfer": 8.03,
-    "commit": 0.74,
+    "transfer": 8.65,
+    "commit": 0.52,
     "index": 0.04
    },
-   "stored": 612239562
+   "stored": 612128647
   },
   {
    "op": "restore",
@@ -52,20 +53,20 @@
    "tool": "carryon",
    "step": "first",
    "files": 85823,
-   "bytes": 1847044477,
-   "seconds": 6.33,
-   "peak_rss_mb": 216,
-   "sent": 3070668,
-   "received": 620906597,
+   "bytes": 1846893032,
+   "seconds": 5.7,
+   "peak_rss_mb": 229,
+   "sent": 3081720,
+   "received": 620789691,
    "phases": {
-    "manifest": 0.16,
+    "manifest": 0.14,
     "compare": 0.01,
-    "prepare": 0.84,
-    "fetch": 4.45,
-    "finish": 0.09,
-    "index": 0.59
+    "prepare": 0.99,
+    "fetch": 3.5,
+    "finish": 0.06,
+    "index": 0.72
    },
-   "requests": 142
+   "requests": 146
   },
   {
    "op": "restore",
@@ -73,20 +74,20 @@
    "tool": "carryon --in-place",
    "step": "first",
    "files": 85823,
-   "bytes": 1847044477,
-   "seconds": 6.09,
-   "peak_rss_mb": 213,
-   "sent": 3096306,
-   "received": 620831508,
+   "bytes": 1846893032,
+   "seconds": 5.6,
+   "peak_rss_mb": 230,
+   "sent": 3102798,
+   "received": 627667525,
    "phases": {
-    "manifest": 0.15,
+    "manifest": 0.13,
     "compare": 0.01,
-    "prepare": 0.89,
-    "fetch": 4.18,
-    "finish": 0.06,
-    "index": 0.61
+    "prepare": 0.93,
+    "fetch": 3.46,
+    "finish": 0.07,
+    "index": 0.75
    },
-   "requests": 142
+   "requests": 146
   },
   {
    "op": "save",
@@ -94,25 +95,23 @@
    "tool": "restic",
    "step": "first",
    "files": 85823,
-   "bytes": 1847044477,
-   "seconds": 10.54,
-   "peak_rss_mb": 250,
-   "sent": 677397933,
-   "received": 482014,
+   "bytes": 1846893032,
+   "seconds": 8.92,
+   "peak_rss_mb": 252,
+   "sent": 681801936,
+   "received": 508626,
    "sent_each_second": [
-    16.9,
-    162.0,
-    138.8,
-    77.7,
-    51.4,
-    17.0,
-    51.3,
-    36.5,
-    51.6,
-    46.4,
-    28.1
+    12.6,
+    205.8,
+    158.0,
+    37.7,
+    49.7,
+    50.9,
+    54.2,
+    51.0,
+    61.9
    ],
-   "stored": 673416133
+   "stored": 673548515
   },
   {
    "op": "restore",
@@ -120,11 +119,11 @@
    "tool": "restic",
    "step": "first",
    "files": 85823,
-   "bytes": 1847044477,
-   "seconds": 7.45,
-   "peak_rss_mb": 318,
-   "sent": 319726,
-   "received": 661815989
+   "bytes": 1846893032,
+   "seconds": 8.03,
+   "peak_rss_mb": 316,
+   "sent": 936157,
+   "received": 664328441
   },
   {
    "op": "save",
@@ -132,19 +131,18 @@
    "tool": "tar+zstd",
    "step": "first",
    "files": 85823,
-   "bytes": 1847044477,
-   "seconds": 4.6,
-   "peak_rss_mb": 83,
-   "sent": 592307457,
-   "received": 214020,
+   "bytes": 1846893032,
+   "seconds": 3.96,
+   "peak_rss_mb": 84,
+   "sent": 592319119,
+   "received": 183216,
    "sent_each_second": [
     0.0,
     0.0,
-    73.4,
-    336.9,
-    182.0
+    219.8,
+    372.6
    ],
-   "stored": 591366167
+   "stored": 591077751
   },
   {
    "op": "fresh restore",
@@ -152,11 +150,11 @@
    "tool": "tar+zstd",
    "step": "first",
    "files": 85823,
-   "bytes": 1847044477,
-   "seconds": 3.79,
-   "peak_rss_mb": 118,
-   "sent": 302118,
-   "received": 592174125
+   "bytes": 1846893032,
+   "seconds": 6.23,
+   "peak_rss_mb": 123,
+   "sent": 313218,
+   "received": 592697562
   },
   {
    "op": "save",
@@ -164,22 +162,22 @@
    "tool": "carryon",
    "step": "edit",
    "files": 85823,
-   "bytes": 1847044577,
-   "seconds": 1.82,
-   "peak_rss_mb": 115,
-   "sent": 26838,
-   "received": 3666,
+   "bytes": 1846893132,
+   "seconds": 1.37,
+   "peak_rss_mb": 85,
+   "sent": 26748,
+   "received": 3128,
    "sent_each_second": [
     0.0,
     0.0
    ],
    "phases": {
     "ask": 0.06,
-    "transfer": 0.64,
-    "commit": 0.92,
-    "index": 0.05
+    "transfer": 0.52,
+    "commit": 0.6,
+    "index": 0.06
    },
-   "stored": 4263222
+   "stored": 4256854
   },
   {
    "op": "restore",
@@ -187,19 +185,19 @@
    "tool": "carryon",
    "step": "edit",
    "files": 85823,
-   "bytes": 1847044577,
-   "seconds": 2.97,
-   "peak_rss_mb": 244,
-   "sent": 2869,
+   "bytes": 1846893132,
+   "seconds": 4.73,
+   "peak_rss_mb": 267,
+   "sent": 2935,
    "received": 25484,
    "phases": {
     "manifest": 0.3,
-    "compare": 0.58,
-    "prepare": 0.77,
+    "compare": 0.79,
+    "prepare": 1.6,
     "fetch": 0.0,
-    "swap": 0.05,
-    "finish": 0.49,
-    "index": 0.58
+    "swap": 0.07,
+    "finish": 1.05,
+    "index": 0.74
    },
    "requests": 1
   },
@@ -209,18 +207,18 @@
    "tool": "carryon --in-place",
    "step": "edit",
    "files": 85823,
-   "bytes": 1847044577,
-   "seconds": 1.81,
-   "peak_rss_mb": 248,
+   "bytes": 1846893132,
+   "seconds": 2.22,
+   "peak_rss_mb": 271,
    "sent": 2935,
    "received": 25484,
    "phases": {
     "manifest": 0.3,
-    "compare": 0.62,
-    "prepare": 0.03,
+    "compare": 0.85,
+    "prepare": 0.04,
     "fetch": 0.0,
-    "finish": 0.08,
-    "index": 0.57
+    "finish": 0.1,
+    "index": 0.73
    },
    "requests": 1
   },
@@ -230,17 +228,17 @@
    "tool": "restic",
    "step": "edit",
    "files": 85823,
-   "bytes": 1847044577,
-   "seconds": 2.09,
-   "peak_rss_mb": 73,
-   "sent": 87797,
+   "bytes": 1846893132,
+   "seconds": 2.27,
+   "peak_rss_mb": 74,
+   "sent": 87714,
    "received": 11244,
    "sent_each_second": [
     0.0,
     0.0,
     0.1
    ],
-   "stored": 73869
+   "stored": 73813
   },
   {
    "op": "restore",
@@ -248,10 +246,10 @@
    "tool": "restic",
    "step": "edit",
    "files": 85823,
-   "bytes": 1847044577,
-   "seconds": 3.29,
+   "bytes": 1846893132,
+   "seconds": 4.47,
    "peak_rss_mb": 70,
-   "sent": 9747,
+   "sent": 9746,
    "received": 33652
   },
   {
@@ -260,19 +258,18 @@
    "tool": "tar+zstd",
    "step": "edit",
    "files": 85823,
-   "bytes": 1847044577,
-   "seconds": 4.75,
-   "peak_rss_mb": 83,
-   "sent": 594620745,
-   "received": 2516934,
+   "bytes": 1846893132,
+   "seconds": 3.97,
+   "peak_rss_mb": 84,
+   "sent": 592127878,
+   "received": 175962,
    "sent_each_second": [
     0.0,
     0.0,
-    34.4,
-    360.6,
-    199.6
+    216.9,
+    375.2
    ],
-   "stored": 591366315
+   "stored": 591077823
   },
   {
    "op": "save",
@@ -280,23 +277,23 @@
    "tool": "carryon",
    "step": "install",
    "files": 95433,
-   "bytes": 2003013395,
-   "seconds": 2.75,
-   "peak_rss_mb": 164,
-   "sent": 50646855,
-   "received": 310392,
+   "bytes": 2002861950,
+   "seconds": 2.17,
+   "peak_rss_mb": 156,
+   "sent": 50650320,
+   "received": 313379,
    "sent_each_second": [
-    40.7,
-    10.0,
+    44.7,
+    6.0,
     0.0
    ],
    "phases": {
-    "ask": 0.05,
-    "transfer": 1.58,
-    "commit": 0.92,
-    "index": 0.06
+    "ask": 0.06,
+    "transfer": 1.33,
+    "commit": 0.6,
+    "index": 0.05
    },
-   "stored": 53838218
+   "stored": 53836387
   },
   {
    "op": "restore",
@@ -304,19 +301,19 @@
    "tool": "carryon",
    "step": "install",
    "files": 95433,
-   "bytes": 2003013395,
-   "seconds": 3.64,
-   "peak_rss_mb": 271,
-   "sent": 325789,
-   "received": 50392274,
+   "bytes": 2002861950,
+   "seconds": 5.63,
+   "peak_rss_mb": 297,
+   "sent": 325237,
+   "received": 50393529,
    "phases": {
-    "manifest": 0.36,
-    "compare": 0.48,
-    "prepare": 1.05,
-    "fetch": 0.32,
-    "swap": 0.07,
-    "finish": 0.51,
-    "index": 0.64
+    "manifest": 0.34,
+    "compare": 0.72,
+    "prepare": 1.94,
+    "fetch": 0.34,
+    "swap": 0.1,
+    "finish": 1.19,
+    "index": 0.83
    },
    "requests": 11
   },
@@ -326,18 +323,18 @@
    "tool": "carryon --in-place",
    "step": "install",
    "files": 95433,
-   "bytes": 2003013395,
-   "seconds": 2.39,
-   "peak_rss_mb": 275,
-   "sent": 330727,
-   "received": 50392118,
+   "bytes": 2002861950,
+   "seconds": 2.58,
+   "peak_rss_mb": 301,
+   "sent": 326437,
+   "received": 50396515,
    "phases": {
-    "manifest": 0.35,
-    "compare": 0.5,
-    "prepare": 0.27,
-    "fetch": 0.34,
-    "finish": 0.1,
-    "index": 0.65
+    "manifest": 0.32,
+    "compare": 0.58,
+    "prepare": 0.2,
+    "fetch": 0.35,
+    "finish": 0.13,
+    "index": 0.81
    },
    "requests": 11
   },
@@ -347,18 +344,18 @@
    "tool": "restic",
    "step": "install",
    "files": 95433,
-   "bytes": 2003013395,
-   "seconds": 3.15,
-   "peak_rss_mb": 163,
-   "sent": 57219595,
-   "received": 57246,
+   "bytes": 2002861950,
+   "seconds": 3.08,
+   "peak_rss_mb": 155,
+   "sent": 57112865,
+   "received": 57282,
    "sent_each_second": [
     0.0,
-    51.3,
+    51.2,
     0.0,
     5.9
    ],
-   "stored": 57043884
+   "stored": 56937893
   },
   {
    "op": "restore",
@@ -366,11 +363,11 @@
    "tool": "restic",
    "step": "install",
    "files": 95433,
-   "bytes": 2003013395,
-   "seconds": 4.02,
-   "peak_rss_mb": 141,
-   "sent": 42866,
-   "received": 54558608
+   "bytes": 2002861950,
+   "seconds": 5.29,
+   "peak_rss_mb": 140,
+   "sent": 45928,
+   "received": 54442604
   },
   {
    "op": "save",
@@ -378,19 +375,20 @@
    "tool": "tar+zstd",
    "step": "install",
    "files": 95433,
-   "bytes": 2003013395,
-   "seconds": 4.97,
+   "bytes": 2002861950,
+   "seconds": 5.21,
    "peak_rss_mb": 83,
-   "sent": 638132047,
-   "received": 199017,
+   "sent": 639180107,
+   "received": 209819,
    "sent_each_second": [
     0.0,
     0.0,
-    0.0,
-    327.6,
-    310.6
+    84.2,
+    420.9,
+    134.1,
+    0.0
    ],
-   "stored": 637081786
+   "stored": 636910018
   },
   {
    "op": "save",
@@ -398,24 +396,23 @@
    "tool": "carryon",
    "step": "switch",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 3.3,
-   "peak_rss_mb": 204,
-   "sent": 81797372,
-   "received": 479166,
+   "bytes": 2011040416,
+   "seconds": 2.99,
+   "peak_rss_mb": 174,
+   "sent": 81825114,
+   "received": 483026,
    "sent_each_second": [
-    18.5,
-    53.4,
-    9.8,
-    0.0
+    22.4,
+    49.5,
+    9.9
    ],
    "phases": {
-    "ask": 0.06,
-    "transfer": 2.1,
-    "commit": 0.93,
-    "index": 0.06
+    "ask": 0.04,
+    "transfer": 2.06,
+    "commit": 0.69,
+    "index": 0.05
    },
-   "stored": 84251954
+   "stored": 84284011
   },
   {
    "op": "restore",
@@ -423,19 +420,19 @@
    "tool": "carryon",
    "step": "switch",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 4.41,
-   "peak_rss_mb": 289,
-   "sent": 513195,
-   "received": 83133893,
+   "bytes": 2011040416,
+   "seconds": 8.19,
+   "peak_rss_mb": 317,
+   "sent": 504317,
+   "received": 83160697,
    "phases": {
-    "manifest": 0.39,
-    "compare": 0.52,
-    "prepare": 1.12,
-    "fetch": 0.63,
-    "swap": 0.07,
-    "finish": 0.74,
-    "index": 0.75
+    "manifest": 0.38,
+    "compare": 0.63,
+    "prepare": 1.86,
+    "fetch": 0.84,
+    "swap": 0.1,
+    "finish": 3.21,
+    "index": 0.98
    },
    "requests": 52
   },
@@ -445,18 +442,18 @@
    "tool": "carryon --in-place",
    "step": "switch",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 3.18,
-   "peak_rss_mb": 294,
-   "sent": 508851,
-   "received": 83131239,
+   "bytes": 2011040416,
+   "seconds": 4.99,
+   "peak_rss_mb": 322,
+   "sent": 502961,
+   "received": 83157695,
    "phases": {
     "manifest": 0.39,
-    "compare": 0.73,
-    "prepare": 0.36,
-    "fetch": 0.61,
-    "finish": 0.12,
-    "index": 0.78
+    "compare": 2.41,
+    "prepare": 0.22,
+    "fetch": 0.66,
+    "finish": 0.13,
+    "index": 0.98
    },
    "requests": 52
   },
@@ -466,18 +463,18 @@
    "tool": "restic",
    "step": "switch",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 3.98,
-   "peak_rss_mb": 125,
-   "sent": 95298114,
-   "received": 78558,
+   "bytes": 2011040416,
+   "seconds": 3.86,
+   "peak_rss_mb": 129,
+   "sent": 95342846,
+   "received": 85578,
    "sent_each_second": [
     0.0,
     17.0,
     33.9,
     44.5
    ],
-   "stored": 95021266
+   "stored": 95057976
   },
   {
    "op": "restore",
@@ -485,11 +482,11 @@
    "tool": "restic",
    "step": "switch",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 4.33,
-   "peak_rss_mb": 190,
-   "sent": 73245,
-   "received": 89960887
+   "bytes": 2011040416,
+   "seconds": 6.52,
+   "peak_rss_mb": 188,
+   "sent": 68541,
+   "received": 89943688
   },
   {
    "op": "save",
@@ -497,19 +494,19 @@
    "tool": "tar+zstd",
    "step": "switch",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 4.97,
+   "bytes": 2011040416,
+   "seconds": 4.42,
    "peak_rss_mb": 83,
-   "sent": 640033092,
-   "received": 210828,
+   "sent": 639624353,
+   "received": 188334,
    "sent_each_second": [
     0.0,
     0.0,
-    0.0,
-    333.3,
-    306.8
+    82.7,
+    433.0,
+    124.0
    ],
-   "stored": 638968800
+   "stored": 638594371
   },
   {
    "op": "save",
@@ -517,9 +514,9 @@
    "tool": "carryon",
    "step": "unchanged",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 1.31,
-   "peak_rss_mb": 130,
+   "bytes": 2011040416,
+   "seconds": 1.15,
+   "peak_rss_mb": 93,
    "sent": 1325,
    "received": 836,
    "sent_each_second": [
@@ -528,8 +525,8 @@
    ],
    "phases": {
     "ask": 0.06,
-    "transfer": 0.75,
-    "commit": 0.29,
+    "transfer": 0.6,
+    "commit": 0.3,
     "index": 0.06
    },
    "stored": 0
@@ -540,14 +537,14 @@
    "tool": "carryon",
    "step": "unchanged",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 1.08,
-   "peak_rss_mb": 199,
+   "bytes": 2011040416,
+   "seconds": 1.2,
+   "peak_rss_mb": 200,
    "sent": 1189,
-   "received": 1317,
+   "received": 1251,
    "phases": {
-    "manifest": 0.36,
-    "index": 0.53
+    "manifest": 0.37,
+    "index": 0.64
    },
    "requests": 0
   },
@@ -557,14 +554,14 @@
    "tool": "carryon --in-place",
    "step": "unchanged",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 1.06,
-   "peak_rss_mb": 199,
+   "bytes": 2011040416,
+   "seconds": 1.26,
+   "peak_rss_mb": 200,
    "sent": 1189,
    "received": 1317,
    "phases": {
-    "manifest": 0.35,
-    "index": 0.53
+    "manifest": 0.28,
+    "index": 0.79
    },
    "requests": 0
   },
@@ -574,20 +571,20 @@
    "tool": "carryon",
    "step": "unchanged",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 8.33,
-   "peak_rss_mb": 243,
-   "sent": 3451257,
-   "received": 742252999,
+   "bytes": 2011040416,
+   "seconds": 7.15,
+   "peak_rss_mb": 268,
+   "sent": 3519721,
+   "received": 744753149,
    "phases": {
-    "manifest": 0.18,
+    "manifest": 0.15,
     "compare": 0.01,
-    "prepare": 2.25,
-    "fetch": 4.91,
-    "finish": 0.07,
-    "index": 0.71
+    "prepare": 1.07,
+    "fetch": 4.73,
+    "finish": 0.1,
+    "index": 0.82
    },
-   "requests": 224
+   "requests": 228
   },
   {
    "op": "save",
@@ -595,17 +592,17 @@
    "tool": "restic",
    "step": "unchanged",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 2.38,
+   "bytes": 2011040416,
+   "seconds": 2.4,
    "peak_rss_mb": 77,
-   "sent": 13525,
+   "sent": 13492,
    "received": 12209,
    "sent_each_second": [
     0.0,
     0.0,
     0.0
    ],
-   "stored": 1330
+   "stored": 1327
   },
   {
    "op": "restore",
@@ -613,10 +610,10 @@
    "tool": "restic",
    "step": "unchanged",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 3.76,
+   "bytes": 2011040416,
+   "seconds": 4.85,
    "peak_rss_mb": 78,
-   "sent": 9033,
+   "sent": 9003,
    "received": 11667
   },
   {
@@ -625,11 +622,11 @@
    "tool": "restic",
    "step": "unchanged",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 7.71,
-   "peak_rss_mb": 323,
-   "sent": 340260,
-   "received": 808405466
+   "bytes": 2011040416,
+   "seconds": 9.58,
+   "peak_rss_mb": 299,
+   "sent": 477661,
+   "received": 806879518
   },
   {
    "op": "save",
@@ -637,19 +634,19 @@
    "tool": "tar+zstd",
    "step": "unchanged",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 5.0,
+   "bytes": 2011040416,
+   "seconds": 4.37,
    "peak_rss_mb": 83,
-   "sent": 641019776,
-   "received": 227286,
+   "sent": 641111519,
+   "received": 184254,
    "sent_each_second": [
     0.0,
     0.0,
-    0.0,
-    327.6,
-    313.4
+    85.2,
+    425.0,
+    130.9
    ],
-   "stored": 638968800
+   "stored": 638594371
   },
   {
    "op": "fresh restore",
@@ -657,11 +654,11 @@
    "tool": "tar+zstd",
    "step": "unchanged",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 5.61,
-   "peak_rss_mb": 117,
-   "sent": 338208,
-   "received": 640804859
+   "bytes": 2011040416,
+   "seconds": 8.62,
+   "peak_rss_mb": 116,
+   "sent": 340602,
+   "received": 639773400
   },
   {
    "op": "save",
@@ -669,51 +666,49 @@
    "tool": "carryon",
    "step": "first",
    "files": 85823,
-   "bytes": 1847044477,
-   "seconds": 30.01,
-   "peak_rss_mb": 246,
-   "sent": 625868850,
-   "received": 6384727,
+   "bytes": 1846893032,
+   "seconds": 28.26,
+   "peak_rss_mb": 269,
+   "sent": 627123828,
+   "received": 7664463,
    "sent_each_second": [
-    15.5,
+    16.0,
     24.1,
-    20.9,
-    22.7,
-    23.5,
-    22.6,
-    18.8,
     24.1,
-    20.8,
-    21.3,
     19.7,
     24.1,
-    24.0,
-    20.8,
+    18.1,
     24.1,
-    20.7,
-    23.0,
+    21.9,
+    24.1,
+    24.1,
+    23.1,
+    21.2,
+    24.1,
+    23.2,
+    24.1,
     22.7,
-    18.6,
-    21.0,
-    20.9,
-    23.9,
-    22.3,
-    19.3,
-    21.6,
+    24.1,
+    24.1,
+    24.1,
+    24.1,
+    24.1,
+    24.1,
+    24.1,
+    24.1,
     24.0,
     24.1,
-    20.7,
-    12.5,
-    3.7,
+    19.1,
+    8.2,
     0.0
    ],
    "phases": {
     "ask": 0.0,
-    "transfer": 28.79,
-    "commit": 1.03,
+    "transfer": 27.27,
+    "commit": 0.81,
     "index": 0.04
    },
-   "stored": 612270070
+   "stored": 612150935
   },
   {
    "op": "restore",
@@ -721,20 +716,20 @@
    "tool": "carryon",
    "step": "first",
    "files": 85823,
-   "bytes": 1847044477,
-   "seconds": 28.15,
-   "peak_rss_mb": 216,
-   "sent": 12674697,
-   "received": 629755292,
+   "bytes": 1846893032,
+   "seconds": 28.47,
+   "peak_rss_mb": 227,
+   "sent": 12642739,
+   "received": 629607146,
    "phases": {
-    "manifest": 0.38,
+    "manifest": 0.36,
     "compare": 0.01,
-    "prepare": 1.35,
-    "fetch": 25.51,
+    "prepare": 1.52,
+    "fetch": 25.5,
     "finish": 0.07,
-    "index": 0.62
+    "index": 0.77
    },
-   "requests": 142
+   "requests": 146
   },
   {
    "op": "restore",
@@ -742,20 +737,20 @@
    "tool": "carryon --in-place",
    "step": "first",
    "files": 85823,
-   "bytes": 1847044477,
-   "seconds": 28.07,
-   "peak_rss_mb": 215,
-   "sent": 12007687,
-   "received": 629085875,
+   "bytes": 1846893032,
+   "seconds": 28.41,
+   "peak_rss_mb": 228,
+   "sent": 12144967,
+   "received": 629177680,
    "phases": {
-    "manifest": 0.38,
+    "manifest": 0.35,
     "compare": 0.01,
-    "prepare": 1.34,
-    "fetch": 25.51,
-    "finish": 0.05,
-    "index": 0.57
+    "prepare": 1.51,
+    "fetch": 25.5,
+    "finish": 0.07,
+    "index": 0.76
    },
-   "requests": 142
+   "requests": 146
   },
   {
    "op": "save",
@@ -763,44 +758,44 @@
    "tool": "restic",
    "step": "first",
    "files": 85823,
-   "bytes": 1847044477,
-   "seconds": 29.43,
-   "peak_rss_mb": 307,
-   "sent": 681185804,
-   "received": 6377534,
+   "bytes": 1846893032,
+   "seconds": 29.67,
+   "peak_rss_mb": 301,
+   "sent": 679931270,
+   "received": 5398777,
    "sent_each_second": [
     0.0,
     23.1,
+    24.1,
+    24.1,
+    24.1,
     24.2,
     24.1,
     24.2,
     24.1,
     24.2,
-    24.2,
-    24.2,
-    24.2,
-    24.2,
-    24.2,
+    24.1,
     24.2,
     24.2,
     24.2,
     24.2,
     24.1,
-    24.2,
-    24.2,
     24.1,
-    24.2,
-    24.2,
-    24.1,
-    24.1,
-    24.1,
+    17.7,
+    23.9,
+    24.0,
+    24.0,
+    24.0,
     24.0,
     24.0,
     24.1,
     24.1,
-    6.1
+    24.1,
+    24.1,
+    24.1,
+    12.3
    ],
-   "stored": 673382757
+   "stored": 673252330
   },
   {
    "op": "restore",
@@ -808,11 +803,11 @@
    "tool": "restic",
    "step": "first",
    "files": 85823,
-   "bytes": 1847044477,
-   "seconds": 31.25,
-   "peak_rss_mb": 282,
-   "sent": 6536085,
-   "received": 665185709
+   "bytes": 1846893032,
+   "seconds": 32.39,
+   "peak_rss_mb": 285,
+   "sent": 6786538,
+   "received": 665268072
   },
   {
    "op": "save",
@@ -820,42 +815,42 @@
    "tool": "tar+zstd",
    "step": "first",
    "files": 85823,
-   "bytes": 1847044477,
-   "seconds": 27.84,
+   "bytes": 1846893032,
+   "seconds": 27.47,
    "peak_rss_mb": 83,
-   "sent": 602801551,
-   "received": 11138257,
+   "sent": 602636977,
+   "received": 11273600,
    "sent_each_second": [
     0.0,
     0.0,
-    0.6,
+    8.4,
     24.4,
     24.4,
     24.4,
     24.4,
     24.4,
     24.4,
+    24.3,
+    24.4,
+    24.4,
+    24.3,
     24.4,
     24.4,
     24.4,
-    24.2,
-    24.4,
-    24.4,
+    24.3,
     24.4,
     24.3,
     24.3,
     24.4,
     24.4,
     24.2,
+    24.3,
     24.4,
-    24.5,
-    24.4,
-    24.2,
-    24.4,
-    24.4,
-    17.3
+    24.3,
+    24.3,
+    9.3
    ],
-   "stored": 591396598
+   "stored": 591100379
   },
   {
    "op": "fresh restore",
@@ -863,11 +858,11 @@
    "tool": "tar+zstd",
    "step": "first",
    "files": 85823,
-   "bytes": 1847044477,
-   "seconds": 27.38,
+   "bytes": 1846893032,
+   "seconds": 31.29,
    "peak_rss_mb": 71,
-   "sent": 10736739,
-   "received": 602292679
+   "sent": 11516299,
+   "received": 602772404
   },
   {
    "op": "save",
@@ -875,9 +870,9 @@
    "tool": "carryon",
    "step": "edit",
    "files": 85823,
-   "bytes": 1847044577,
-   "seconds": 1.79,
-   "peak_rss_mb": 115,
+   "bytes": 1846893132,
+   "seconds": 1.48,
+   "peak_rss_mb": 84,
    "sent": 27156,
    "received": 3524,
    "sent_each_second": [
@@ -886,11 +881,11 @@
    ],
    "phases": {
     "ask": 0.08,
-    "transfer": 0.69,
-    "commit": 0.84,
-    "index": 0.05
+    "transfer": 0.62,
+    "commit": 0.59,
+    "index": 0.04
    },
-   "stored": 4263324
+   "stored": 4256861
   },
   {
    "op": "restore",
@@ -898,19 +893,19 @@
    "tool": "carryon",
    "step": "edit",
    "files": 85823,
-   "bytes": 1847044577,
-   "seconds": 3.07,
-   "peak_rss_mb": 244,
+   "bytes": 1846893132,
+   "seconds": 4.39,
+   "peak_rss_mb": 267,
    "sent": 3273,
    "received": 25814,
    "phases": {
-    "manifest": 0.31,
-    "compare": 0.61,
-    "prepare": 0.78,
+    "manifest": 0.3,
+    "compare": 0.57,
+    "prepare": 1.48,
     "fetch": 0.03,
-    "swap": 0.05,
-    "finish": 0.49,
-    "index": 0.59
+    "swap": 0.06,
+    "finish": 0.99,
+    "index": 0.74
    },
    "requests": 1
   },
@@ -920,18 +915,18 @@
    "tool": "carryon --in-place",
    "step": "edit",
    "files": 85823,
-   "bytes": 1847044577,
-   "seconds": 1.95,
-   "peak_rss_mb": 248,
+   "bytes": 1846893132,
+   "seconds": 2.23,
+   "peak_rss_mb": 271,
    "sent": 3273,
    "received": 25814,
    "phases": {
-    "manifest": 0.32,
+    "manifest": 0.36,
     "compare": 0.65,
     "prepare": 0.05,
     "fetch": 0.03,
-    "finish": 0.09,
-    "index": 0.6
+    "finish": 0.11,
+    "index": 0.76
    },
    "requests": 1
   },
@@ -941,17 +936,17 @@
    "tool": "restic",
    "step": "edit",
    "files": 85823,
-   "bytes": 1847044577,
-   "seconds": 2.31,
-   "peak_rss_mb": 73,
-   "sent": 88947,
-   "received": 12248,
+   "bytes": 1846893132,
+   "seconds": 2.37,
+   "peak_rss_mb": 74,
+   "sent": 89121,
+   "received": 12313,
    "sent_each_second": [
     0.0,
     0.0,
     0.1
    ],
-   "stored": 74060
+   "stored": 74263
   },
   {
    "op": "restore",
@@ -959,11 +954,11 @@
    "tool": "restic",
    "step": "edit",
    "files": 85823,
-   "bytes": 1847044577,
-   "seconds": 3.44,
+   "bytes": 1846893132,
+   "seconds": 4.36,
    "peak_rss_mb": 70,
-   "sent": 10132,
-   "received": 34062
+   "sent": 10104,
+   "received": 34061
   },
   {
    "op": "save",
@@ -971,129 +966,129 @@
    "tool": "tar+zstd",
    "step": "edit",
    "files": 85823,
-   "bytes": 1847044577,
-   "seconds": 27.83,
+   "bytes": 1846893132,
+   "seconds": 27.74,
    "peak_rss_mb": 83,
-   "sent": 603096381,
-   "received": 11447605,
+   "sent": 602376793,
+   "received": 11010196,
    "sent_each_second": [
     0.0,
     0.0,
-    0.7,
-    24.4,
+    9.9,
     24.5,
-    24.4,
-    24.4,
-    24.4,
-    24.4,
+    24.5,
     24.4,
     24.5,
     24.4,
     24.3,
+    21.9,
+    18.8,
+    24.2,
+    24.3,
+    24.5,
+    24.5,
+    24.3,
+    24.4,
     24.4,
     24.3,
     24.3,
     24.4,
-    24.3,
-    24.3,
     24.4,
-    24.4,
-    24.3,
     24.3,
     24.4,
     24.3,
     24.3,
     24.4,
-    17.3
-   ],
-   "stored": 591396789
-  },
-  {
-   "op": "save",
-   "link": "200mbit",
-   "tool": "carryon",
-   "step": "install",
-   "files": 95433,
-   "bytes": 2003013395,
-   "seconds": 3.85,
-   "peak_rss_mb": 185,
-   "sent": 50884641,
-   "received": 588471,
-   "sent_each_second": [
-    13.0,
-    23.9,
-    14.0,
-    0.0
-   ],
-   "phases": {
-    "ask": 0.08,
-    "transfer": 2.62,
-    "commit": 0.94,
-    "index": 0.05
-   },
-   "stored": 53838926
-  },
-  {
-   "op": "restore",
-   "link": "200mbit",
-   "tool": "carryon",
-   "step": "install",
-   "files": 95433,
-   "bytes": 2003013395,
-   "seconds": 5.61,
-   "peak_rss_mb": 271,
-   "sent": 1043631,
-   "received": 51104318,
-   "phases": {
-    "manifest": 0.43,
-    "compare": 0.57,
-    "prepare": 1.03,
-    "fetch": 2.12,
-    "swap": 0.07,
-    "finish": 0.5,
-    "index": 0.67
-   },
-   "requests": 11
-  },
-  {
-   "op": "restore",
-   "link": "200mbit",
-   "tool": "carryon --in-place",
-   "step": "install",
-   "files": 95433,
-   "bytes": 2003013395,
-   "seconds": 4.39,
-   "peak_rss_mb": 275,
-   "sent": 1088775,
-   "received": 51149396,
-   "phases": {
-    "manifest": 0.41,
-    "compare": 0.6,
-    "prepare": 0.27,
-    "fetch": 2.13,
-    "finish": 0.12,
-    "index": 0.65
-   },
-   "requests": 11
-  },
-  {
-   "op": "save",
-   "link": "200mbit",
-   "tool": "restic",
-   "step": "install",
-   "files": 95433,
-   "bytes": 2003013395,
-   "seconds": 3.75,
-   "peak_rss_mb": 196,
-   "sent": 57414284,
-   "received": 235072,
-   "sent_each_second": [
-    0.0,
-    17.9,
-    24.0,
     15.5
    ],
-   "stored": 57079531
+   "stored": 591100439
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "step": "install",
+   "files": 95433,
+   "bytes": 2002861950,
+   "seconds": 3.45,
+   "peak_rss_mb": 166,
+   "sent": 50884369,
+   "received": 582753,
+   "sent_each_second": [
+    14.6,
+    21.9,
+    14.3,
+    0.0
+   ],
+   "phases": {
+    "ask": 0.07,
+    "transfer": 2.53,
+    "commit": 0.66,
+    "index": 0.05
+   },
+   "stored": 53836600
+  },
+  {
+   "op": "restore",
+   "link": "200mbit",
+   "tool": "carryon",
+   "step": "install",
+   "files": 95433,
+   "bytes": 2002861950,
+   "seconds": 7.57,
+   "peak_rss_mb": 297,
+   "sent": 1118013,
+   "received": 51179832,
+   "phases": {
+    "manifest": 0.43,
+    "compare": 0.69,
+    "prepare": 2.01,
+    "fetch": 2.14,
+    "swap": 0.1,
+    "finish": 1.18,
+    "index": 0.8
+   },
+   "requests": 11
+  },
+  {
+   "op": "restore",
+   "link": "200mbit",
+   "tool": "carryon --in-place",
+   "step": "install",
+   "files": 95433,
+   "bytes": 2002861950,
+   "seconds": 4.65,
+   "peak_rss_mb": 300,
+   "sent": 1071351,
+   "received": 51137328,
+   "phases": {
+    "manifest": 0.38,
+    "compare": 0.6,
+    "prepare": 0.33,
+    "fetch": 2.14,
+    "finish": 0.13,
+    "index": 0.86
+   },
+   "requests": 11
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "step": "install",
+   "files": 95433,
+   "bytes": 2002861950,
+   "seconds": 3.73,
+   "peak_rss_mb": 191,
+   "sent": 57320847,
+   "received": 233553,
+   "sent_each_second": [
+    0.0,
+    18.2,
+    24.0,
+    15.1
+   ],
+   "stored": 56991450
   },
   {
    "op": "restore",
@@ -1101,11 +1096,11 @@
    "tool": "restic",
    "step": "install",
    "files": 95433,
-   "bytes": 2003013395,
-   "seconds": 6.5,
-   "peak_rss_mb": 129,
-   "sent": 432882,
-   "received": 54940806
+   "bytes": 2002861950,
+   "seconds": 7.61,
+   "peak_rss_mb": 137,
+   "sent": 423945,
+   "received": 54830869
   },
   {
    "op": "save",
@@ -1113,27 +1108,17 @@
    "tool": "tar+zstd",
    "step": "install",
    "files": 95433,
-   "bytes": 2003013395,
-   "seconds": 30.0,
+   "bytes": 2002861950,
+   "seconds": 29.63,
    "peak_rss_mb": 83,
-   "sent": 648979694,
-   "received": 11604282,
+   "sent": 648945682,
+   "received": 11699452,
    "sent_each_second": [
     0.0,
     0.0,
-    0.0,
-    18.6,
+    2.7,
     24.4,
     24.4,
-    24.4,
-    24.4,
-    24.3,
-    24.4,
-    24.4,
-    24.3,
-    24.3,
-    24.4,
-    24.3,
     24.4,
     24.3,
     24.4,
@@ -1144,13 +1129,23 @@
     24.3,
     24.3,
     24.4,
+    24.4,
     24.3,
+    24.4,
+    24.3,
+    24.4,
+    24.4,
+    24.4,
+    24.3,
+    24.4,
+    24.4,
     24.3,
     24.3,
     24.4,
-    21.5
+    24.4,
+    12.9
    ],
-   "stored": 637112711
+   "stored": 636932176
   },
   {
    "op": "save",
@@ -1158,26 +1153,25 @@
    "tool": "carryon",
    "step": "switch",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 5.58,
-   "peak_rss_mb": 215,
-   "sent": 82139951,
-   "received": 864878,
+   "bytes": 2011040416,
+   "seconds": 4.82,
+   "peak_rss_mb": 175,
+   "sent": 82256191,
+   "received": 948057,
    "sent_each_second": [
-    7.5,
-    19.3,
-    23.6,
-    23.5,
-    8.2,
-    0.0
+    9.5,
+    24.1,
+    24.1,
+    23.7,
+    0.9
    ],
    "phases": {
-    "ask": 0.08,
-    "transfer": 4.32,
-    "commit": 0.97,
-    "index": 0.06
+    "ask": 0.06,
+    "transfer": 3.89,
+    "commit": 0.69,
+    "index": 0.05
    },
-   "stored": 84275079
+   "stored": 84304585
   },
   {
    "op": "restore",
@@ -1185,19 +1179,19 @@
    "tool": "carryon",
    "step": "switch",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 7.37,
-   "peak_rss_mb": 289,
-   "sent": 1739787,
-   "received": 84382192,
+   "bytes": 2011040416,
+   "seconds": 10.65,
+   "peak_rss_mb": 316,
+   "sent": 1788065,
+   "received": 84451238,
    "phases": {
-    "manifest": 0.47,
-    "compare": 0.6,
-    "prepare": 1.09,
+    "manifest": 0.42,
+    "compare": 0.63,
+    "prepare": 2.06,
     "fetch": 3.46,
-    "swap": 0.07,
-    "finish": 0.7,
-    "index": 0.76
+    "swap": 0.1,
+    "finish": 2.7,
+    "index": 1.06
    },
    "requests": 52
   },
@@ -1207,18 +1201,18 @@
    "tool": "carryon --in-place",
    "step": "switch",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 6.11,
-   "peak_rss_mb": 292,
-   "sent": 1755429,
-   "received": 84395062,
+   "bytes": 2011040416,
+   "seconds": 7.94,
+   "peak_rss_mb": 320,
+   "sent": 1818473,
+   "received": 84480212,
    "phases": {
     "manifest": 0.45,
-    "compare": 0.74,
+    "compare": 2.35,
     "prepare": 0.32,
-    "fetch": 3.49,
-    "finish": 0.12,
-    "index": 0.76
+    "fetch": 3.45,
+    "finish": 0.14,
+    "index": 1.0
    },
    "requests": 52
   },
@@ -1228,21 +1222,21 @@
    "tool": "restic",
    "step": "switch",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 6.14,
-   "peak_rss_mb": 203,
-   "sent": 95819414,
-   "received": 583502,
+   "bytes": 2011040416,
+   "seconds": 6.1,
+   "peak_rss_mb": 202,
+   "sent": 95925248,
+   "received": 635245,
    "sent_each_second": [
     0.0,
-    0.1,
-    23.1,
-    24.0,
+    0.4,
+    23.5,
     24.1,
-    23.7,
+    24.2,
+    23.0,
     0.7
    ],
-   "stored": 95065224
+   "stored": 95115225
   },
   {
    "op": "restore",
@@ -1250,11 +1244,11 @@
    "tool": "restic",
    "step": "switch",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 8.88,
-   "peak_rss_mb": 186,
-   "sent": 896972,
-   "received": 90741481
+   "bytes": 2011040416,
+   "seconds": 9.13,
+   "peak_rss_mb": 181,
+   "sent": 987232,
+   "received": 90836508
   },
   {
    "op": "save",
@@ -1262,45 +1256,44 @@
    "tool": "tar+zstd",
    "step": "switch",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 30.51,
-   "peak_rss_mb": 84,
-   "sent": 651421063,
-   "received": 12155928,
+   "bytes": 2011040416,
+   "seconds": 29.73,
+   "peak_rss_mb": 83,
+   "sent": 650348961,
+   "received": 11475279,
    "sent_each_second": [
     0.0,
     0.0,
-    0.0,
-    8.1,
-    24.4,
-    24.4,
+    2.7,
     24.4,
     24.4,
     24.4,
     24.4,
     24.4,
     24.3,
-    24.3,
-    24.4,
-    24.4,
-    24.4,
-    24.3,
-    24.4,
-    24.4,
-    24.3,
-    24.4,
-    24.4,
     24.4,
     24.3,
     24.3,
     24.4,
     24.3,
     24.3,
+    24.4,
     24.3,
     24.4,
-    9.6
+    24.3,
+    24.4,
+    24.4,
+    24.3,
+    24.3,
+    24.4,
+    24.4,
+    24.2,
+    24.3,
+    24.4,
+    24.3,
+    14.6
    ],
-   "stored": 638992054
+   "stored": 638615965
   },
   {
    "op": "save",
@@ -1308,9 +1301,9 @@
    "tool": "carryon",
    "step": "unchanged",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 1.33,
-   "peak_rss_mb": 130,
+   "bytes": 2011040416,
+   "seconds": 1.18,
+   "peak_rss_mb": 93,
    "sent": 1331,
    "received": 836,
    "sent_each_second": [
@@ -1318,10 +1311,10 @@
     0.0
    ],
    "phases": {
-    "ask": 0.08,
-    "transfer": 0.76,
-    "commit": 0.3,
-    "index": 0.05
+    "ask": 0.07,
+    "transfer": 0.61,
+    "commit": 0.29,
+    "index": 0.08
    },
    "stored": 0
   },
@@ -1331,14 +1324,14 @@
    "tool": "carryon",
    "step": "unchanged",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 1.1,
-   "peak_rss_mb": 199,
+   "bytes": 2011040416,
+   "seconds": 1.23,
+   "peak_rss_mb": 200,
    "sent": 1195,
-   "received": 1317,
+   "received": 1251,
    "phases": {
-    "manifest": 0.36,
-    "index": 0.53
+    "manifest": 0.37,
+    "index": 0.64
    },
    "requests": 0
   },
@@ -1348,14 +1341,14 @@
    "tool": "carryon --in-place",
    "step": "unchanged",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 1.21,
-   "peak_rss_mb": 199,
+   "bytes": 2011040416,
+   "seconds": 1.16,
+   "peak_rss_mb": 200,
    "sent": 1195,
-   "received": 1317,
+   "received": 1251,
    "phases": {
-    "manifest": 0.35,
-    "index": 0.66
+    "manifest": 0.32,
+    "index": 0.64
    },
    "requests": 0
   },
@@ -1365,20 +1358,20 @@
    "tool": "carryon",
    "step": "unchanged",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 33.45,
-   "peak_rss_mb": 241,
-   "sent": 14182143,
-   "received": 752112608,
+   "bytes": 2011040416,
+   "seconds": 33.89,
+   "peak_rss_mb": 266,
+   "sent": 13621646,
+   "received": 751505213,
    "phases": {
-    "manifest": 0.42,
+    "manifest": 0.4,
     "compare": 0.01,
-    "prepare": 1.49,
+    "prepare": 1.66,
     "fetch": 30.58,
-    "finish": 0.07,
-    "index": 0.65
+    "finish": 0.1,
+    "index": 0.9
    },
-   "requests": 224
+   "requests": 228
   },
   {
    "op": "save",
@@ -1386,17 +1379,17 @@
    "tool": "restic",
    "step": "unchanged",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 2.55,
-   "peak_rss_mb": 77,
-   "sent": 13491,
-   "received": 12223,
+   "bytes": 2011040416,
+   "seconds": 2.74,
+   "peak_rss_mb": 76,
+   "sent": 13460,
+   "received": 12222,
    "sent_each_second": [
     0.0,
     0.0,
     0.0
    ],
-   "stored": 1330
+   "stored": 1327
   },
   {
    "op": "restore",
@@ -1404,11 +1397,11 @@
    "tool": "restic",
    "step": "unchanged",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 3.93,
-   "peak_rss_mb": 77,
-   "sent": 8993,
-   "received": 11681
+   "bytes": 2011040416,
+   "seconds": 5.2,
+   "peak_rss_mb": 78,
+   "sent": 8965,
+   "received": 11680
   },
   {
    "op": "fresh restore",
@@ -1416,11 +1409,11 @@
    "tool": "restic",
    "step": "unchanged",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 37.66,
-   "peak_rss_mb": 277,
-   "sent": 7655490,
-   "received": 807534271
+   "bytes": 2011040416,
+   "seconds": 39.06,
+   "peak_rss_mb": 305,
+   "sent": 7272584,
+   "received": 808481955
   },
   {
    "op": "save",
@@ -1428,18 +1421,26 @@
    "tool": "tar+zstd",
    "step": "unchanged",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 30.04,
+   "bytes": 2011040416,
+   "seconds": 29.94,
    "peak_rss_mb": 83,
-   "sent": 651244600,
-   "received": 12000359,
+   "sent": 650829747,
+   "received": 11882690,
    "sent_each_second": [
     0.0,
     0.0,
     0.0,
-    19.7,
+    22.2,
     24.4,
     24.4,
+    24.4,
+    24.4,
+    24.4,
+    24.4,
+    24.4,
+    24.4,
+    24.3,
+    24.3,
     24.4,
     24.4,
     24.4,
@@ -1447,26 +1448,17 @@
     24.4,
     24.4,
     24.4,
-    24.3,
     24.4,
     24.3,
     24.4,
-    24.4,
-    24.2,
-    24.3,
-    24.5,
-    24.3,
-    24.3,
-    24.3,
     24.4,
     24.3,
     24.3,
     24.4,
     24.4,
-    22.3,
-    0.0
+    19.4
    ],
-   "stored": 638992054
+   "stored": 638615965
   },
   {
    "op": "fresh restore",
@@ -1474,11 +1466,11 @@
    "tool": "tar+zstd",
    "step": "unchanged",
    "files": 96308,
-   "bytes": 2011191823,
-   "seconds": 30.57,
+   "bytes": 2011040416,
+   "seconds": 34.65,
    "peak_rss_mb": 71,
-   "sent": 12439480,
-   "received": 651614073
+   "sent": 12378997,
+   "received": 651188917
   }
  ]
 }
