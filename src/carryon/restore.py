@@ -436,6 +436,8 @@ def restore(
         if entry.kind == "link" and entry.path not in kept:
             os.symlink(entry.target, path)
             os.utime(path, ns=(entry.mtime_ns, entry.mtime_ns), follow_symlinks=False)
+        elif entry.kind == "link" and in_place and have[entry.path].mtime_ns != entry.mtime_ns:
+            os.utime(path, ns=(entry.mtime_ns, entry.mtime_ns), follow_symlinks=False)
         elif entry.kind == "file" and in_place and entry.path in kept:
             # What was carried over into a new tree has its mode and time already.
             was = have[entry.path]
