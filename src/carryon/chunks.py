@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from collections.abc import Iterator
 from functools import cache
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 from blake3 import blake3
 
@@ -104,23 +104,39 @@ def read_small(paths: list[bytes], stamps: list[tuple[int, int, int, int]]) -> l
     """The chunks of each of many small files, read by the extension on several threads without
     holding the interpreter; `None` for a file that is no longer as its stamp says (size, mtime,
     ctime, inode)."""
-    found = carryon_native.read_files(paths, stamps, TABLE, SMALLEST, LARGEST, MASK, THREADS)
+    data, found = carryon_native.read_files(paths, stamps, TABLE, SMALLEST, LARGEST, MASK, THREADS)
     read: list[Chunks | None] = []
-    for file in found:
-        if file is None:
+    view, start = memoryview(data), 0
+    for stamp, parts in zip(stamps, found, strict=True):
+        end = start + stamp[0]  # its size
+        if parts is None:
             read.append(None)
-            continue
-        data, parts = file
-        if len(parts) == 1:
-            read.append([(parts[0][0], data)])
-            continue
-        chunks: Chunks = []
-        start, view = 0, memoryview(data)
-        for chunk, length in parts:
-            chunks.append((chunk, view[start : start + length]))
-            start += length
-        read.append(chunks)
+        else:
+            chunks: Chunks = []
+            for chunk, length in parts:
+                chunks.append((chunk, view[start : start + length]))
+                start += length
+            read.append(chunks)
+        start = end
     return read
+
+
+class Ids(Protocol):
+    """A set of chunk ids."""
+
+    def add(self, chunk: bytes, /) -> None: ...
+
+    def __contains__(self, chunk: bytes, /) -> bool: ...
+
+    def __len__(self) -> int: ...
+
+
+def no_ids() -> Ids:
+    """An empty set of ids, which takes little memory with the extension."""
+    if NATIVE_READS:
+        found: Ids = carryon_native.Ids()
+        return found
+    return set[bytes]()
 
 
 def read_chunks(path: bytes) -> Iterator[tuple[bytes, int, bytes]]:

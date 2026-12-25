@@ -6,6 +6,7 @@ import errno
 import os
 import threading
 import time
+from array import array
 from collections import deque
 from collections.abc import Iterable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -15,14 +16,14 @@ import msgspec
 
 from . import chunks as cutting
 from . import packs
-from .chunks import Chunks, read_chunks
+from .chunks import Chunks, Ids, no_ids, read_chunks
 from .index import LastSave, keep_manifest, kept_manifest, one_at_a_time, store_encoded
 from .remote import MissingChunksError, Remote
-from .tree import Entry, Found, Stamp, encode, walk
+from .tree import END, Entry, Found, Stamp, header, walk
 
 TRIES = 4
 BATCH = 4 << 20  # bytes of small files a reader takes at a time
-MOST_IN_BATCH = 512
+MOST_IN_BATCH = 128
 READERS = 1  # a second thread hands the interpreter lock around more than it reads
 AHEAD = 2  # batches read before they are wanted
 # Bytes of packs on their way, packed or not. A later save holds the last index and two manifests
@@ -54,49 +55,76 @@ def _holds(entry: Entry) -> bool:
     return entry.kind == "file" and not entry.target
 
 
-def _whole(entry: Entry, contents: dict[bytes, tuple[bytes, ...]]) -> Entry:
-    """The entry of a file with its chunks, which a further hard link takes from the first."""
-    if entry.kind != "file":
-        return entry
-    return msgspec.structs.replace(entry, chunks=contents[entry.target or entry.path])
+class _Tree:
+    """The manifest and the index of what is being saved, encoded as the folder is walked: as
+    objects the entries of a large tree take several times the memory. A file whose contents have
+    to be read leaves its chunks out of both, to be filled in once they are known."""
 
+    def __init__(self) -> None:
+        self.entries = self.files = self.records = self.read = 0
+        self.manifest, self.index = bytearray(), bytearray()
+        self.contents: dict[bytes, tuple[bytes, ...]] = {}  # of files read, or with other names
+        # Three numbers for each: the start and end of an entry in the manifest, and where its
+        # chunks belong in the index.
+        self.gaps = array("Q")
+        self._encoder = msgspec.msgpack.Encoder()
 
-def _note(out: bytearray, path: bytes, stamp: Stamp, chunks: tuple[bytes, ...]) -> None:
-    """What the next index says of one file."""
-    encoder = msgspec.msgpack.Encoder()
-    encoder.encode_into(path, out, -1)
-    encoder.encode_into((stamp, chunks), out, -1)
+    def walked(self, found: Iterable[Found], last: LastSave) -> Iterator[Found]:
+        """Take in all of `found`, and give those that have to be read."""
+        for file in found:
+            entry = file.entry
+            self.entries += 1
+            self.files += entry.kind == "file"
+            holds = entry.kind == "file" and not entry.target  # a further hard link has another's
+            known = last.chunks(file) if holds else None
+            if known is not None:
+                entry = msgspec.structs.replace(entry, chunks=known)
+                self._record(file)
+                self._encoder.encode_into(known, self.index, -1)
+                if file.linked:
+                    self.contents[entry.path] = known
+            start = len(self.manifest)
+            self._encoder.encode_into(entry, self.manifest, -1)
+            if entry.kind != "file" or known is not None:
+                continue
+            if holds:
+                self._record(file)
+                self.read += 1
+            self.gaps.extend((start, len(self.manifest), len(self.index)))
+            if holds:
+                yield file
 
+    def _record(self, file: Found) -> None:
+        """An index record up to its chunks, which come next."""
+        self.records += 1
+        self.index.append(0x93)  # an array of three: path, stamp, chunks
+        self._encoder.encode_into(file.entry.path, self.index, -1)
+        self._encoder.encode_into(file.stamp, self.index, -1)
 
-def _changed(
-    found: Iterable[Found],
-    index: LastSave,
-    records: list[bytes],
-    contents: dict[bytes, tuple[bytes, ...]],
-    read: list[tuple[bytes, Stamp]],
-    known_files: bytearray,
-    report: Saved,
-) -> Iterator[Found]:
-    """Those of `found` that have to be read, as they are found. All are noted on the way."""
-    encoder = msgspec.msgpack.Encoder()
-    for file in found:
-        records.append(encoder.encode(file.entry))
-        report.files += file.entry.kind == "file"
-        if not _holds(file.entry):
-            continue
-        known = index.chunks(file)
-        if known is None:
-            read.append((file.entry.path, file.stamp))
-            yield file
-        else:
-            contents[file.entry.path] = known
-            _note(known_files, file.entry.path, file.stamp, known)
-
-
-def _encode_tree(records: list[bytes], contents: dict[bytes, tuple[bytes, ...]]) -> bytes:
-    """The manifest of the entries in `records`, with the chunks of each file."""
-    decode = msgspec.msgpack.Decoder(Entry).decode
-    return encode((_whole(decode(r), contents) for r in records), len(records))
+    def fill(self) -> bytes:
+        """The manifest, now that every file has been read; `index` is complete after it."""
+        decode = msgspec.msgpack.Decoder(Entry).decode
+        manifest, index = header(self.entries), bytearray()
+        old_manifest, old_index = memoryview(self.manifest), memoryview(self.index)
+        done = noted = 0
+        for at in range(0, len(self.gaps), 3):
+            start, end, hole = self.gaps[at : at + 3]
+            entry = decode(old_manifest[start:end])
+            found = self.contents[entry.target or entry.path]
+            manifest += old_manifest[done:start]
+            self._encoder.encode_into(msgspec.structs.replace(entry, chunks=found), manifest, -1)
+            done = end
+            if not entry.target:
+                index += old_index[noted:hole]
+                self._encoder.encode_into(found, index, -1)
+                noted = hole
+        manifest += old_manifest[done:]
+        manifest.append(END)
+        index += old_index[noted:]
+        old_manifest.release()
+        old_index.release()
+        self.manifest, self.index, self.contents = bytearray(), index, {}
+        return bytes(manifest)
 
 
 def _read(base: bytes, file: Found) -> Iterator[tuple[bytes, bytes]]:
@@ -220,7 +248,7 @@ class _Packer:
     """Gathers new chunks in the order they come, so that files which are restored together lie
     together, and hands them on a pack's worth at a time."""
 
-    def __init__(self, uploads: _Uploads, known: set[bytes]) -> None:
+    def __init__(self, uploads: _Uploads, known: Ids) -> None:
         self.uploads, self.known = uploads, known
         self.group = _Group()
 
@@ -255,7 +283,7 @@ def _noting(
 
 def _read_into(
     uploads: _Uploads,
-    known: set[bytes],
+    known: Ids,
     contents: dict[bytes, tuple[bytes, ...]],
     base: bytes,
     files: Iterable[Found],
@@ -342,40 +370,31 @@ def save(
 
     with ThreadPoolExecutor(READERS) as readers, ThreadPoolExecutor(workers) as senders:
         for _ in range(TRIES):
-            index = LastSave() if lost else LastSave.load(root)
-            parent = LastSave.load(root).snapshot if lost else index.snapshot
-            followed = bool(index.files)
+            last = LastSave.load(root)
+            parent = last.snapshot
+            if lost:
+                last = LastSave()
+            followed = bool(last.records)
             # Every chunk the snapshot needs has to be kept from collection until the commit.
             # The parent's are kept by renewing it, which costs one small request.
-            held = index.every_chunk()
-            if held and not remote.renew(parent):
-                held -= remote.missing(held)
+            held = last.every_chunk(no_ids())
+            if len(held) and not remote.renew(parent):
+                every = last.every_chunk(set[bytes]())
+                held = every - remote.missing(every)
             lap("ask")
 
             taken_ns = time.time_ns()
-            # The tree is kept encoded: as objects it takes several times the memory.
-            records: list[bytes] = []
-            contents: dict[bytes, tuple[bytes, ...]] = {}
-            read: list[tuple[bytes, Stamp]] = []
-            known_files = bytearray(b"\xdf\0\0\0\0")  # the files of the next index, as a map32
-            report.files = 0
+            tree = _Tree()
 
             budget = LATER_BUDGET if followed else FIRST_BUDGET
             uploads = _Uploads(remote, senders, workers, budget)
             try:
-                changed = _changed(
-                    walk(root, ignore), index, records, contents, read, known_files, report
-                )
-                _read_into(uploads, held, contents, base, changed, readers)
-                report.read += len(read)
-                del held, index
+                changed = tree.walked(walk(root, ignore), last)
+                _read_into(uploads, held, tree.contents, base, changed, readers)
+                report.files, report.read = tree.files, report.read + tree.read
+                del held, last
                 # The manifest is made while the last packs are on their way.
-                manifest = _encode_tree(records, contents)
-                for path, stamp in read:
-                    if path in contents:  # not a further hard link
-                        _note(known_files, path, stamp, contents[path])
-                known_files[1:5] = len(contents).to_bytes(4, "big")
-                del records, contents, read
+                manifest = tree.fill()
                 previous = kept_manifest(root, parent) if parent else b""
                 uploads.finish()
             except _ChangedError:
@@ -394,7 +413,7 @@ def save(
                 continue
             del previous
             lap("commit")
-            store_encoded(root, report.snapshot, taken_ns, known_files)
+            store_encoded(root, report.snapshot, taken_ns, tree.records, tree.index)
             keep_manifest(root, report.snapshot, manifest)
             lap("index")
             return report

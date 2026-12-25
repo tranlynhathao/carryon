@@ -2,6 +2,7 @@
 //! `cut_python` in `carryon/chunks.py` to the byte, because two clients have to cut the same file
 //! at the same places.
 
+use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fs::{File, OpenOptions};
 use std::io::{ErrorKind, Read};
@@ -63,11 +64,11 @@ impl Cutter {
 /// What a file looked like when the folder was walked: size, mtime, ctime, inode.
 type Stamp = (u64, i64, i64, u64);
 
-/// One file: its contents and the id and length of each chunk, or `None` if it changed.
-type ReadFile = Option<(Vec<u8>, Vec<([u8; 32], usize)>)>;
+/// The id and length of each chunk of a file, or `None` if it changed.
+type ReadFile = Option<Vec<([u8; 32], usize)>>;
 
 /// The same as Python sees it.
-type Handed = Option<(Py<PyBytes>, Vec<(Py<PyBytes>, usize)>)>;
+type Handed = Option<Vec<(Py<PyBytes>, usize)>>;
 
 fn stamp_of(info: &std::fs::Metadata) -> Stamp {
     let nanos = |seconds: i64, rest: i64| seconds * 1_000_000_000 + rest;
@@ -87,45 +88,51 @@ fn gone(error: &std::io::Error) -> bool {
         || error.raw_os_error() == Some(looped)
 }
 
-fn read_one(path: &Path, stamp: Stamp, cutter: &Cutter) -> std::io::Result<ReadFile> {
+/// Reads a file into `into`, which has the size the walk saw.
+fn read_one(
+    path: &Path,
+    stamp: Stamp,
+    into: &mut [u8],
+    cutter: &Cutter,
+) -> std::io::Result<ReadFile> {
     // A link is not followed: the name may have become one since the folder was walked.
     let flags = libc::O_NOFOLLOW | libc::O_NONBLOCK;
     let opened: std::io::Result<File> =
         OpenOptions::new().read(true).custom_flags(flags).open(path);
-    let size = stamp.0 as usize;
-    let mut data = Vec::with_capacity(size + 1);
-    let still = opened.and_then(|file| {
-        // One byte more than expected shows that it grew, without reading on into memory.
-        file.take(stamp.0 + 1).read_to_end(&mut data)?;
-        std::fs::symlink_metadata(path)
+    let still = opened.and_then(|mut file| {
+        file.read_exact(into)?;
+        // One byte more shows that it grew, without reading on.
+        let more = file.read(&mut [0])?;
+        Ok((more, std::fs::symlink_metadata(path)?))
     });
     match still {
-        Ok(info) if data.len() == size && stamp_of(&info) == stamp => {}
+        Ok((0, info)) if stamp_of(&info) == stamp => {}
         Ok(_) => return Ok(None),
-        Err(e) if gone(&e) => return Ok(None),
+        Err(e) if gone(&e) || e.kind() == ErrorKind::UnexpectedEof => return Ok(None),
         Err(e) => return Err(e),
     }
     let mut start = 0;
     let chunks = cutter
-        .ends(&data)
+        .ends(into)
         .into_iter()
         .map(|end| {
-            let id = *blake3::hash(&data[start..end]).as_bytes();
+            let id = *blake3::hash(&into[start..end]).as_bytes();
             let length = end - start;
             start = end;
             (id, length)
         })
         .collect();
-    Ok(Some((data, chunks)))
+    Ok(Some(chunks))
 }
 
-/// Reads, cuts and hashes small files on `threads` threads, without holding the interpreter. For
-/// each file in turn: its contents with the id and length of each chunk, or `None` if it is no
-/// longer as `stamps` says.
+/// Reads, cuts and hashes small files on `threads` threads, without holding the interpreter.
+///
+/// Returns the contents of all of them end to end, each as long as its stamp says, and for each the
+/// id and length of its chunks, or `None` if it is no longer as its stamp says.
 #[pyfunction]
 #[allow(clippy::too_many_arguments)]
-fn read_files(
-    py: Python<'_>,
+fn read_files<'py>(
+    py: Python<'py>,
     paths: Vec<Vec<u8>>,
     stamps: Vec<Stamp>,
     gear: &[u8],
@@ -133,30 +140,44 @@ fn read_files(
     largest: usize,
     mask: u32,
     threads: usize,
-) -> PyResult<Vec<Handed>> {
+) -> PyResult<(Bound<'py, PyBytes>, Vec<Handed>)> {
     if paths.len() != stamps.len() {
         return Err(PyValueError::new_err("a stamp for every path"));
     }
     let cutter = Cutter::new(gear, smallest, largest, mask)?;
+    let total = stamps.iter().map(|stamp| stamp.0 as usize).sum();
     let results: Vec<Mutex<Option<std::io::Result<ReadFile>>>> =
         paths.iter().map(|_| Mutex::new(None)).collect();
-    py.allow_threads(|| {
-        let next = AtomicUsize::new(0);
-        let work = || loop {
-            let at = next.fetch_add(1, Ordering::Relaxed);
-            let Some(path) = paths.get(at) else { break };
-            let path = Path::new(OsStr::from_bytes(path));
-            let read = read_one(path, stamps[at], &cutter);
-            *results[at].lock().expect("no thread panics holding it") = Some(read);
-        };
-        std::thread::scope(|scope| {
-            for _ in 1..threads.clamp(1, 16) {
-                scope.spawn(work);
-            }
-            work();
+    let data = PyBytes::new_with(py, total, |mut rest| {
+        // Each file has a part of its own, which only the thread that takes it writes.
+        let parts: Vec<Mutex<&mut [u8]>> = stamps
+            .iter()
+            .map(|stamp| {
+                let (part, after) = std::mem::take(&mut rest).split_at_mut(stamp.0 as usize);
+                rest = after;
+                Mutex::new(part)
+            })
+            .collect();
+        py.allow_threads(|| {
+            let next = AtomicUsize::new(0);
+            let work = || loop {
+                let at = next.fetch_add(1, Ordering::Relaxed);
+                let Some(path) = paths.get(at) else { break };
+                let path = Path::new(OsStr::from_bytes(path));
+                let mut part = parts[at].lock().expect("no thread panics holding it");
+                let read = read_one(path, stamps[at], &mut part, &cutter);
+                *results[at].lock().expect("no thread panics holding it") = Some(read);
+            };
+            std::thread::scope(|scope| {
+                for _ in 1..threads.clamp(1, 16) {
+                    scope.spawn(work);
+                }
+                work();
+            });
         });
-    });
-    results
+        Ok(())
+    })?;
+    let files = results
         .into_iter()
         .zip(&paths)
         .map(|(result, path)| {
@@ -168,15 +189,15 @@ fn read_files(
                 let name = String::from_utf8_lossy(path);
                 PyOSError::new_err((e.raw_os_error(), e.to_string(), name.into_owned()))
             })?;
-            Ok(read.map(|(data, chunks)| {
-                let chunks = chunks
+            Ok(read.map(|chunks| {
+                chunks
                     .into_iter()
                     .map(|(id, length)| (PyBytes::new(py, &id).into(), length))
-                    .collect();
-                (PyBytes::new(py, &data).into(), chunks)
+                    .collect()
             }))
         })
-        .collect()
+        .collect::<PyResult<Vec<Handed>>>()?;
+    Ok((data, files))
 }
 
 fn ends(data: &[u8], gear: &[u32; 256], smallest: usize, largest: usize, mask: u32) -> Vec<usize> {
@@ -211,8 +232,38 @@ fn ends(data: &[u8], gear: &[u32; 256], smallest: usize, largest: usize, mask: u
     ends
 }
 
+/// The ids of a large tree's chunks: as Python objects in a set they take several times the memory.
+#[pyclass]
+#[derive(Default)]
+struct Ids(HashSet<[u8; 32]>);
+
+#[pymethods]
+impl Ids {
+    #[new]
+    fn new() -> Self {
+        Self::default()
+    }
+
+    fn add(&mut self, id: &[u8]) -> PyResult<()> {
+        let id = id
+            .try_into()
+            .map_err(|_| PyValueError::new_err("not an id"))?;
+        self.0.insert(id);
+        Ok(())
+    }
+
+    fn __contains__(&self, id: &[u8]) -> bool {
+        <[u8; 32]>::try_from(id).is_ok_and(|id| self.0.contains(&id))
+    }
+
+    fn __len__(&self) -> usize {
+        self.0.len()
+    }
+}
+
 #[pymodule]
 fn carryon_native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(cut, module)?)?;
-    module.add_function(wrap_pyfunction!(read_files, module)?)
+    module.add_function(wrap_pyfunction!(read_files, module)?)?;
+    module.add_class::<Ids>()
 }

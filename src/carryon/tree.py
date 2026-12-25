@@ -66,8 +66,8 @@ class Manifest(msgspec.Struct, array_like=True, frozen=True):
         return (e for e in self.entries if e.kind == "file")
 
 
-def encode(entries: Iterable[Entry | msgspec.Raw], count: int) -> bytes:
-    """`Manifest(tuple(entries)).encode()` of `count` entries, not all of them there at once."""
+def header(count: int) -> bytearray:
+    """How an encoded manifest of `count` entries starts; `END` follows the last of them."""
     out = bytearray(b"\x92")  # a manifest is an array of two: its entries and its format
     if count < 16:
         out.append(0x90 | count)
@@ -75,10 +75,19 @@ def encode(entries: Iterable[Entry | msgspec.Raw], count: int) -> bytes:
         out += b"\xdc" + count.to_bytes(2, "big")
     else:
         out += b"\xdd" + count.to_bytes(4, "big")
+    return out
+
+
+END = 1  # the format
+
+
+def encode(entries: Iterable[Entry | msgspec.Raw], count: int) -> bytes:
+    """`Manifest(tuple(entries)).encode()` of `count` entries, not all of them there at once."""
+    out = header(count)
     encoder = msgspec.msgpack.Encoder()
     for entry in entries:
         encoder.encode_into(entry, out, -1)
-    out.append(1)  # the format
+    out.append(END)
     return bytes(out)
 
 
@@ -98,6 +107,7 @@ class Stamp(msgspec.Struct, array_like=True, frozen=True):
 class Found(msgspec.Struct, frozen=True):
     entry: Entry
     stamp: Stamp
+    linked: bool = False  # a file that has other names too
 
 
 def walk(root: Path, ignore: frozenset[bytes] = frozenset()) -> Iterator[Found]:
@@ -136,7 +146,7 @@ def walk(root: Path, ignore: frozenset[bytes] = frozenset()) -> Iterator[Found]:
                     entry = msgspec.structs.replace(entry, target=target)
         else:
             continue
-        yield Found(entry, Stamp.of(info))
+        yield Found(entry, Stamp.of(info), entry.kind == "file" and info.st_nlink > 1)
 
 
 def scan(root: Path, ignore: frozenset[bytes] = frozenset()) -> list[Found]:

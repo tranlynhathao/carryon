@@ -634,3 +634,32 @@ def test_a_difference_of_manifests_gives_back_the_new_one(data: st.DataObject) -
     after = {e.path: e for e in msgspec.msgpack.decode(new, type=Manifest).entries}
     assert delta.removed == sorted(before.keys() - after.keys())
     assert delta.changed == [e for path, e in after.items() if before.get(path) != e]
+
+
+@pytest.mark.parametrize("edit", ["a", "c", "m"])
+def test_later_saves_take_what_they_know_from_the_last_in_order(tmp_path: Path, edit: str) -> None:
+    """The last index is read side by side with the walk: files that are gone or new between two
+    saves must not put it out of step, and other names of a file follow it, read or not."""
+    work, remote = tmp_path / "work", MemoryRemote()
+    (work / "d").mkdir(parents=True)
+    for name in ("a", "c", "d/x", "d-e", "m", "z"):  # "d-e" sorts before "d/x"
+        (work / name).write_text(f"first {name}\n" * 50)
+    os.link(work / "a", work / "b")  # a name of a file that is read, or known, before it
+    os.link(work / "m", work / "n")
+    age(work)
+    save(work, remote)
+    (work / "c").unlink()
+    (work / "bb").write_text("between two that were there")
+    (work / "d" / "w").write_text("and one in a folder")
+    if edit == "c":
+        (work / "c").write_text("there again, with other contents")
+    else:
+        (work / edit).write_text("changed through one of its names")
+    time.sleep(3 * TICK / 1e9)  # past the tick in which they were written
+    done = save(work, remote)
+    assert done.read == 3  # the two that are new and the one edited
+    manifest = remote.manifests[done.snapshot]
+    assert manifest == Manifest.decode(manifest).encode()
+    restore(tmp_path / "back", remote, done.snapshot)
+    assert picture(tmp_path / "back") == picture(work)
+    assert save(work, remote).read == 0

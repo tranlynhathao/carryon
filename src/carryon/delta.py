@@ -35,6 +35,8 @@ def between(base: bytes, manifest: bytes) -> Delta:
 
     Should a manifest not be in order, the difference does not add up and is refused when applied.
     """
+    if base == manifest:  # nothing to take apart
+        return Delta(digest(manifest), [], [])
     old, new = (msgspec.msgpack.decode(m, type=_Encoded).entries for m in (base, manifest))
     path_of = msgspec.msgpack.Decoder(_Path).decode
     removed: list[bytes] = []

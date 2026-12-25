@@ -14,6 +14,7 @@ from typing import Concatenate, cast
 import msgspec
 import zstandard
 
+from .chunks import Ids
 from .packs import CorruptError, compress, decompress
 from .tree import STATE, Found, Stamp
 
@@ -25,10 +26,29 @@ class UnsafeStateError(OSError):
     """Something else is where carryon keeps a file or folder of its own."""
 
 
+Known = tuple[Stamp, tuple[bytes, ...]]
+
+
+class Record(msgspec.Struct, array_like=True):
+    """What the index says of one file."""
+
+    path: bytes
+    stamp: Stamp
+    chunks: tuple[bytes, ...]
+
+
+class _Stored(msgspec.Struct):
+    """The index as it is on disk: its files in path order, the order the folder is walked in."""
+
+    snapshot: str = ""
+    taken_ns: int = 0
+    records: list[msgspec.Raw] = []
+
+
 class Index(msgspec.Struct):
     snapshot: str = ""
     taken_ns: int = 0
-    files: dict[bytes, tuple[Stamp, tuple[bytes, ...]]] = {}
+    files: dict[bytes, Known] = {}
 
     def chunks(self, found: Found) -> tuple[bytes, ...] | None:
         """The chunks of a file that has not changed since; None when it has to be read."""
@@ -36,16 +56,19 @@ class Index(msgspec.Struct):
 
     @staticmethod
     def load(root: Path) -> Index:
-        try:
-            return msgspec.msgpack.decode(_path(root).read_bytes(), type=Index)
-        except (FileNotFoundError, msgspec.DecodeError):
-            return Index()
+        stored = _load(root)
+        decode = msgspec.msgpack.Decoder(Record).decode
+        records = map(decode, stored.records)
+        return Index(
+            stored.snapshot, stored.taken_ns, {r.path: (r.stamp, r.chunks) for r in records}
+        )
 
     def store(self, root: Path) -> None:
-        _write(_path(root), msgspec.msgpack.encode(self))
-
-
-Known = tuple[Stamp, tuple[bytes, ...]]
+        records = bytearray()
+        encoder = msgspec.msgpack.Encoder()
+        for path, (stamp, chunks) in sorted(self.files.items()):
+            encoder.encode_into(Record(path, stamp, chunks), records, -1)
+        store_encoded(root, self.snapshot, self.taken_ns, len(self.files), records)
 
 
 def _unchanged(known: Known | None, stamp: Stamp, taken_ns: int) -> tuple[bytes, ...] | None:
@@ -55,43 +78,75 @@ def _unchanged(known: Known | None, stamp: Stamp, taken_ns: int) -> tuple[bytes,
     return known[1] if newest < taken_ns - TICK else None
 
 
-class LastSave(msgspec.Struct):
-    """An `Index` as a save reads it: what it says of a file is decoded when asked for, as all of
-    it at once takes several times the memory."""
+class _Path(msgspec.Struct, array_like=True):
+    path: bytes  # of a record: what follows it is skipped
 
-    snapshot: str = ""
-    taken_ns: int = 0
-    files: dict[bytes, msgspec.Raw] = {}
+
+class LastSave:
+    """An `Index` as a save reads it: one file at a time, in the order the folder is walked, as all
+    of them at once take several times the memory."""
+
+    def __init__(self, stored: _Stored | None = None) -> None:
+        stored = stored or _Stored()
+        self.snapshot, self.taken_ns, self.records = (
+            stored.snapshot,
+            stored.taken_ns,
+            stored.records,
+        )
+        self._at, self._next = 0, b""
+        self._path = msgspec.msgpack.Decoder(_Path).decode
+        self._record = msgspec.msgpack.Decoder(Record).decode
 
     def chunks(self, found: Found) -> tuple[bytes, ...] | None:
-        raw = self.files.get(found.entry.path)
-        known = None if raw is None else msgspec.msgpack.decode(raw, type=Known)
-        return _unchanged(known, found.stamp, self.taken_ns)
+        """The chunks of a file that has not changed since; None when it has to be read. Files are
+        asked for in path order: one that is not there any more is passed over."""
+        path = found.entry.path
+        while self._at < len(self.records):
+            self._next = self._next or self._path(self.records[self._at]).path
+            if self._next > path:
+                break
+            at, self._at, self._next = self._at, self._at + 1, b""
+            record = self._record(self.records[at])
+            if record.path == path:
+                return _unchanged((record.stamp, record.chunks), found.stamp, self.taken_ns)
+        return None
 
-    def every_chunk(self) -> set[bytes]:
-        """The chunks of all its files."""
-        decode = msgspec.msgpack.Decoder(Known).decode
-        return {chunk for raw in self.files.values() for chunk in decode(raw)[1]}
+    def every_chunk[T: Ids](self, into: T) -> T:
+        """`into` with the chunks of all its files."""
+        for raw in self.records:
+            for chunk in self._record(raw).chunks:
+                into.add(chunk)
+        return into
 
     @staticmethod
     def load(root: Path) -> LastSave:
-        try:
-            return msgspec.msgpack.decode(_path(root).read_bytes(), type=LastSave)
-        except (FileNotFoundError, msgspec.DecodeError):
-            return LastSave()
+        return LastSave(_load(root))
+
+
+def _load(root: Path) -> _Stored:
+    try:
+        return msgspec.msgpack.decode(_path(root).read_bytes(), type=_Stored)
+    except (FileNotFoundError, msgspec.DecodeError):
+        return _Stored()
 
 
 class _Encoded(msgspec.Struct):
-    """An `Index` with its files encoded already."""
+    """`_Stored` with its records encoded already."""
 
     snapshot: str
     taken_ns: int
-    files: msgspec.Raw
+    records: msgspec.Raw
 
 
-def store_encoded(root: Path, snapshot: str, taken_ns: int, files: bytes | bytearray) -> None:
-    kept = _Encoded(snapshot, taken_ns, msgspec.Raw(files))
-    _write(_path(root), msgspec.msgpack.encode(kept))
+def store_encoded(
+    root: Path, snapshot: str, taken_ns: int, count: int, records: bytes | bytearray
+) -> None:
+    """Keep an index of `count` records, which are encoded one after the other."""
+    listed = b"\xdd" + count.to_bytes(4, "big") + records  # a msgpack array of them
+    _write(
+        _path(root),
+        msgspec.msgpack.encode(_Encoded(snapshot, taken_ns, msgspec.Raw(listed))),
+    )
 
 
 def _write(path: Path, data: bytes) -> None:
