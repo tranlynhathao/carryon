@@ -47,8 +47,8 @@ The hook saves the project after every turn, with the first line of the agent's 
 On Linux, a snapshot can be mounted instead of restored:
 
 ```sh
-sudo apt-get install fuse3     # libfuse
-uv tool install "carryon[mount] @ git+https://github.com/tranlynhathao/carryon"
+sudo apt-get install fuse3     # fusermount3
+uv tool install "carryon[native] @ git+https://github.com/tranlynhathao/carryon"
 
 carryon mount @-1 work         # stays until `fusermount3 -u work`; the rest in another terminal
 git -C work -c core.checkStat=minimal -c core.trustctime=false status
@@ -57,7 +57,7 @@ carryon save work              # reads only what changed
 
 Every file is there at once; its contents are fetched when first read, and the rest follows in the background while the folder is idle, in the order the last mounted session used them. Writes stay in `.work.carryon-mount` beside the folder. A read that cannot reach the store fails with an I/O error, and a killed mount loses nothing: unmount and mount again. git must not compare inodes and change times, or it reads, and so fetches, every file.
 
-On the Linux kernel tree (85,823 files, 1.8 GB), from asking until `git status` and one of the kernel's tests have run: **over 200 Mbit/s 16 s mounted against 29 s restoring it all**, fetching 63 MB instead of 629 MB. **With the store on the same machine mounting loses, 13 s against 8 s**, as `git status` looks at every file and each look goes through a Python process.
+On the Linux kernel tree (85,823 files, 1.8 GB), from asking until `git status` and one of the kernel's tests have run: **over 200 Mbit/s 9 s mounted against 29 s restoring it all**, fetching 62 MB instead of 629 MB. With the store on the same machine the two are level, 6.3 s against 6.4 s. The file system is in Rust; Python fetches what a file still misses.
 
 ## How it works
 
@@ -108,7 +108,7 @@ In another terminal, with `export CARRYON_KEY=dev-key`: `uv run carryon save pat
 - A snapshot is not one instant across files that are being written while it is taken.
 - Replacing a folder that holds files needs a file system that can swap two folders. `--in-place` does without, and then a killed restore has to be run again. A shell standing in a replaced folder has to `cd` into it again.
 - A tenant over its quota has to delete snapshots and wait for collection to get room back.
-- `mount` needs Linux and FUSE, and a command that looks at every file of a large tree is slower in a mounted folder than in a restored one.
+- `mount` needs Linux, FUSE and the Rust extension.
 - The hook has been run in a real Claude Code session; under Codex it is tested with the documented input only.
 
 ## Related work

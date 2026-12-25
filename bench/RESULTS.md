@@ -62,14 +62,14 @@ To repeat it: run the `benchmark` workflow, or on Linux with Docker, restic and 
 
 <!-- mount -->
 
-The same kernel tree, saved once; then a machine that has nothing brings it into a folder, runs `git status` and then `tools/testing/kunit/kunit_tool_test.py`. git compares times and sizes only (`core.checkStat=minimal`, `core.trustctime=false`) in both folders. Times are counted from the start of `restore` or `mount`. A GitHub runner (4 processors, 17 GB, commit `5c9bda7`), the median of 3 runs; raw data: [1](results/mounted-1.json), [2](results/mounted-2.json), [3](results/mounted-3.json).
+The same kernel tree, saved once; then a machine that has nothing brings it into a folder, runs `git status` and then `tools/testing/kunit/kunit_tool_test.py`. git compares times and sizes only (`core.checkStat=minimal`, `core.trustctime=false`) in both folders. Times are counted from the start of `restore` or `mount`. A GitHub runner (4 processors, 17 GB, commit `c17a5d5`), the median of 3 runs; raw data: [1](results/mounted-1.json), [2](results/mounted-2.json), [3](results/mounted-3.json).
 
 | from asking until | folder is there | `git status` done | test done | received |
 | --- | ---: | ---: | ---: | ---: |
-| loopback: restore all of it | 7.3 s | 7.5 s | 7.8 s | 621 MB |
-| loopback: mount | 3.7 s | 12.6 s | 12.8 s | 62.7 MB |
-| 200 Mbit/s, 10 ms: restore all of it | 28.7 s | 28.8 s | 29.0 s | 629 MB |
-| 200 Mbit/s, 10 ms: mount | 4.3 s | 15.6 s | 15.9 s | 63.0 MB |
+| loopback: restore all of it | 6.1 s | 6.2 s | 6.4 s | 622 MB |
+| loopback: mount | 4.5 s | 6.1 s | 6.3 s | 62.0 MB |
+| 200 Mbit/s, 10 ms: restore all of it | 28.5 s | 28.7 s | 28.8 s | 629 MB |
+| 200 Mbit/s, 10 ms: mount | 4.9 s | 9.1 s | 9.4 s | 62.1 MB |
 
 <!-- /mount -->
 

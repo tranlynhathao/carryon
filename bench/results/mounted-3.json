@@ -6,52 +6,52 @@
   "python": "3.13.18",
   "restic": "0.17.3",
   "zstd": "*** Zstandard CLI (64-bit) v1.6.0, by Yann Collet ***",
-  "commit": "5c9bda7d56bf0846e64c3f00013708b39fcbac9c"
+  "commit": "c17a5d50c518a161bc68b9d1c566c39cdf0aa78d"
  },
  "rows": [
   {
    "link": "local",
    "how": "restore",
-   "ready_seconds": 7.58,
-   "ready_received": 622226094,
+   "ready_seconds": 6.06,
+   "ready_received": 627097525,
    "git_status": "",
-   "git_status_seconds": 7.72,
-   "git_status_received": 622226094,
-   "test_seconds": 7.98,
-   "test_received": 622226094
+   "git_status_seconds": 6.23,
+   "git_status_received": 627097525,
+   "test_seconds": 6.41,
+   "test_received": 627097525
   },
   {
    "link": "local",
    "how": "mount",
-   "ready_seconds": 3.67,
-   "ready_received": 12458112,
+   "ready_seconds": 4.52,
+   "ready_received": 11615211,
    "git_status": "",
-   "git_status_seconds": 12.23,
-   "git_status_received": 60670810,
-   "test_seconds": 12.51,
-   "test_received": 62728745
+   "git_status_seconds": 6.09,
+   "git_status_received": 59987981,
+   "test_seconds": 6.27,
+   "test_received": 62045916
   },
   {
    "link": "200mbit",
    "how": "restore",
-   "ready_seconds": 28.59,
-   "ready_received": 628690149,
+   "ready_seconds": 28.52,
+   "ready_received": 629368139,
    "git_status": "",
-   "git_status_seconds": 28.72,
-   "git_status_received": 628690149,
-   "test_seconds": 28.92,
-   "test_received": 628690149
+   "git_status_seconds": 28.68,
+   "git_status_received": 629368139,
+   "test_seconds": 28.83,
+   "test_received": 629368139
   },
   {
    "link": "200mbit",
    "how": "mount",
-   "ready_seconds": 4.25,
-   "ready_received": 11640879,
+   "ready_seconds": 4.92,
+   "ready_received": 11642403,
    "git_status": "",
-   "git_status_seconds": 15.56,
-   "git_status_received": 61061528,
-   "test_seconds": 15.95,
-   "test_received": 63122367
+   "git_status_seconds": 9.09,
+   "git_status_received": 60073521,
+   "test_seconds": 9.38,
+   "test_received": 62134162
   }
  ]
 }
