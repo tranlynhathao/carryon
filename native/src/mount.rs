@@ -771,11 +771,12 @@ impl Filesystem for Folder {
         reply: ReplyEmpty,
     ) {
         let synced = self.0.file(fh).and_then(|f| {
-            Ok(if datasync {
-                f.sync_data()?
+            if datasync {
+                f.sync_data()?;
             } else {
-                f.sync_all()?
-            })
+                f.sync_all()?;
+            }
+            Ok(())
         });
         done(synced, reply);
     }
