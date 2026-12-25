@@ -10,6 +10,8 @@ name = "carryon_native"
 crate-type = ["cdylib"]
 
 [dependencies]
+blake3 = "1.8"
+libc = "0.2"
 pyo3 = { version = "0.25", features = ["extension-module", "abi3-py312"] }
 
 [profile.release]

@@ -13,22 +13,21 @@ from pathlib import Path
 
 import msgspec
 
+from . import chunks as cutting
 from . import packs
-from .chunks import read_chunks
+from .chunks import Chunks, read_chunks
 from .index import LastSave, keep_manifest, kept_manifest, one_at_a_time, store_encoded
 from .remote import MissingChunksError, Remote
 from .tree import Entry, Found, Stamp, encode, walk
 
 TRIES = 4
 BATCH = 4 << 20  # bytes of small files a reader takes at a time
-MOST_IN_BATCH = 128
+MOST_IN_BATCH = 512
 READERS = 1  # a second thread hands the interpreter lock around more than it reads
 AHEAD = 2  # batches read before they are wanted
 # Bytes of packs on their way, packed or not. A later save holds the last index and two manifests
 # besides, and has less to send.
 FIRST_BUDGET, LATER_BUDGET = 64 << 20, 32 << 20
-
-Chunks = list[tuple[bytes, bytes]]  # (id, contents)
 
 
 class WorkspaceChangedError(RuntimeError):
@@ -119,7 +118,16 @@ def _read(base: bytes, file: Found) -> Iterator[tuple[bytes, bytes]]:
 
 
 def _read_batch(base: bytes, batch: list[Found]) -> list[Chunks]:
-    return [list(_read(base, file)) for file in batch]
+    """The chunks of each of these small files."""
+    if not cutting.NATIVE_READS:
+        return [list(_read(base, file)) for file in batch]
+    stamps = [(s.size, s.mtime_ns, s.ctime_ns, s.inode) for s in (f.stamp for f in batch)]
+    paths = [os.path.join(base, file.entry.path) for file in batch]
+    read = cutting.read_small(paths, stamps)
+    found = [file for file in read if file is not None]
+    if len(found) < len(read):
+        raise _ChangedError
+    return found
 
 
 def _batches(files: Iterable[Found]) -> Iterator[list[Found]]:
@@ -216,7 +224,7 @@ class _Packer:
         self.uploads, self.known = uploads, known
         self.group = _Group()
 
-    def add(self, chunk: bytes, data: bytes) -> bool:
+    def add(self, chunk: bytes, data: bytes | memoryview) -> bool:
         """Take a chunk that is not known yet. True if a pack went off to make room for it."""
         if chunk in self.known:
             return False
@@ -286,9 +294,9 @@ def _read_into(
         if uploads.starved():
             fill()
         batch, future = waiting.popleft()
-        for file, chunks in zip(batch, future.result(), strict=True):
+        for file, parts in zip(batch, future.result(), strict=True):
             ids = []
-            for chunk, data in chunks:
+            for chunk, data in parts:
                 ids.append(chunk)
                 small.add(chunk, data)
             contents[file.entry.path] = tuple(ids)

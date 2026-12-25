@@ -83,15 +83,44 @@ def cut_python(data: bytes | memoryview) -> list[int]:
 try:
     import carryon_native
 except ImportError:  # the extension is optional
+    NATIVE_READS = False
 
     def cut(data: bytes | memoryview) -> list[int]:
         return cut_python(data)
 
 else:
+    NATIVE_READS = hasattr(carryon_native, "read_files")
 
     def cut(data: bytes | memoryview) -> list[int]:
         ends: list[int] = carryon_native.cut(bytes(data), TABLE, SMALLEST, LARGEST, MASK)
         return ends
+
+
+Chunks = list[tuple[bytes, bytes | memoryview]]  # (id, contents)
+THREADS = min(os.cpu_count() or 1, 8)
+
+
+def read_small(paths: list[bytes], stamps: list[tuple[int, int, int, int]]) -> list[Chunks | None]:
+    """The chunks of each of many small files, read by the extension on several threads without
+    holding the interpreter; `None` for a file that is no longer as its stamp says (size, mtime,
+    ctime, inode)."""
+    found = carryon_native.read_files(paths, stamps, TABLE, SMALLEST, LARGEST, MASK, THREADS)
+    read: list[Chunks | None] = []
+    for file in found:
+        if file is None:
+            read.append(None)
+            continue
+        data, parts = file
+        if len(parts) == 1:
+            read.append([(parts[0][0], data)])
+            continue
+        chunks: Chunks = []
+        start, view = 0, memoryview(data)
+        for chunk, length in parts:
+            chunks.append((chunk, view[start : start + length]))
+            start += length
+        read.append(chunks)
+    return read
 
 
 def read_chunks(path: bytes) -> Iterator[tuple[bytes, int, bytes]]:

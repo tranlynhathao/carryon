@@ -1,9 +1,14 @@
+import os
+import random
+from pathlib import Path
+
 import numpy as np
 import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from carryon.chunks import LARGEST, SMALLEST, cut, cut_python
+from carryon.chunks import LARGEST, SMALLEST, cut, cut_python, read_chunks, read_small
+from carryon.tree import Stamp
 
 pytest.importorskip("carryon_native", reason="the Rust extension is not installed")
 
@@ -21,3 +26,48 @@ def test_rust_cuts_where_python_does(size: int, seed: int, letters: int, repeat:
     short = np.random.default_rng(seed).integers(0, letters, size // repeat + 1, np.uint8)
     data = np.repeat(short, repeat)[:size].tobytes()
     assert cut(data) == cut_python(data)
+
+
+def stamp(path: Path) -> tuple[int, int, int, int]:
+    found = Stamp.of(os.lstat(path))
+    return found.size, found.mtime_ns, found.ctime_ns, found.inode
+
+
+def test_files_read_together_give_the_chunks_read_one_by_one(tmp_path: Path) -> None:
+    choose = random.Random(3)
+    sizes = [0, 1, SMALLEST - 1, SMALLEST, SMALLEST + 1, LARGEST, 3 * LARGEST + 17]
+    paths = []
+    for at, size in enumerate(sizes * 3):
+        path = tmp_path / f"f{at}"
+        path.write_bytes(choose.randbytes(size))
+        paths.append(path)
+    names = [os.fsencode(p) for p in paths]
+    read = read_small(names, [stamp(p) for p in paths])
+    for name, parts in zip(names, read, strict=True):
+        assert parts is not None
+        expected = [(chunk, data) for chunk, _, data in read_chunks(name)]
+        assert [(chunk, bytes(data)) for chunk, data in parts] == expected
+
+
+def test_a_file_that_is_not_the_one_that_was_walked_is_not_read(tmp_path: Path) -> None:
+    grown, shrunk, gone, linked, same = (tmp_path / n for n in "abcde")
+    for path in (grown, shrunk, gone, linked, same):
+        path.write_bytes(b"x" * 100)
+    stamps = [stamp(p) for p in (grown, shrunk, gone, linked, same)]
+    grown.write_bytes(b"x" * 200)
+    shrunk.write_bytes(b"x")
+    gone.unlink()
+    linked.unlink()
+    linked.symlink_to(same)
+    names = [os.fsencode(p) for p in (grown, shrunk, gone, linked, same)]
+    read = read_small(names, stamps)
+    assert [parts is None for parts in read] == [True, True, True, True, False]
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads any file")
+def test_a_file_that_may_not_be_read_is_reported_by_name(tmp_path: Path) -> None:
+    hidden = tmp_path / "hidden"
+    hidden.write_bytes(b"secret")
+    hidden.chmod(0)
+    with pytest.raises(PermissionError, match="hidden"):
+        read_small([os.fsencode(hidden)], [stamp(hidden)])

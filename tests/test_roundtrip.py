@@ -7,6 +7,7 @@ import threading
 import time
 from collections.abc import Callable, Collection, Iterator
 from pathlib import Path
+from typing import Any
 
 import msgspec
 import numpy as np
@@ -14,8 +15,9 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
+from carryon import chunks as cutting
 from carryon import packs, tree
-from carryon.chunks import digest, read_chunks
+from carryon.chunks import digest, read_chunks, read_small
 from carryon.delta import apply, between
 from carryon.index import TICK, Index
 from carryon.packs import CorruptError
@@ -406,15 +408,42 @@ def test_a_store_that_lost_chunks_gets_them_again(root: Path, tmp_path: Path) ->
     assert picture(tmp_path / "back") == picture(root)
 
 
-def test_a_file_that_never_rests_is_reported(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+Meddle = Callable[[Callable[[bytes], None]], None]
+
+
+@pytest.fixture(params=["python", "extension"])
+def on_each_read(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> Meddle:
+    """Has a function called with the path of each file a save reads, by either reader: after the
+    Python one has read it, and before the extension does, which checks it in the same call."""
+    extension = request.param == "extension"
+    if extension and not cutting.NATIVE_READS:
+        pytest.skip("the Rust extension is not installed")
+    monkeypatch.setattr(cutting, "NATIVE_READS", extension)
+
+    def hook(then: Callable[[bytes], None]) -> None:
+        def one(path: bytes):  # type: ignore[no-untyped-def]
+            yield from read_chunks(path)
+            then(path)
+
+        def many(paths: list[bytes], stamps: list[tuple[int, int, int, int]]) -> list[Any]:
+            for path in paths:
+                then(path)
+            return read_small(paths, stamps)
+
+        monkeypatch.setattr("carryon.save.read_chunks", one)
+        monkeypatch.setattr(cutting, "read_small", many)
+
+    return hook
+
+
+def test_a_file_that_never_rests_is_reported(root: Path, on_each_read: Meddle) -> None:
     count = iter(range(1000))
 
-    def busy(path: bytes):  # type: ignore[no-untyped-def]
-        yield from read_chunks(path)
+    def busy(path: bytes) -> None:
         if path.endswith(b"main.py"):
             (root / "src" / "main.py").write_text(f"line {next(count)}")
 
-    monkeypatch.setattr("carryon.save.read_chunks", busy)
+    on_each_read(busy)
     with pytest.raises(WorkspaceChangedError):
         save(root, MemoryRemote())
 
@@ -512,17 +541,16 @@ def test_a_chunk_cannot_claim_more_than_a_frame_holds() -> None:
 
 
 def test_a_file_that_changes_while_it_is_read_is_read_again(
-    root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    root: Path, tmp_path: Path, on_each_read: Meddle
 ) -> None:
     remote, changed = MemoryRemote(), list[bytes]()
 
-    def once(path: bytes):  # type: ignore[no-untyped-def]
-        yield from read_chunks(path)
+    def once(path: bytes) -> None:
         if path.endswith(b"main.py") and not changed:
             changed.append(path)
             (root / "src" / "main.py").write_text("changed under the reader\n")
 
-    monkeypatch.setattr("carryon.save.read_chunks", once)
+    on_each_read(once)
     restore(tmp_path / "back", remote, save(root, remote).snapshot)
     assert changed
     assert picture(tmp_path / "back") == picture(root)
@@ -544,18 +572,14 @@ def test_a_manifest_cannot_link_to_what_it_does_not_hold(tmp_path: Path, entry: 
         restore(tmp_path / "back", remote, "bad")
 
 
-def test_a_save_reads_each_new_file_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_save_reads_each_new_file_once(tmp_path: Path, on_each_read: Meddle) -> None:
     work, remote, read = tmp_path / "work", MemoryRemote(), list[bytes]()
     work.mkdir()
     for n in range(300):
         (work / f"f{n}").write_text(f"file {n}")
     (work / "large").write_bytes(random.Random(1).randbytes(9 << 20))
 
-    def noted(path: bytes):  # type: ignore[no-untyped-def]
-        read.append(path)
-        yield from read_chunks(path)
-
-    monkeypatch.setattr("carryon.save.read_chunks", noted)
+    on_each_read(read.append)
     snapshot = save(work, remote).snapshot
     assert len(read) == len(set(read)) == 301
     restore(tmp_path / "back", remote, snapshot)
