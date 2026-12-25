@@ -28,7 +28,7 @@ READERS = 1  # a second thread hands the interpreter lock around more than it re
 AHEAD = 2  # batches read before they are wanted
 # Bytes of packs on their way, packed or not. A later save holds the last index and two manifests
 # besides, and has less to send.
-FIRST_BUDGET, LATER_BUDGET = 64 << 20, 32 << 20
+FIRST_BUDGET, LATER_BUDGET = 128 << 20, 32 << 20
 
 
 class WorkspaceChangedError(RuntimeError):
@@ -348,7 +348,7 @@ def save(
     *,
     ignore: frozenset[bytes] = frozenset(),
     note: str = "",
-    workers: int = 4,
+    workers: int = 8,
 ) -> Saved:
     """Save the workspace below `root`. Only new contents are read and sent, by `workers` uploads at
     a time. Between two uploads each of them asks the service a few small things: with several, the
