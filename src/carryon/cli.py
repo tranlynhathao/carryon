@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 import httpx
 import msgspec
 
+from .agent import Folder, after_turn, serve_mcp, workspace_of
 from .client import HttpRemote, ServiceError
 from .index import UnsafeStateError
 from .packs import CorruptError
@@ -22,7 +23,7 @@ from .remote import Remote
 from .restore import NotEmptyError, SwapError, restore
 from .save import WorkspaceChangedError, save
 from .tree import MOST_BYTES, TooLargeError, UnsafeManifestError
-from .workspace import diff, fork
+from .workspace import diff, fork, turn_id
 
 if TYPE_CHECKING:
     from .server import Settings
@@ -98,19 +99,10 @@ def _ignored(args: argparse.Namespace) -> frozenset[bytes]:
 
 
 def _turn(remote: Remote, ref: str) -> str:
-    """A snapshot's id from "@3" (the third of this workspace), "@-1" (the newest), or the start
-    of an id."""
-    oldest_first = [s.id for s in remote.snapshots()][::-1]
-    if ref.startswith("@"):
-        try:
-            number = int(ref[1:])
-            return oldest_first[number - 1 if number > 0 else number]
-        except (ValueError, IndexError):
-            sys.exit(f"carryon: no snapshot {ref} among {len(oldest_first)}")
-    found = [s for s in oldest_first if s.startswith(ref)]
-    if len(found) > 1:
-        sys.exit(f"carryon: {ref} could be any of {len(found)} snapshots")
-    return found[0] if found else ref  # perhaps of another workspace
+    try:
+        return turn_id(remote, ref)
+    except LookupError as e:
+        sys.exit(f"carryon: {e}")
 
 
 def _save(args: argparse.Namespace) -> None:
@@ -135,6 +127,27 @@ def _restore(args: argparse.Namespace) -> None:
     if args.json:
         print(msgspec.json.encode(done).decode())
     _note(f"{done.files} files, {done.written} written, {_size(done.fetched)} fetched", start)
+
+
+def _folder(args: argparse.Namespace, folder: Path) -> Folder:
+    def connect(workspace: str) -> Remote:
+        return _remote(argparse.Namespace(server=args.server, workspace=workspace))
+
+    name = args.workspace_given or workspace_of(folder)
+    return Folder(folder, connect, name, _ignored(args))
+
+
+def _mcp(args: argparse.Namespace) -> None:
+    try:
+        serve_mcp(_folder(args, args.folder))
+    except ImportError:
+        sys.exit("carryon: the MCP server needs the 'mcp' extra")
+
+
+def _hook(args: argparse.Namespace) -> None:
+    """Never exits with 2, which would make the agent go on with its turn."""
+    folder, note = after_turn(sys.stdin.read())
+    print(_folder(args, folder).save(note), file=sys.stderr)
 
 
 def _log(args: argparse.Namespace) -> None:
@@ -266,6 +279,15 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--ignore", action="append", default=[], metavar="NAME", help="repeatable")
     c.add_argument("--json", action="store_true", help="print what was done, with its times")
     c.add_argument("--note", default="", help="what happened in this turn")
+    agent = argparse.ArgumentParser(add_help=False)
+    agent.add_argument("--server", default=env.get("CARRYON_SERVER", "http://localhost:58090"))
+    agent.add_argument("--workspace", dest="workspace_given", help="by default, the folder's name")
+    agent.add_argument("--ignore", action="append", default=[], metavar="NAME", help="repeatable")
+    c = command("mcp", _mcp, "Offer a folder's turns to an agent over MCP", parents=[agent])
+    c.add_argument("folder", type=Path, nargs="?", default=Path())
+    command(
+        "hook", _hook, "Save after a turn, as a Stop hook of Claude Code or Codex", parents=[agent]
+    )
     c = command("restore", _restore, "Make a folder equal to a snapshot", parents=[client])
     c.add_argument("snapshot")
     c.add_argument("folder", type=Path)

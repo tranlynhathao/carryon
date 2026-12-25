@@ -1,0 +1,5 @@
+# Add to ~/.codex/config.toml.
+[mcp_servers.carryon]
+command = "carryon"
+args = ["mcp"]
+env_vars = ["CARRYON_KEY", "CARRYON_SERVER", "CARRYON_SECRET", "CARRYON_WORKSPACE"]

@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "carryon": { "command": "carryon", "args": ["mcp"] }
+  }
+}

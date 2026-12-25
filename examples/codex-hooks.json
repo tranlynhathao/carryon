@@ -1,0 +1,9 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [{ "type": "command", "command": "carryon hook", "timeout": 120 }]
+      }
+    ]
+  }
+}

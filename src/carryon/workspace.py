@@ -80,6 +80,22 @@ def diff(remote: Remote, old: str, new: str) -> list[tuple[Change, bytes]]:
     return changes
 
 
+def turn_id(remote: Remote, ref: str) -> str:
+    """A snapshot's id from "@3" (the third of this workspace), "@-1" (the newest), or the start
+    of an id."""
+    oldest_first = [s.id for s in remote.snapshots()][::-1]
+    if ref.startswith("@"):
+        try:
+            number = int(ref[1:])
+            return oldest_first[number - 1 if number > 0 else number]
+        except (ValueError, IndexError):
+            raise LookupError(f"no snapshot {ref} among {len(oldest_first)}") from None
+    found = [s for s in oldest_first if s.startswith(ref)]
+    if len(found) > 1:
+        raise LookupError(f"{ref} could be any of {len(found)} snapshots")
+    return found[0] if found else ref  # perhaps of another workspace
+
+
 def fork(source: Remote, snapshot: str, into: Remote) -> str:
     """Make `snapshot` the first one of the workspace of `into`, and return its id there."""
     return into.commit(source.manifest(snapshot), snapshot, f"fork of {snapshot[:12]}")
