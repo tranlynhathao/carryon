@@ -16,7 +16,6 @@ import uuid
 from collections.abc import Iterator
 from pathlib import Path
 
-import msgspec
 import pytest
 
 from carryon.client import HttpRemote
@@ -262,11 +261,10 @@ def test_a_file_that_was_half_written_shows_its_own_time(world: World) -> None:
     mounted = world.mount("--no-fill")
     world.unmount()
     path = world.cache / "tree" / "src" / "main.py"
-    number, bits, _ = msgspec.msgpack.decode(os.getxattr(path, "user.carryon.pending"))
     was = path.stat().st_mtime_ns
+    os.setxattr(path, "user.carryon.mtime", b"%d" % was)
     with path.open("r+b") as file:
         file.write(b"half of it")
-    os.setxattr(path, "user.carryon.pending", msgspec.msgpack.encode((number, bits, was)))
     assert path.stat().st_mtime_ns != was
     world.mount("--no-fill")
     assert (mounted / "src" / "main.py").stat().st_mtime_ns == was

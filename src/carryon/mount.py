@@ -37,6 +37,8 @@ if sys.platform != "linux":  # the extended attributes and /proc it relies on
     raise ImportError("carryon mount needs Linux")
 
 PENDING = "user.carryon.pending"
+MTIME = "user.carryon.mtime"
+"""The time of a file that chunks are being written into, which writing changes."""
 MODE = "user.carryon.mode"
 """The mode of a file that may not be written. In the cache its owner may always write it, to fill
 it in without changing the mode of a file for a moment, which a kill would make for good."""
@@ -45,12 +47,12 @@ ORDER = b".carryon-order"
 READ_AHEAD = 1 << 20  # bytes of a pack fetched at once, as neighbouring files are read together
 KEPT = 64 << 20  # bytes of fetched chunks kept in memory
 FILLERS = 4  # threads that fetch what nobody has asked for
+IDLE = 0.3  # seconds with nothing asked of the folder before they go on
 
 
 class _Missing(msgspec.Struct, array_like=True):
     file: int  # which of the snapshot's files
     bits: bytes  # one for each chunk still to fetch, the first chunk the lowest
-    mtime_ns: int | None = None  # the file's own, while chunks are being written into it
 
 
 Frame = tuple[bytes, int, int]  # pack, start and length in it
@@ -125,14 +127,12 @@ class _Cache:
         self.base, self.files, self.chunks = os.fsencode(tree), files, chunks
         self.ctimes: dict[int, tuple[int, int]] = {}  # inode: its ctime here, and the one to show
         self.locks = [threading.Lock() for _ in range(64)]
+        self.used = 0.0  # when the folder was last asked for something
         self.asked = 0  # reads that are waiting for the store
-        self.quiet = threading.Condition()
+        self.counting = threading.Lock()
 
     def path(self, name: str) -> bytes:
         return os.path.join(self.base, os.fsencode(name.lstrip("/"))) if name != "/" else self.base
-
-    def stat(self, path: bytes) -> os.stat_result:
-        return os.lstat(path)
 
     def shown_ctime(self, info: os.stat_result) -> int:
         """Filling a file in changes its ctime, which the next save would take for a change. So
@@ -145,12 +145,17 @@ class _Cache:
         info = os.fstat(fd) if isinstance(fd, int) else os.lstat(fd)
         return self.locks[info.st_ino % len(self.locks)]
 
-    def mode(self, path: int | bytes, info: os.stat_result) -> int:
-        """The mode of a file as it is to be seen."""
-        if stat.S_ISREG(info.st_mode) and info.st_mode & stat.S_IWUSR:
-            with contextlib.suppress(OSError):
-                return stat.S_IFREG | int(os.getxattr(path, MODE))
-        return info.st_mode
+    def seen(self, path: int | bytes, info: os.stat_result) -> tuple[int, int]:
+        """The mode and time of a file as they are to be seen, which in the cache may differ."""
+        mode, mtime_ns = info.st_mode, info.st_mtime_ns
+        if stat.S_ISREG(mode):
+            noted = os.listxattr(path)  # one call for the file that nothing is noted of
+            if MODE in noted:
+                mode = stat.S_IFREG | int(os.getxattr(path, MODE))
+            if MTIME in noted:
+                with contextlib.suppress(OSError):  # put back and removed in this moment
+                    mtime_ns = int(os.getxattr(path, MTIME))
+        return mode, mtime_ns
 
     def missing(self, fd: int | bytes) -> _Missing | None:
         try:
@@ -192,9 +197,11 @@ class _Cache:
             try:
                 # Writing changes the file's time. It is noted first, so that a process that is
                 # killed half-way leaves a file that still shows its own.
-                kept = before.st_mtime_ns if state.mtime_ns is None else state.mtime_ns
-                noted = _Missing(file, state.bits, kept)
-                os.setxattr(writable, PENDING, msgspec.msgpack.encode(noted))
+                try:
+                    kept = int(os.getxattr(writable, MTIME))
+                except OSError:
+                    kept = before.st_mtime_ns
+                    os.setxattr(writable, MTIME, b"%d" % kept)
                 for number, offset, data in wanted:
                     if bits >> number & 1:  # not filled in by another thread meanwhile
                         view = memoryview(data)
@@ -203,6 +210,7 @@ class _Cache:
                             view, offset = view[done:], offset + done
                         bits &= ~(1 << number)
                 os.utime(writable, ns=(before.st_atime_ns, kept))
+                os.removexattr(writable, MTIME)
                 # Only now that the contents are there does the file stop asking for them.
                 if bits:
                     state = _Missing(file, bits.to_bytes(len(state.bits), "little"))
@@ -216,8 +224,9 @@ class _Cache:
     def drop(self, fd: int) -> None:
         """The contents are about to be replaced: nothing is to be fetched for them any more."""
         with self.lock_of(fd):
-            if self.missing(fd) is not None:
-                os.removexattr(fd, PENDING)
+            for name in (PENDING, MTIME):
+                if name in os.listxattr(fd):
+                    os.removexattr(fd, name)
 
 
 def _errors[**P, R](work: Callable[P, R]) -> Callable[P, R]:
@@ -251,15 +260,12 @@ class _Folder(Operations):  # type: ignore[misc]
 
     @_errors
     def getattr(self, path: str, fh: int | None = None) -> dict[str, Any]:
+        self.cache.used = time.monotonic()
         at = fh if fh is not None else self.cache.path(path)
         info = os.fstat(at) if isinstance(at, int) else os.lstat(at)
-        mtime_ns = info.st_mtime_ns
-        if stat.S_ISREG(info.st_mode):
-            state = self.cache.missing(at)
-            if state is not None and state.mtime_ns is not None:
-                mtime_ns = state.mtime_ns
+        mode, mtime_ns = self.cache.seen(at, info)
         return {
-            "st_mode": self.cache.mode(at, info),
+            "st_mode": mode,
             "st_ino": info.st_ino,
             "st_nlink": info.st_nlink,
             "st_uid": info.st_uid,
@@ -281,6 +287,7 @@ class _Folder(Operations):  # type: ignore[misc]
 
     @_errors
     def open(self, path: str, flags: int) -> int:
+        self.cache.used = time.monotonic()
         real = self.cache.path(path)
         if real not in self.seen:
             self.seen.add(real)
@@ -306,15 +313,15 @@ class _Folder(Operations):  # type: ignore[misc]
 
     @_errors
     def read(self, path: str, size: int, offset: int, fh: int) -> bytes:
+        self.cache.used = time.monotonic()
         if self.cache.missing(fh) is not None:
-            with self.cache.quiet:
+            with self.cache.counting:
                 self.cache.asked += 1
             try:
                 self.cache.bring(fh, offset, size)
             finally:
-                with self.cache.quiet:
+                with self.cache.counting:
                     self.cache.asked -= 1
-                    self.cache.quiet.notify_all()
         return os.pread(fh, size, offset)
 
     @_errors
@@ -530,9 +537,10 @@ class _Filler:
                 yield entry.path
 
     def _fill(self, path: bytes) -> None:
-        # Those who are waiting for a file come first.
-        with self.cache.quiet:
-            self.cache.quiet.wait_for(lambda: not self.cache.asked, timeout=1)
+        # Whoever is using the folder comes first: these threads and theirs share one interpreter.
+        while self.cache.asked or time.monotonic() - self.cache.used < IDLE:
+            if self.stop.wait(IDLE / 3):
+                return
         try:
             fd = os.open(os.path.join(self.cache.base, path), os.O_RDONLY | os.O_NOFOLLOW)
         except OSError:
