@@ -49,10 +49,16 @@
     <p id="numbers" class="quiet"></p>
     <ul id="files"></ul>
   </section>
+  <section class="detail">
+    <h2>Start before it is all there</h2>
+    <p class="quiet">On Linux, <code>carryon mount</code> shows the folder at once and fetches a file when it is first read. Below, one more machine mounts the last turn and runs a few commands. Each strip is every file, wider for larger ones: blue has arrived, striped has arrived in part, hollow is still in the store.</p>
+    <ol id="mounted"></ol>
+  </section>
   <footer class="quiet">
-    Recorded with carryon’s Python API by <code>demo/record.py</code>, with the store in memory; the commands shown are what does the same from a shell. The workspace is carryon’s own source, a generated data set and an installed package. The script stops if machine B does not get back every file of machine A byte for byte.
+    Recorded with carryon’s Python API by <code>demo/record.py</code>, with the store in memory; the commands shown are what does the same from a shell. The workspace is carryon’s own source, a generated data set and an installed package. The script stops if machine B does not get back every file of machine A byte for byte. The mounted part is recorded by <code>demo/record_mount.py</code> through a real mount on Linux, with fetching in the background off.
   </footer>
 </main>
 <script src="session.js"></script>
+<script src="mount.js"></script>
 <script src="app.js"></script>
 </html>

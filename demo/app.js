@@ -226,6 +226,28 @@ $("#tabs").append(
 );
 detail(move.after);
 
+// A mounted folder: what had arrived after each command.
+const { files: mounted, steps: commands } = window.MOUNT;
+$("#mounted").append(
+  ...commands.map((step) => {
+    const item = make("li");
+    const bar = make("span", "", "bar");
+    bar.setAttribute("role", "img");
+    bar.setAttribute("aria-label", `${step.whole.length} of ${mounted.length} files have arrived`);
+    bar.append(
+      ...mounted.map(([path, size], n) => {
+        const state = step.whole.includes(n) ? "arrived" : step.part.includes(n) ? "partly" : "waiting";
+        const cell = make("span", "", `cell ${state}`);
+        cell.style.flexGrow = Math.sqrt(size);
+        cell.title = `${path}, ${bytes(size)}`;
+        return cell;
+      }),
+    );
+    item.append(make("code", step.command), make("small", `${bytes(step.fetched)} fetched`), make("span", step.said, "said"), bar);
+    return item;
+  }),
+);
+
 if (still.matches) {
   show(steps.length, false);
   $("#play").textContent = "Replay";

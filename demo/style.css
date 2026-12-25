@@ -91,6 +91,14 @@ figcaption { display: flex; justify-content: space-between; align-items: center;
 #files small { text-align: right; font-variant-numeric: tabular-nums; color: var(--quiet); }
 .bar { display: flex; gap: 2px; height: .8rem; }
 .bar .chunk { flex-basis: 3px; }
+#mounted li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .15rem .75rem; padding: .55rem 0; border-bottom: 1px solid var(--line); }
+#mounted code::before { content: "$ "; color: var(--quiet); }
+#mounted small { font-variant-numeric: tabular-nums; color: var(--quiet); text-align: right; }
+#mounted .said { grid-column: 1 / -1; font: .75rem ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--quiet); overflow-wrap: anywhere; }
+#mounted .bar { grid-column: 1 / -1; }
+.cell { flex-basis: 2px; border-radius: 2px; border: 1px solid var(--kept); }
+.cell.arrived { border-color: var(--fetched); background: var(--fetched); }
+.cell.partly { border-color: var(--fetched); background: repeating-linear-gradient(135deg, var(--fetched) 0 3px, transparent 3px 6px); }
 footer { margin-top: 2rem; font-size: .85rem; max-width: 48rem; }
 
 @keyframes arrive { from { opacity: 0; scale: .6; } }

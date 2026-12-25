@@ -143,57 +143,61 @@ def contents(folder: Path) -> dict[str, tuple[int, bytes]]:
     }
 
 
+def story(record: Recorder, scratch: Path) -> dict[str, object]:
+    """The turns of two machines, the second starting from what the first saved."""
+    work = scratch / "a" / "task"
+    shutil.copytree(HERE.parent / "src", work / "src", ignore=shutil.ignore_patterns("__pycache__"))
+    (work / "data").mkdir()
+    (work / "data" / "events.csv").write_text(events(90_000, 7))
+    branch = Branch(record.store)
+    here = Workspace(work, branch)
+    record.turn("A", here, "clone the project and its data")
+
+    (work / "tests").mkdir()
+    (work / "tests" / "test_fix.py").write_text("def test_fix() -> None:\n    assert True\n")
+    record.turn("A", here, "add a test")
+
+    shutil.copytree(
+        Path(msgspec.__file__).parent,
+        work / ".deps" / "msgspec",
+        ignore=shutil.ignore_patterns("__pycache__", "*.so"),
+    )
+    last = record.turn("A", here, "install a dependency")
+
+    # Machine A is lost. Machine B has nothing but the store.
+    left = contents(work)
+    shutil.rmtree(work)
+    work = scratch / "b" / "task"
+    there = Workspace(work, branch)
+    restored = there.restore(last)
+    if contents(work) != left:
+        raise SystemExit("machine B did not get back what machine A had")
+    move = {
+        "after": len(record.turns),
+        "snapshot": last,
+        "files": len(left),
+        "fetched": restored.fetched + len(compress(record.store.manifests[last])),
+    }
+
+    with (work / "src" / "carryon" / "restore.py").open("a") as file:
+        file.write("\n# a fix\n")
+    record.turn("B", there, "fix a bug in one file")
+
+    (work / "src").rename(work / "lib")
+    record.turn("B", there, "rename src/ to lib/")
+
+    data = work / "data" / "events.csv"
+    lines = data.read_text().splitlines(keepends=True)
+    lines.insert(len(lines) // 2, events(20, 8))
+    data.write_text("".join(lines))
+    record.turn("B", there, "add 20 rows in the middle of the data")
+    return move
+
+
 def main() -> None:
     record = Recorder()
     with tempfile.TemporaryDirectory() as scratch:
-        work = Path(scratch) / "a" / "task"
-        shutil.copytree(
-            HERE.parent / "src", work / "src", ignore=shutil.ignore_patterns("__pycache__")
-        )
-        (work / "data").mkdir()
-        (work / "data" / "events.csv").write_text(events(90_000, 7))
-        branch = Branch(record.store)
-        here = Workspace(work, branch)
-        record.turn("A", here, "clone the project and its data")
-
-        (work / "tests").mkdir()
-        (work / "tests" / "test_fix.py").write_text("def test_fix() -> None:\n    assert True\n")
-        record.turn("A", here, "add a test")
-
-        shutil.copytree(
-            Path(msgspec.__file__).parent,
-            work / ".deps" / "msgspec",
-            ignore=shutil.ignore_patterns("__pycache__", "*.so"),
-        )
-        last = record.turn("A", here, "install a dependency")
-
-        # Machine A is lost. Machine B has nothing but the store.
-        left = contents(work)
-        shutil.rmtree(work)
-        work = Path(scratch) / "b" / "task"
-        there = Workspace(work, branch)
-        restored = there.restore(last)
-        if contents(work) != left:
-            raise SystemExit("machine B did not get back what machine A had")
-        move = {
-            "after": len(record.turns),
-            "snapshot": last,
-            "files": len(left),
-            "fetched": restored.fetched + len(compress(record.store.manifests[last])),
-        }
-
-        with (work / "src" / "carryon" / "restore.py").open("a") as file:
-            file.write("\n# a fix\n")
-        record.turn("B", there, "fix a bug in one file")
-
-        (work / "src").rename(work / "lib")
-        record.turn("B", there, "rename src/ to lib/")
-
-        data = work / "data" / "events.csv"
-        lines = data.read_text().splitlines(keepends=True)
-        lines.insert(len(lines) // 2, events(20, 8))
-        data.write_text("".join(lines))
-        record.turn("B", there, "add 20 rows in the middle of the data")
+        move = story(record, Path(scratch))
 
     session = {"sizes": record.sizes, "turns": record.turns, "move": move}
     text = "window.SESSION = " + json.dumps(session, separators=(",", ":")) + ";\n"
