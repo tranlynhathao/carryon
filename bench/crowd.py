@@ -40,7 +40,6 @@ from carryon.save import save
 
 ADDRESS = "http://127.0.0.1:58091"
 PROXY = "http://127.0.0.1:58090"
-KILL_AFTER = 0.5  # seconds after the clients start saving
 DATABASE = "postgresql://carryon:carryon-dev@127.0.0.1:55433/carryon"
 SERVICE = {
     "DATABASE_URL": DATABASE,
@@ -93,8 +92,6 @@ def client(
         remote = HttpRemote(address, key, f"client-{number}")
         for turn in ("first", "second"):
             start.wait(600)
-            if number == 0 and turn == "first":
-                out.put({"saving": True})
             began = time.perf_counter()
             saved = save(work, remote, note=turn)
             said[turn] = time.perf_counter() - began
@@ -157,6 +154,17 @@ def behind_proxy(rate: float) -> Iterator[str]:
         compose("rm", "-sf", "proxy", "service")
 
 
+def stored_packs(pool: ConnectionPool, keys: list[str]) -> int:
+    with pool.connection() as db:
+        row = db.execute(
+            "SELECT count(*) FROM packs JOIN tenants t ON t.id = packs.tenant"
+            " WHERE t.key_hash = ANY(%s)",
+            ([hashlib.sha256(key.encode()).digest() for key in keys],),
+        ).fetchone()
+    assert row
+    return int(row[0])
+
+
 def answering(address: str) -> None:
     for _ in range(150):
         with contextlib.suppress(httpx.TransportError):
@@ -171,13 +179,12 @@ def round_of(
 ) -> dict[str, object]:
     name = f"{services}-{rate:g}-{int(kill)}"
     running = behind_proxy(rate) if services > 1 else one_process(rate, root / f"{name}.log")
-    killed = False
-    with running as address:
+    killed, packs_then = False, 0
+    with running as address, ConnectionPool(DATABASE, min_size=1) as pool:
         answering(address)
         keys = [uuid.uuid4().hex for _ in range(tenants)]  # new tenants: nothing is stored yet
-        with ConnectionPool(DATABASE, min_size=1) as pool:
-            for key in keys:
-                Catalog(pool).add_tenant(key)
+        for key in keys:
+            Catalog(pool).add_tenant(key)
         # Fork on Linux, so that 200 clients share the memory of their imports.
         fork = multiprocessing.get_context("fork" if sys.platform == "linux" else "spawn")
         start, out = fork.Barrier(clients), fork.Queue()
@@ -194,20 +201,18 @@ def round_of(
         for process in processes:
             process.start()
         said: list[dict[str, Any]] = []
+        victim = compose("ps", "-q", "service").split()[0] if kill else ""
         while len(said) < clients:
+            # Killed in the middle of the first saves: a quarter of the clients have a pack in.
+            if kill and not killed:
+                if (packs_then := stored_packs(pool, keys)) >= clients // 4:
+                    subprocess.run(["docker", "kill", victim], check=True, capture_output=True)
+                    killed = True
             try:
-                told = out.get(timeout=10)
+                said.append(out.get(timeout=0.02 if kill and not killed else 10))
             except queue.Empty:
                 if not any(p.is_alive() for p in processes) and out.empty():
                     break  # some died without a word
-                continue
-            if "client" in told:
-                said.append(told)
-            elif kill and not killed:  # the clients have just begun to save
-                time.sleep(KILL_AFTER)
-                victim = compose("ps", "-q", "service").split()[0]
-                subprocess.run(["docker", "kill", victim], check=True, capture_output=True)
-                killed = True
         for _ in range(clients - len(said)):
             said.append({"error": "the client's process died", "told_to_wait": 0, "repeated": 0})
         took = time.perf_counter() - began
@@ -229,6 +234,7 @@ def round_of(
     }
     if kill:
         found["killed_one_while_saving"] = killed
+        found["packs_stored_when_killed"] = packs_then
         found["processes_left"] = alive
     for what in ("first", "second", "restore"):
         times = sorted(float(s[what]) for s in said if what in s)
