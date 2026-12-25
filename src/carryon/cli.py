@@ -45,7 +45,7 @@ def _keep_memory_small() -> None:
     thread grows to several times what it uses."""
     if sys.platform == "linux" and hasattr(libc := ctypes.CDLL(None), "mallopt"):
         libc.mallopt(-3, 1 << 20)  # M_MMAP_THRESHOLD: a large buffer is returned once freed
-        libc.mallopt(-8, 4)  # M_ARENA_MAX
+        libc.mallopt(-8, 2)  # M_ARENA_MAX
 
 
 def main() -> None:
