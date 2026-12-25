@@ -79,9 +79,9 @@ Files are cut into chunks where their content says so (in Rust, with a Python ve
 
 Against restic 0.17.3, saving and restoring the Linux kernel tree through five turns, medians of three runs:
 
-- **Quicker:** every save, with the store close by and over 200 Mbit/s, sending less each time. The first save takes 28.3 s against 29.5 s over 200 Mbit/s, and 9.4 s against 9.8 s with the store close by (ahead in two runs of three). A restore on an empty machine takes 7.2 s against 9.6 s (34 s against 39 s over the slow link), and `restore --in-place`, which changes files where they are as restic does, is quicker on every turn.
-- **Behind:** restoring a branch switch over the old folder without `--in-place` (8.2 s against 6.5 s, and 10.7 s against 9.1 s, in two runs of three); the other restores over an earlier state are level.
-- **Memory:** no later save needs more than 180 MB (restic: 202 MB), but one that changes almost nothing needs 85 to 93 MB against 73 to 78 MB.
+- **Saves:** every later save is quicker and sends less, with the store close by and over 200 Mbit/s. The first save takes 28.8 s against 29.6 s over 200 Mbit/s; with the store close by both take 10.5 s.
+- **Restores:** onto an empty machine 7.8 s against 9.4 s (34 s against 39 s over the slow link). Over an earlier state carryon is ahead too: after a branch switch 5.4 s against 6.4 s, and 8.2 s against 10.4 s (with the store close by, restic was quicker in one run of the three).
+- **Memory:** no later save needs more than 177 MB (restic: 193 MB), but one that changes almost nothing needs 85 to 94 MB against 73 to 79 MB.
 
 On [eight other projects](bench/RESULTS.md#an-agents-turns-on-eight-projects), 30 commits replayed as turns, a turn takes 0.3 to 0.9 s (restic 1.0 to 1.9 s), but carryon often stores more, and for a small project moved once `tar | zstd` does as well. All tables and raw runs: [bench/RESULTS.md](bench/RESULTS.md).
 
