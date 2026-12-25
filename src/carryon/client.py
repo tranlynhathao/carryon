@@ -98,16 +98,15 @@ class HttpRemote:
             self._chunk_of |= {place.pack: chunk for chunk, place in found.places.items()}
         return found.places
 
-    def fetch(self, pack: bytes, start: int, length: int) -> bytes:
+    def fetch(self, pack: bytes, start: int, length: int) -> bytearray:
         wanted = {"Range": f"bytes={start}-{start + length - 1}"}
+        body = bytearray(length)
         try:
-            reply = _send(self._store, "GET", self._urls[pack], headers=wanted)
+            _send(self._store, "GET", self._urls[pack], headers=wanted, into=body)
         except ServiceError:  # the URL may have expired
             self.locate([self._chunk_of[pack]])
-            reply = _send(self._store, "GET", self._urls[pack], headers=wanted)
-        if len(reply.content) != length:
-            raise CorruptError(f"asked for {length} bytes of a pack and got {len(reply.content)}")
-        return reply.content
+            _send(self._store, "GET", self._urls[pack], headers=wanted, into=body)
+        return body
 
     def unseal(self, frame: bytes | memoryview) -> bytes | memoryview:
         return frame
@@ -123,11 +122,28 @@ def _send(
     url: str,
     body: bytes = b"",
     headers: dict[str, str] | None = None,
+    into: bytearray | None = None,
 ) -> httpx.Response:
-    """Every request can be repeated, so a dropped connection or a busy server is tried again."""
+    """Every request can be repeated, so a dropped connection or a busy server is tried again.
+
+    With `into`, a successful answer is put there and must fill it exactly.
+
+    httpx's requests and responses refer to themselves and are freed only now and then. So that
+    packs do not pile up in memory meanwhile, neither is left holding one.
+    """
+    sized = {"Content-Length": str(len(body))} | (headers or {})
     for left in reversed(range(TRIES)):
         try:
-            reply = client.request(method, url, content=body, headers=headers)
+            content = iter([body]) if body else b""  # an iterator lets go of the body once sent
+            request = client.build_request(method, url, content=content, headers=sized)
+            reply = client.send(request, stream=True)
+            try:
+                if into is not None and reply.is_success:
+                    _fill(into, reply)
+                else:
+                    reply.read()
+            finally:
+                reply.close()
         except httpx.TransportError:
             if not left:
                 raise
@@ -138,6 +154,17 @@ def _send(
                 raise _error(reply)
         time.sleep(random.uniform(0, 0.1 * 2 ** (TRIES - left)))
     raise AssertionError("unreachable")
+
+
+def _fill(into: bytearray, reply: httpx.Response) -> None:
+    at = 0
+    for part in reply.iter_bytes():
+        if at + len(part) > len(into):
+            raise CorruptError(f"asked for {len(into)} bytes of a pack and got more")
+        into[at : at + len(part)] = part
+        at += len(part)
+    if at != len(into):
+        raise CorruptError(f"asked for {len(into)} bytes of a pack and got {at}")
 
 
 def _error(reply: httpx.Response) -> Exception:

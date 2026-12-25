@@ -11,6 +11,7 @@ from carryon import client as clients
 from carryon import packs
 from carryon.chunks import digest
 from carryon.client import ServiceError
+from carryon.packs import CorruptError
 from carryon.remote import MissingChunksError, Pack
 from carryon.restore import restore
 from carryon.save import save
@@ -139,22 +140,34 @@ def test_a_busy_service_is_asked_again(
     connect: Connect,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    real, seen = httpx.Client.request, dict[str, int]()
+    real, seen = httpx.Client.send, dict[str, int]()
 
-    def flaky(self: httpx.Client, method: str, url: str, **more: object) -> httpx.Response:
-        seen[f"{method} {url}"] = count = seen.get(f"{method} {url}", 0) + 1
+    def flaky(self: httpx.Client, request: httpx.Request, **more: object) -> httpx.Response:
+        asked = f"{request.method} {request.url}"
+        seen[asked] = count = seen.get(asked, 0) + 1
         if count == 1:
-            return httpx.Response(503, request=httpx.Request(method, "http://service"))
-        reply = real(self, method, url, **more)  # type: ignore[arg-type]
+            return httpx.Response(503, request=request)
+        reply = real(self, request, **more)  # type: ignore[arg-type]
         if count == 2:  # it was done, but the answer got lost
+            reply.close()
             raise httpx.ReadError("dropped")
         return reply
 
-    monkeypatch.setattr(httpx.Client, "request", flaky)
+    monkeypatch.setattr(httpx.Client, "send", flaky)
     remote = connect()
     restore(tmp_path / "back", remote, save(root, remote).snapshot)
     assert picture(tmp_path / "back") == picture(root)
     assert len(remote.snapshots()) == 1
+    assert max(seen.values()) >= 3  # it did go wrong, twice
+
+
+@pytest.mark.parametrize("size", [3, 5])
+def test_a_reply_of_another_size_than_asked_for_is_refused(size: int) -> None:
+    store = httpx.Client(
+        transport=httpx.MockTransport(lambda _: httpx.Response(206, content=bytes(size)))
+    )
+    with pytest.raises(CorruptError, match="asked for 4 bytes"):
+        clients._send(store, "GET", "http://store/pack", into=bytearray(4))
 
 
 def test_the_sizes_of_a_snapshot_are_checked(connect: Connect) -> None:

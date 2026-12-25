@@ -33,7 +33,7 @@ def compress(data: bytes) -> bytes:
     return bytes(_local.compressor.compress(data))
 
 
-def decompress(data: bytes | memoryview, limit: int) -> bytes:
+def decompress(data: bytes | bytearray | memoryview, limit: int) -> bytes:
     if not hasattr(_local, "decompressor"):
         _local.decompressor = zstandard.ZstdDecompressor()
     size = zstandard.frame_content_size(data)
@@ -66,7 +66,9 @@ def build(chunks: Iterable[tuple[bytes, bytes]]) -> Pack:
     return Pack(pack, bytes(body), {i: Place(pack, *where) for i, *where in placed})
 
 
-def unpack(frame: bytes | memoryview, chunks: dict[bytes, Place]) -> Iterator[tuple[bytes, bytes]]:
+def unpack(
+    frame: bytes | bytearray | memoryview, chunks: dict[bytes, Place]
+) -> Iterator[tuple[bytes, bytes]]:
     """The chunks of one frame, each checked against its id."""
     needed = max(p.offset + p.size for p in chunks.values())
     if needed > LARGEST_FRAME:
