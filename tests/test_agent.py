@@ -68,6 +68,12 @@ def test_an_mcp_client_looks_back_goes_back_and_forks(tmp_path: Path, key: str, 
             assert (tmp_path / "attempt" / "b.py").read_text() == "new\n"
             wrong = await client.call_tool("restore", {"turn": "@9"})
             assert wrong.is_error
+            (tmp_path / "link").symlink_to(tmp_path / "elsewhere")
+            for name in ("..", "../out", str(tmp_path / "out"), "a/b", "project", "link"):
+                asked = {"turn": "@2", "workspace": "other", "folder": name}
+                assert (await client.call_tool("fork", asked)).is_error, name
+            assert not (tmp_path / "out").exists()
+            assert not (tmp_path / "elsewhere").exists()
 
     anyio.run(session)
 

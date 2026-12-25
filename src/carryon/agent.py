@@ -82,17 +82,24 @@ class Folder:
 
     def fork(self, turn: str, workspace: str, folder: str = "") -> str:
         """Start a workspace of its own from a turn, leaving this folder as it is. With `folder`,
-        which has to be new or empty, its files are put there; a relative one is beside this
-        folder."""
+        a plain name, its files are put in a new or empty folder of that name beside this one."""
+        where = self._beside(folder) if folder else None  # refused before anything is made
         into = self.connect(workspace)
         first = fork(self.remote, turn_id(self.remote, turn), into)
-        if not folder:
+        if where is None:
             return f"workspace {workspace} starts at {first[:12]}"
-        where = (self.folder.parent / folder).resolve()
-        if where == self.folder or self.folder in where.parents:
-            raise ValueError("the new folder cannot be inside the one that is saved")
         restore(where, into, first, ignore=self.ignore)
         return f"workspace {workspace} starts at {first[:12]}, with its files in {where}"
+
+    def _beside(self, name: str) -> Path:
+        """The folder `name` next to this one. An agent may have been talked into anything, so it
+        does not get to say where on the machine files are written."""
+        where = self.folder.parent / name
+        if name in (".", "..") or Path(name).name != name:
+            raise ValueError("the new folder is given by a name alone, without any path")
+        if where == self.folder or where.is_symlink():
+            raise ValueError(f"{name} is this folder or a link: give another name")
+        return where
 
     def _keep(self, note: str) -> str:
         return save(self.folder, self.remote, ignore=self.ignore, note=note).snapshot
