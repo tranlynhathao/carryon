@@ -21,7 +21,7 @@ from .tree import Entry, Found, Manifest, Stamp, scan
 TRIES = 4
 BATCH = 4 << 20  # bytes of small files a reader takes at a time
 MOST_IN_BATCH = 128
-READERS = 2  # more threads hand the interpreter lock around more than they read
+READERS = 1  # a second thread hands the interpreter lock around more than it reads
 
 Chunks = list[tuple[bytes, bytes]]  # (id, contents)
 

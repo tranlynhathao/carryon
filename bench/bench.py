@@ -116,6 +116,7 @@ class Bench:
 
     def measure(self, command: list[str], **row: object) -> None:
         times = self.root / "time"
+        os.sync()  # or what was written just before is charged to whoever is measured next
         sent, received = counter("tx_bytes"), counter("rx_bytes")
         start = time.perf_counter()
         done = subprocess.run(

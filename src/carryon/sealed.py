@@ -107,7 +107,7 @@ class Sealed:
         hidden = self._hide(chunks)
         return {hidden[h]: place for h, place in self.inner.locate(hidden.keys()).items()}
 
-    def fetch(self, pack: bytes, start: int, length: int) -> bytes:
+    def fetch(self, pack: bytes, start: int, length: int) -> bytes | bytearray:
         return self.inner.fetch(pack, start, length)
 
     def unseal(self, frame: bytes | memoryview) -> bytes:
