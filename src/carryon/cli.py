@@ -161,14 +161,17 @@ def _mount(args: argparse.Namespace) -> None:
     def ready(files: int, size: int) -> None:
         _note(f"{files} files, {_size(size)} at {args.folder}", start)
 
-    mount(
-        args.folder,
-        remote,
-        _turn(remote, args.snapshot),
-        cache=args.cache,
-        fill=not args.no_fill,
-        ready=ready,
-    )
+    try:
+        mount(
+            args.folder,
+            remote,
+            _turn(remote, args.snapshot),
+            cache=args.cache,
+            fill=not args.no_fill,
+            ready=ready,
+        )
+    except (OSError, ValueError) as e:  # the folder or the cache will not do
+        sys.exit(f"carryon: {e}")
 
 
 def _log(args: argparse.Namespace) -> None:

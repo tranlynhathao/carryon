@@ -10,6 +10,7 @@ stand in for it in the cache are never seen.
 
 from __future__ import annotations
 
+import contextlib
 import errno
 import os
 import stat
@@ -36,6 +37,9 @@ if sys.platform != "linux":  # the extended attributes and /proc it relies on
     raise ImportError("carryon mount needs Linux")
 
 PENDING = "user.carryon.pending"
+MODE = "user.carryon.mode"
+"""The mode of a file that may not be written. In the cache its owner may always write it, to fill
+it in without changing the mode of a file for a moment, which a kill would make for good."""
 ORDER = b".carryon-order"
 """The files of the last session, first opened first: the next mount fetches them first."""
 READ_AHEAD = 1 << 20  # bytes of a pack fetched at once, as neighbouring files are read together
@@ -46,6 +50,7 @@ FILLERS = 4  # threads that fetch what nobody has asked for
 class _Missing(msgspec.Struct, array_like=True):
     file: int  # which of the snapshot's files
     bits: bytes  # one for each chunk still to fetch, the first chunk the lowest
+    mtime_ns: int | None = None  # the file's own, while chunks are being written into it
 
 
 Frame = tuple[bytes, int, int]  # pack, start and length in it
@@ -135,6 +140,18 @@ class _Cache:
         here = self.ctimes.get(info.st_ino)
         return here[1] if here and here[0] == info.st_ctime_ns else info.st_ctime_ns
 
+    def lock_of(self, fd: int | bytes) -> threading.Lock:
+        """One at a time changes what a file's attributes say of it."""
+        info = os.fstat(fd) if isinstance(fd, int) else os.lstat(fd)
+        return self.locks[info.st_ino % len(self.locks)]
+
+    def mode(self, path: int | bytes, info: os.stat_result) -> int:
+        """The mode of a file as it is to be seen."""
+        if stat.S_ISREG(info.st_mode) and info.st_mode & stat.S_IWUSR:
+            with contextlib.suppress(OSError):
+                return stat.S_IFREG | int(os.getxattr(path, MODE))
+        return info.st_mode
+
     def missing(self, fd: int | bytes) -> _Missing | None:
         try:
             raw = os.getxattr(fd, PENDING)
@@ -164,48 +181,43 @@ class _Cache:
 
     def _write(self, fd: int, file: int, wanted: list[tuple[int, int, bytes]]) -> None:
         inode = os.fstat(fd).st_ino
-        with self.locks[inode % len(self.locks)]:
+        with self.lock_of(fd):
             state = self.missing(fd)
             if state is None:
                 return
             bits = int.from_bytes(state.bits, "little")
             before = os.fstat(fd)
             shown = self.shown_ctime(before)
-            mode = stat.S_IMODE(before.st_mode)
-            if not mode & stat.S_IWUSR:
-                os.fchmod(fd, mode | stat.S_IWUSR)
+            writable = os.open(f"/proc/self/fd/{fd}", os.O_WRONLY)
             try:
-                writable = os.open(f"/proc/self/fd/{fd}", os.O_WRONLY)
-                try:
-                    for number, offset, data in wanted:
-                        if bits >> number & 1:  # not filled in by another thread meanwhile
-                            view = memoryview(data)
-                            while view:
-                                done = os.pwrite(writable, view, offset)
-                                view, offset = view[done:], offset + done
-                            bits &= ~(1 << number)
-                    # Only now that the contents are there does the file stop asking for them.
-                    if bits:
-                        state = _Missing(file, bits.to_bytes(len(state.bits), "little"))
-                        os.setxattr(writable, PENDING, msgspec.msgpack.encode(state))
-                    else:
-                        os.removexattr(writable, PENDING)
-                    os.utime(writable, ns=(before.st_atime_ns, before.st_mtime_ns))
-                finally:
-                    os.close(writable)
+                # Writing changes the file's time. It is noted first, so that a process that is
+                # killed half-way leaves a file that still shows its own.
+                kept = before.st_mtime_ns if state.mtime_ns is None else state.mtime_ns
+                noted = _Missing(file, state.bits, kept)
+                os.setxattr(writable, PENDING, msgspec.msgpack.encode(noted))
+                for number, offset, data in wanted:
+                    if bits >> number & 1:  # not filled in by another thread meanwhile
+                        view = memoryview(data)
+                        while view:
+                            done = os.pwrite(writable, view, offset)
+                            view, offset = view[done:], offset + done
+                        bits &= ~(1 << number)
+                os.utime(writable, ns=(before.st_atime_ns, kept))
+                # Only now that the contents are there does the file stop asking for them.
+                if bits:
+                    state = _Missing(file, bits.to_bytes(len(state.bits), "little"))
+                    os.setxattr(writable, PENDING, msgspec.msgpack.encode(state))
+                else:
+                    os.removexattr(writable, PENDING)
             finally:
-                if not mode & stat.S_IWUSR:
-                    os.fchmod(fd, mode)
+                os.close(writable)
             self.ctimes[inode] = os.fstat(fd).st_ctime_ns, shown
 
     def drop(self, fd: int) -> None:
         """The contents are about to be replaced: nothing is to be fetched for them any more."""
-        with self.locks[os.fstat(fd).st_ino % len(self.locks)]:
+        with self.lock_of(fd):
             if self.missing(fd) is not None:
-                mode = stat.S_IMODE(os.fstat(fd).st_mode)
-                os.fchmod(fd, mode | stat.S_IWUSR)
                 os.removexattr(fd, PENDING)
-                os.fchmod(fd, mode)
 
 
 def _errors[**P, R](work: Callable[P, R]) -> Callable[P, R]:
@@ -239,9 +251,15 @@ class _Folder(Operations):  # type: ignore[misc]
 
     @_errors
     def getattr(self, path: str, fh: int | None = None) -> dict[str, Any]:
-        info = os.fstat(fh) if fh is not None else os.lstat(self.cache.path(path))
+        at = fh if fh is not None else self.cache.path(path)
+        info = os.fstat(at) if isinstance(at, int) else os.lstat(at)
+        mtime_ns = info.st_mtime_ns
+        if stat.S_ISREG(info.st_mode):
+            state = self.cache.missing(at)
+            if state is not None and state.mtime_ns is not None:
+                mtime_ns = state.mtime_ns
         return {
-            "st_mode": info.st_mode,
+            "st_mode": self.cache.mode(at, info),
             "st_ino": info.st_ino,
             "st_nlink": info.st_nlink,
             "st_uid": info.st_uid,
@@ -249,7 +267,7 @@ class _Folder(Operations):  # type: ignore[misc]
             "st_size": info.st_size,
             "st_blocks": (info.st_size + 511) // 512,  # of what is there once it is fetched
             "st_atime": info.st_atime_ns,
-            "st_mtime": info.st_mtime_ns,
+            "st_mtime": mtime_ns,
             "st_ctime": self.cache.shown_ctime(info),
         }
 
@@ -354,7 +372,16 @@ class _Folder(Operations):  # type: ignore[misc]
 
     @_errors
     def chmod(self, path: str, mode: int) -> None:
-        os.chmod(self.cache.path(path), stat.S_IMODE(mode))
+        real, mode = self.cache.path(path), stat.S_IMODE(mode)
+        if not stat.S_ISREG(os.lstat(real).st_mode):
+            os.chmod(real, mode)
+            return
+        os.chmod(real, mode | stat.S_IWUSR)
+        if mode & stat.S_IWUSR:
+            with contextlib.suppress(OSError):
+                os.removexattr(real, MODE)
+        else:
+            os.setxattr(real, MODE, b"%d" % mode)
 
     @_errors
     def chown(self, path: str, uid: int, gid: int) -> None:
@@ -362,8 +389,9 @@ class _Folder(Operations):  # type: ignore[misc]
 
     @_errors
     def utimens(self, path: str, times: tuple[int, int] | None = None) -> None:
-        now = time.time_ns()
-        os.utime(self.cache.path(path), ns=times or (now, now), follow_symlinks=False)
+        now, real = time.time_ns(), self.cache.path(path)
+        with self.cache.lock_of(real):  # not while a file's own time is being put back
+            os.utime(real, ns=times or (now, now), follow_symlinks=False)
 
     @_errors
     def statfs(self, path: str) -> dict[str, int]:
@@ -405,7 +433,9 @@ def _build(tree: Path, manifest: Manifest, sizes: dict[bytes, int]) -> None:
                     every = (1 << len(entry.chunks)) - 1
                     bits = every.to_bytes((len(entry.chunks) + 7) // 8, "little")
                     os.setxattr(fd, PENDING, msgspec.msgpack.encode(_Missing(number, bits)))
-                os.fchmod(fd, entry.mode)
+                os.fchmod(fd, entry.mode | stat.S_IWUSR)
+                if not entry.mode & stat.S_IWUSR:
+                    os.setxattr(fd, MODE, b"%d" % entry.mode)
                 os.utime(fd, ns=(entry.mtime_ns, entry.mtime_ns))
             finally:
                 os.close(fd)
@@ -417,8 +447,28 @@ def _build(tree: Path, manifest: Manifest, sizes: dict[bytes, int]) -> None:
             os.utime(path, ns=(entry.mtime_ns, entry.mtime_ns))
 
 
+def _own_folder(cache: Path) -> None:
+    """Make `cache`, or take one that no one else can have filled: the files in it are shown as
+    the snapshot's, and by default it lies beside the folder, which may be a place that others
+    write to."""
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    with contextlib.suppress(FileExistsError):
+        cache.mkdir(mode=0o700)
+    found = os.lstat(cache)
+    if (
+        not stat.S_ISDIR(found.st_mode)
+        or found.st_uid != os.getuid()
+        or found.st_mode & (stat.S_IWGRP | stat.S_IWOTH)
+    ):
+        raise PermissionError(
+            f"{cache} is not a folder of this user alone: move it away or give another --cache"
+        )
+    os.chmod(cache, 0o700)
+
+
 def _prepare(cache: Path, remote: Remote, snapshot: str) -> tuple[Manifest, dict[bytes, Place]]:
     """The tree of `snapshot` in `cache`: made now, or left there by an earlier mount of it."""
+    _own_folder(cache)
     tree, named = cache / "tree", cache / "snapshot"
     if tree.exists():
         if not named.exists() or named.read_text() != snapshot:
@@ -435,7 +485,6 @@ def _prepare(cache: Path, remote: Remote, snapshot: str) -> tuple[Manifest, dict
     manifest.limit()
     places = remote.locate({chunk for file in manifest.files() for chunk in file.chunks})
     if not tree.exists():
-        cache.mkdir(mode=0o700, parents=True, exist_ok=True)
         # Built under another name, so that a mount that is killed leaves no half of a tree.
         building = cache / f"tree.{os.getpid()}"
         _build(building, manifest, {chunk: place.size for chunk, place in places.items()})
@@ -552,7 +601,9 @@ def mount(
     written stays in `cache`, by default beside the folder, and `save` saves it as usual.
     """
     folder = Path(os.path.realpath(folder))
-    cache = Path(os.path.realpath(cache or folder.parent / f".{folder.name}.carryon-mount"))
+    cache = cache or folder.parent / f".{folder.name}.carryon-mount"
+    # A link in place of the cache is not followed: only the way to it is resolved.
+    cache = Path(os.path.realpath(cache.parent)) / cache.name
     if cache.is_relative_to(folder) or folder.is_relative_to(cache):
         raise ValueError("the cache and the folder must lie apart")
     folder.mkdir(parents=True, exist_ok=True)
