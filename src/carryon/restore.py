@@ -29,6 +29,15 @@ ZEROS = bytes(64 << 10)
 # and with more threads they spend longer handing it over than writing.
 WRITERS = 2
 
+try:
+    import carryon_native
+
+    native = carryon_native if hasattr(carryon_native, "link_files") else None
+except ImportError:
+    native = None
+
+THREADS = min(os.cpu_count() or 1, 8)
+
 
 class NotEmptyError(FileExistsError):
     """The folder holds something that restoring would delete."""
@@ -223,6 +232,9 @@ def _exchange(one: bytes, other: bytes) -> None:
 
 def _discard(tree: Path) -> None:
     """Remove a tree of our own, folders without write permission included."""
+    if native is not None:
+        native.remove_tree(os.fsencode(tree), THREADS)
+        return
     os.chmod(tree, 0o700)
     for folder, inner, _ in os.walk(tree):
         for name in inner:
@@ -236,11 +248,21 @@ def _carry_over(
     base: bytes, target: bytes, files: Iterable[Entry], have: dict[bytes, Entry]
 ) -> None:
     """Put unchanged files into the new tree without touching the old one."""
+    linked: list[tuple[bytes, Entry, bytes]] = []
     for file in files:
         old, new = os.path.join(base, file.path), os.path.join(target, file.path)
         was = have[file.path]
         # A link shares mode and time with the old file: only one that needs neither changed.
-        if (was.mode, was.mtime_ns) == (file.mode, file.mtime_ns) and os.lstat(old).st_nlink == 1:
+        if (was.mode, was.mtime_ns) == (file.mode, file.mtime_ns):
+            linked.append((old, file, new))
+        else:
+            _copy(old, file, new)
+    if native is not None:
+        for n in native.link_files([(old, new) for old, _, new in linked], THREADS):
+            _copy(*linked[n])
+        return
+    for old, file, new in linked:
+        if os.lstat(old).st_nlink == 1:
             os.link(old, new)
         else:
             _copy(old, file, new)

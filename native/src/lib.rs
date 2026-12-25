@@ -18,6 +18,7 @@ use pyo3::types::PyBytes;
 
 #[cfg(target_os = "linux")]
 mod mount;
+mod trees;
 
 /// The ends of the chunks of `data`. `gear` holds the 256 numbers of the rolling hash.
 #[pyfunction]
@@ -273,5 +274,7 @@ fn carryon_native(module: &Bound<'_, PyModule>) -> PyResult<()> {
         module.add_function(wrap_pyfunction!(mount::mount, module)?)?;
         module.add_class::<mount::Mounted>()?;
     }
+    module.add_function(wrap_pyfunction!(trees::link_files, module)?)?;
+    module.add_function(wrap_pyfunction!(trees::remove_tree, module)?)?;
     module.add_class::<Ids>()
 }

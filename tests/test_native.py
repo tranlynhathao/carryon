@@ -71,3 +71,29 @@ def test_a_file_that_may_not_be_read_is_reported_by_name(tmp_path: Path) -> None
     hidden.chmod(0)
     with pytest.raises(PermissionError, match="hidden"):
         read_small([os.fsencode(hidden)], [stamp(hidden)])
+
+
+def test_a_tree_is_linked_and_removed_by_several_threads(tmp_path: Path) -> None:
+    carryon_native = pytest.importorskip("carryon_native")
+    old, new = tmp_path / "old", tmp_path / "new"
+    (old / "a" / "locked").mkdir(parents=True)
+    (old / "b").mkdir()
+    names = ["a/one", "a/locked/two", "b/three", "four"]
+    for name in names:
+        (old / name).write_text(name)
+    os.link(old / "four", old / "b" / "also-four")
+    (old / "a" / "link").symlink_to("../b")
+    for folder in ("a", "a/locked", "b"):
+        (new / folder).mkdir(parents=True, exist_ok=True)
+    pairs = [(os.fsencode(old / n), os.fsencode(new / n)) for n in names]
+    assert carryon_native.link_files(pairs, 3) == [3]  # "four" has another name: not linked
+    assert (new / "a" / "one").stat().st_ino == (old / "a" / "one").stat().st_ino
+    assert not (new / "four").exists()
+    (old / "a" / "locked").chmod(0o500)
+    carryon_native.remove_tree(os.fsencode(old), 3)
+    assert not old.exists()
+    assert (new / "a" / "locked" / "two").read_text() == "a/locked/two"
+    (tmp_path / "alias").symlink_to(new)
+    with pytest.raises(OSError, match="link"):
+        carryon_native.remove_tree(os.fsencode(tmp_path / "alias"), 3)
+    assert (new / "b" / "three").exists()
