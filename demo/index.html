@@ -2,20 +2,56 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>carryon: a recorded session</title>
+<meta name="description" content="carryon saves an agent's folder after every turn, so another machine can carry on from exactly there.">
+<title>carryon: the machine is gone, the work carries on</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
-<header>
-  <h1>carryon</h1>
-  <p>A recorded agent session. Each turn was saved by carryon; pick one to see what had to be sent and what the store held already.</p>
+<header class="top">
+  <span class="mark">carry<em>on</em></span>
+  <a href="https://github.com/tranlynhathao/carryon">source on GitHub</a>
 </header>
 <main>
-  <nav aria-label="Turns"><ol id="turns"></ol></nav>
-  <section aria-live="polite">
-    <div class="title"><h2 id="note"></h2><button id="fork" type="button">Fork from here</button></div>
-    <dl id="numbers"></dl>
-    <p class="legend"><span class="chunk new"></span> sent in this turn <span class="chunk"></span> already stored. A block is a chunk; its width follows its size.</p>
+  <h1>The machine is gone. <em>The work carries on.</em></h1>
+  <p class="lede">carryon saves an AI agent’s folder after every turn. Another machine picks up exactly there, and only what changed is sent.</p>
+
+  <div class="stage">
+    <figure class="machine" data-machine="A">
+      <figcaption><b>machine A</b> <span class="status"></span></figcaption>
+      <ol class="log"></ol>
+      <p class="stamp">gone</p>
+    </figure>
+    <div class="store">
+      <h2>the store <span id="held"></span></h2>
+      <div id="wall"></div>
+      <p class="key"><i class="sent"></i>sent now <i class="fetched"></i>fetched now <i></i>kept</p>
+    </div>
+    <figure class="machine" data-machine="B">
+      <figcaption><b>machine B</b> <span class="status"></span></figcaption>
+      <ol class="log"></ol>
+    </figure>
+  </div>
+
+  <div class="readout" aria-live="polite">
+    <p id="big"></p>
+    <p id="say"></p>
+  </div>
+  <div class="controls">
+    <button type="button" id="play">Pause</button>
+    <button type="button" id="back" aria-label="Previous step">←</button>
+    <ol id="steps"></ol>
+    <button type="button" id="next" aria-label="Next step">→</button>
+  </div>
+
+  <section class="detail">
+    <h2>What each turn had to send</h2>
+    <p class="quiet">Files are cut into chunks where their content says so. A block is a chunk; its width follows its size. Orange blocks travelled in that turn.</p>
+    <div id="tabs" role="group" aria-label="Turn"></div>
+    <p id="numbers" class="quiet"></p>
     <ul id="files"></ul>
   </section>
+  <footer class="quiet">
+    Recorded with carryon’s Python API by <code>demo/record.py</code>, with the store in memory; the commands shown are what does the same from a shell. The workspace is carryon’s own source, a generated data set and an installed package. The script stops if machine B does not get back every file of machine A byte for byte.
+  </footer>
 </main>
 <script src="session.js"></script>
 <script src="app.js"></script>

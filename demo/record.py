@@ -1,4 +1,5 @@
-"""Records an agent's session, turn by turn, with carryon itself, for the page in this folder.
+"""Records an agent's session with carryon itself, for the page in this folder: three turns on one
+machine, which is then lost, and three more on another that restored the work.
 
     uv run python demo/record.py      # writes demo/session.js
 
@@ -93,7 +94,7 @@ class Recorder:
         self.sizes: list[int] = []
         self.number: dict[bytes, int] = {}
 
-    def turn(self, name: str, workspace: Workspace, note: str) -> str:
+    def turn(self, machine: str, workspace: Workspace, note: str) -> str:
         self.store.new, self.store.sent = {}, 0
         snapshot = workspace.save(note)
         manifest = workspace.remote.manifest(snapshot)
@@ -109,8 +110,7 @@ class Recorder:
         self.turns.append(
             {
                 "id": snapshot,
-                "parent": parent,
-                "workspace": name,
+                "machine": machine,
                 "note": note,
                 "sent": self.store.sent,
                 "manifest": len(compress(travels)),
@@ -134,64 +134,73 @@ def events(rows: int, seed: int) -> str:
     )
 
 
+def contents(folder: Path) -> dict[str, tuple[int, bytes]]:
+    """Each file of the workspace, to compare the two machines by."""
+    return {
+        str(path.relative_to(folder)): (path.stat().st_mode, path.read_bytes())
+        for path in folder.rglob("*")
+        if path.is_file() and ".carryon" not in path.parts
+    }
+
+
 def main() -> None:
     record = Recorder()
     with tempfile.TemporaryDirectory() as scratch:
-        work = Path(scratch) / "task"
+        work = Path(scratch) / "a" / "task"
         shutil.copytree(
             HERE.parent / "src", work / "src", ignore=shutil.ignore_patterns("__pycache__")
         )
         (work / "data").mkdir()
         (work / "data" / "events.csv").write_text(events(90_000, 7))
-        main_branch = Workspace(work, Branch(record.store))
-        record.turn("task", main_branch, "clone the project and its data")
-
-        with (work / "src" / "carryon" / "restore.py").open("a") as file:
-            file.write("\n# a fix\n")
-        record.turn("task", main_branch, "fix a bug in one file")
+        branch = Branch(record.store)
+        here = Workspace(work, branch)
+        record.turn("A", here, "clone the project and its data")
 
         (work / "tests").mkdir()
         (work / "tests" / "test_fix.py").write_text("def test_fix() -> None:\n    assert True\n")
-        third = record.turn("task", main_branch, "add a test")
+        record.turn("A", here, "add a test")
 
         shutil.copytree(
             Path(msgspec.__file__).parent,
             work / ".deps" / "msgspec",
             ignore=shutil.ignore_patterns("__pycache__", "*.so"),
         )
-        record.turn("task", main_branch, "install a dependency")
+        last = record.turn("A", here, "install a dependency")
+
+        # Machine A is lost. Machine B has nothing but the store.
+        left = contents(work)
+        shutil.rmtree(work)
+        work = Path(scratch) / "b" / "task"
+        there = Workspace(work, branch)
+        restored = there.restore(last)
+        if contents(work) != left:
+            raise SystemExit("machine B did not get back what machine A had")
+        move = {
+            "after": len(record.turns),
+            "snapshot": last,
+            "files": len(left),
+            "fetched": restored.fetched + len(compress(record.store.manifests[last])),
+        }
+
+        with (work / "src" / "carryon" / "restore.py").open("a") as file:
+            file.write("\n# a fix\n")
+        record.turn("B", there, "fix a bug in one file")
+
+        (work / "src").rename(work / "lib")
+        record.turn("B", there, "rename src/ to lib/")
 
         data = work / "data" / "events.csv"
         lines = data.read_text().splitlines(keepends=True)
         lines.insert(len(lines) // 2, events(20, 8))
         data.write_text("".join(lines))
-        record.turn("task", main_branch, "insert 20 rows into the middle of the data set")
+        record.turn("B", there, "add 20 rows in the middle of the data")
 
-        (work / "src").rename(work / "lib")
-        record.turn("task", main_branch, "rename src/ to lib/")
-
-        other = Workspace(Path(scratch) / "other", Branch(record.store))
-        main_branch.fork(third, other)
-        record.store.new, record.store.sent = {}, 0
-        fork_turn = dict(next(t for t in record.turns if t["id"] == third))
-        fork_turn |= {
-            "id": other.remote.snapshots()[0].id,
-            "parent": third,
-            "workspace": "attempt-b",
-            "note": "fork from turn 3",
-            "sent": 0,
-            "new": [],
-        }
-        record.turns.append(fork_turn)
-        with (other.folder / "src" / "carryon" / "save.py").open("a") as file:
-            file.write("\n# another way to fix it\n")
-        record.turn("attempt-b", other, "try another fix")
-
-    session = {"sizes": record.sizes, "turns": record.turns}
+    session = {"sizes": record.sizes, "turns": record.turns, "move": move}
     text = "window.SESSION = " + json.dumps(session, separators=(",", ":")) + ";\n"
     (HERE / "session.js").write_text(text)
     for t in record.turns:
-        print(f"{t['workspace']:10} {t['sent']:>9} sent  {t['whole']:>9} whole  {t['note']}")
+        print(f"{t['machine']}  {t['sent']:>9} sent  {t['whole']:>9} whole  {t['note']}")
+    print(f"B restored {move['files']} files, {move['fetched']} bytes fetched")
 
 
 if __name__ == "__main__":
