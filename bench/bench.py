@@ -17,6 +17,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import threading
 import time
 import urllib.request
 from collections.abc import Callable
@@ -92,6 +93,34 @@ def shape(link: str) -> None:
             sh("sudo", *where, "tc", "qdisc", "add", "dev", device, "root", *LINKS[link])
 
 
+class LinkUse:
+    """Megabytes that left the client's interface in each second of the block, read from the
+    other end of the pair so that sampling starts no process."""
+
+    def __enter__(self) -> LinkUse:
+        self.seconds: list[float] = []
+        self._done = threading.Event()
+        self._thread = threading.Thread(target=self._watch)
+        self._thread.start()
+        return self
+
+    def _watch(self) -> None:
+        arrived = Path("/sys/class/net/bench0/statistics/rx_bytes")
+        last, due = int(arrived.read_text()), time.monotonic()
+        while True:
+            due += 1
+            done = self._done.wait(max(0.0, due - time.monotonic()))
+            now = int(arrived.read_text())
+            self.seconds.append(round((now - last) / 1e6, 1))
+            last = now
+            if done:
+                return
+
+    def __exit__(self, *_: object) -> None:
+        self._done.set()
+        self._thread.join()
+
+
 class Bench:
     def __init__(self, root: Path, smoke: bool) -> None:
         self.root, self.smoke = root, smoke
@@ -118,13 +147,14 @@ class Bench:
         times = self.root / "time"
         os.sync()  # or what was written just before is charged to whoever is measured next
         sent, received = counter("tx_bytes"), counter("rx_bytes")
-        start = time.perf_counter()
-        done = subprocess.run(
-            inside("/usr/bin/time", "-f", "%M", "-o", str(times), *command),
-            capture_output=True,
-            text=True,
-        )
-        seconds = time.perf_counter() - start
+        with LinkUse() as use:
+            start = time.perf_counter()
+            done = subprocess.run(
+                inside("/usr/bin/time", "-f", "%M", "-o", str(times), *command),
+                capture_output=True,
+                text=True,
+            )
+            seconds = time.perf_counter() - start
         if done.returncode:
             sys.exit(f"{command} failed: {done.stderr[-2000:]}")
         row |= {
@@ -133,6 +163,8 @@ class Bench:
             "sent": counter("tx_bytes") - sent,
             "received": counter("rx_bytes") - received,
         }
+        if row["op"] == "save":
+            row["sent_each_second"] = use.seconds
         if done.stdout.startswith("{"):  # carryon says where its time went
             said = json.loads(done.stdout)
             row["phases"] = {name: round(took, 2) for name, took in said["seconds"].items()}
