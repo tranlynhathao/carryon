@@ -32,11 +32,7 @@ class Index(msgspec.Struct):
 
     def chunks(self, found: Found) -> tuple[bytes, ...] | None:
         """The chunks of a file that has not changed since; None when it has to be read."""
-        known = self.files.get(found.entry.path)
-        if known is None or known[0] != found.stamp:
-            return None
-        newest = max(found.stamp.mtime_ns, found.stamp.ctime_ns)
-        return known[1] if newest < self.taken_ns - TICK else None
+        return _unchanged(self.files.get(found.entry.path), found.stamp, self.taken_ns)
 
     @staticmethod
     def load(root: Path) -> Index:
@@ -46,11 +42,66 @@ class Index(msgspec.Struct):
             return Index()
 
     def store(self, root: Path) -> None:
-        path = _path(root)
-        path.parent.mkdir(exist_ok=True)
-        fresh = path.with_suffix(".new")
-        fresh.write_bytes(msgspec.msgpack.encode(self))
-        fresh.replace(path)
+        _write(_path(root), msgspec.msgpack.encode(self))
+
+
+Known = tuple[Stamp, tuple[bytes, ...]]
+
+
+def _unchanged(known: Known | None, stamp: Stamp, taken_ns: int) -> tuple[bytes, ...] | None:
+    if known is None or known[0] != stamp:
+        return None
+    newest = max(stamp.mtime_ns, stamp.ctime_ns)
+    return known[1] if newest < taken_ns - TICK else None
+
+
+class LastSave(msgspec.Struct):
+    """An `Index` as a save reads it: what it says of a file is decoded when asked for, as all of
+    it at once takes several times the memory."""
+
+    snapshot: str = ""
+    taken_ns: int = 0
+    files: dict[bytes, msgspec.Raw] = {}
+
+    def chunks(self, found: Found) -> tuple[bytes, ...] | None:
+        raw = self.files.get(found.entry.path)
+        known = None if raw is None else msgspec.msgpack.decode(raw, type=Known)
+        return _unchanged(known, found.stamp, self.taken_ns)
+
+    def every_chunk(self, known: dict[bytes, tuple[bytes, ...]]) -> set[bytes]:
+        """The chunks of all its files. `known` holds those of the unchanged ones already."""
+        held = {c for chunks in known.values() for c in chunks}
+        for path, raw in self.files.items():
+            if path not in known:
+                held.update(msgspec.msgpack.decode(raw, type=Known)[1])
+        return held
+
+    @staticmethod
+    def load(root: Path) -> LastSave:
+        try:
+            return msgspec.msgpack.decode(_path(root).read_bytes(), type=LastSave)
+        except (FileNotFoundError, msgspec.DecodeError):
+            return LastSave()
+
+
+class _Encoded(msgspec.Struct):
+    """An `Index` with its files encoded already."""
+
+    snapshot: str
+    taken_ns: int
+    files: msgspec.Raw
+
+
+def store_encoded(root: Path, snapshot: str, taken_ns: int, files: bytes | bytearray) -> None:
+    kept = _Encoded(snapshot, taken_ns, msgspec.Raw(files))
+    _write(_path(root), msgspec.msgpack.encode(kept))
+
+
+def _write(path: Path, data: bytes) -> None:
+    path.parent.mkdir(exist_ok=True)
+    fresh = path.with_suffix(".new")
+    fresh.write_bytes(data)
+    fresh.replace(path)
 
 
 def _path(root: Path) -> Path:
@@ -62,11 +113,9 @@ def _path(root: Path) -> Path:
 
 def keep_manifest(root: Path, snapshot: str, manifest: bytes) -> None:
     """Keep the manifest of the snapshot the folder is at: the next one is sent as a difference."""
-    path = _path(root).with_name("manifest")
-    path.parent.mkdir(exist_ok=True)
-    fresh = path.with_suffix(".new")
-    fresh.write_bytes(msgspec.msgpack.encode((snapshot, compress(manifest))))
-    fresh.replace(path)
+    _write(
+        _path(root).with_name("manifest"), msgspec.msgpack.encode((snapshot, compress(manifest)))
+    )
 
 
 def kept_manifest(root: Path, snapshot: str) -> bytes:

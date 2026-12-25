@@ -5,16 +5,18 @@ import random
 import stat
 import threading
 import time
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Iterator
 from pathlib import Path
 
+import msgspec
 import numpy as np
 import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from carryon import packs
+from carryon import packs, tree
 from carryon.chunks import digest, read_chunks
+from carryon.delta import apply, between
 from carryon.index import TICK, Index
 from carryon.packs import CorruptError
 from carryon.remote import Place, Remote
@@ -569,15 +571,42 @@ def test_a_link_that_takes_a_files_place_is_not_read(
     outside.write_text("not part of the workspace")
     swapped = list[bool]()
 
-    def scan_then_swap(root: Path, ignore: frozenset[bytes] = frozenset()) -> list[Found]:
+    def walk_then_swap(root: Path, ignore: frozenset[bytes] = frozenset()) -> Iterator[Found]:
         found = scan(root, ignore)
         if not swapped:
             swapped.append(True)
             (work / "a").unlink()
             (work / "a").symlink_to(outside)
-        return found
+        return iter(found)
 
-    monkeypatch.setattr("carryon.save.scan", scan_then_swap)
+    monkeypatch.setattr("carryon.save.walk", walk_then_swap)
     save(work, remote)
     stored = b"".join(packs.decompress(body, 1 << 20) for body in remote.packs.values())
     assert b"not part of the workspace" not in stored
+
+
+@pytest.mark.parametrize("count", [0, 1, 15, 16, 65535, 65536])
+def test_a_manifest_encoded_entry_by_entry_is_the_same_bytes(count: int) -> None:
+    entries = tuple(Entry(b"f%06d" % i, "file", 0o644, i, 1, (b"c" * 32,)) for i in range(count))
+    assert tree.encode(iter(entries), count) == Manifest(entries).encode()
+
+
+@settings(max_examples=200, deadline=None)
+@given(st.data())
+def test_a_difference_of_manifests_gives_back_the_new_one(data: st.DataObject) -> None:
+    names = st.sets(st.binary(min_size=1, max_size=3), max_size=12)
+
+    def manifest() -> bytes:
+        entries = [
+            Entry(name, "file", 0o644, data.draw(st.integers(0, 2)))
+            for name in sorted(data.draw(names))
+        ]
+        return Manifest(tuple(entries)).encode()
+
+    old, new = manifest(), manifest()
+    delta = between(old, new)
+    assert apply(old, delta) == new
+    before = {e.path: e for e in msgspec.msgpack.decode(old, type=Manifest).entries}
+    after = {e.path: e for e in msgspec.msgpack.decode(new, type=Manifest).entries}
+    assert delta.removed == sorted(before.keys() - after.keys())
+    assert delta.changed == [e for path, e in after.items() if before.get(path) != e]

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import heapq
 import os
 import stat
 from collections.abc import Iterable, Iterator
@@ -65,6 +66,22 @@ class Manifest(msgspec.Struct, array_like=True, frozen=True):
         return (e for e in self.entries if e.kind == "file")
 
 
+def encode(entries: Iterable[Entry], count: int) -> bytes:
+    """`Manifest(tuple(entries)).encode()` of `count` entries, not all of them there at once."""
+    out = bytearray(b"\x92")  # a manifest is an array of two: its entries and its format
+    if count < 16:
+        out.append(0x90 | count)
+    elif count < 1 << 16:
+        out += b"\xdc" + count.to_bytes(2, "big")
+    else:
+        out += b"\xdd" + count.to_bytes(4, "big")
+    encoder = msgspec.msgpack.Encoder()
+    for entry in entries:
+        encoder.encode_into(entry, out, -1)
+    out.append(1)  # the format
+    return bytes(out)
+
+
 class Stamp(msgspec.Struct, array_like=True, frozen=True):
     """Changes whenever a file does, as far as the file system can tell."""
 
@@ -83,46 +100,48 @@ class Found(msgspec.Struct, frozen=True):
     stamp: Stamp
 
 
-def scan(root: Path, ignore: frozenset[bytes] = frozenset()) -> list[Found]:
-    """Everything below `root` in path order, so folders come before what they hold.
+def walk(root: Path, ignore: frozenset[bytes] = frozenset()) -> Iterator[Found]:
+    """Everything below `root`, one at a time in path order, so folders come before what they hold.
 
     Sockets and devices are left out.
 
     `ignore` holds names, such as b"node_modules", that are skipped wherever they appear.
     """
-    skip = ignore | {STATE}
-    found: list[Found] = []
-    several: dict[bytes, tuple[int, int]] = {}  # files that have more than one path
-    folders = [b""]
-    while folders:
-        folder = folders.pop()
-        with os.scandir(os.path.join(os.fsencode(root), folder)) as listing:
-            items = sorted((i for i in listing if i.name not in skip), key=lambda i: i.name)
-        for item in items:
-            path = folder + b"/" + item.name if folder else item.name
-            info = item.stat(follow_symlinks=False)
-            mode = stat.S_IMODE(info.st_mode) & 0o777
-            if stat.S_ISDIR(info.st_mode):
-                entry = Entry(path, "folder", mode, info.st_mtime_ns)
-                folders.append(path)
-            elif stat.S_ISLNK(info.st_mode):
-                entry = Entry(path, "link", mode, info.st_mtime_ns, target=os.readlink(item.path))
-            elif stat.S_ISREG(info.st_mode):
-                if info.st_nlink > 1:
-                    several[path] = info.st_dev, info.st_ino
-                entry = Entry(path, "file", mode, info.st_mtime_ns, info.st_size)
-            else:
-                continue
-            found.append(Found(entry, Stamp.of(info)))
-    found.sort(key=lambda f: f.entry.path)
-    first: dict[tuple[int, int], bytes] = {}
-    for at, one in enumerate(found):
-        if inode := several.get(one.entry.path):
-            path = first.setdefault(inode, one.entry.path)
-            if path != one.entry.path:
-                entry = msgspec.structs.replace(one.entry, target=path)
-                found[at] = Found(entry, one.stamp)
-    return found
+    skip, base = ignore | {STATE}, os.fsencode(root)
+    ahead: list[tuple[bytes, os.DirEntry[bytes]]] = []  # a heap of what was listed, by path
+    first: dict[tuple[int, int], bytes] = {}  # the first path of a file that has more than one
+
+    def look_into(folder: bytes) -> None:
+        with os.scandir(os.path.join(base, folder)) as listing:
+            for item in listing:
+                if item.name not in skip:
+                    path = folder + b"/" + item.name if folder else item.name
+                    heapq.heappush(ahead, (path, item))
+
+    look_into(b"")
+    while ahead:
+        path, item = heapq.heappop(ahead)
+        info = item.stat(follow_symlinks=False)
+        mode = stat.S_IMODE(info.st_mode) & 0o777
+        if stat.S_ISDIR(info.st_mode):
+            entry = Entry(path, "folder", mode, info.st_mtime_ns)
+            look_into(path)
+        elif stat.S_ISLNK(info.st_mode):
+            entry = Entry(path, "link", mode, info.st_mtime_ns, target=os.readlink(item.path))
+        elif stat.S_ISREG(info.st_mode):
+            entry = Entry(path, "file", mode, info.st_mtime_ns, info.st_size)
+            if info.st_nlink > 1:
+                target = first.setdefault((info.st_dev, info.st_ino), path)
+                if target != path:
+                    entry = msgspec.structs.replace(entry, target=target)
+        else:
+            continue
+        yield Found(entry, Stamp.of(info))
+
+
+def scan(root: Path, ignore: frozenset[bytes] = frozenset()) -> list[Found]:
+    """All that `walk` finds."""
+    return list(walk(root, ignore))
 
 
 def check(entries: Iterable[Entry]) -> None:

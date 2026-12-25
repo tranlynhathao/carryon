@@ -19,11 +19,42 @@ class Delta(msgspec.Struct, array_like=True):
     changed: list[Entry]
 
 
+class _Path(msgspec.Struct, array_like=True):
+    path: bytes  # of an entry: what follows it is skipped
+
+
+class _Encoded(msgspec.Struct, array_like=True):
+    """A manifest whose entries are left as the bytes they are."""
+
+    entries: list[msgspec.Raw]
+
+
 def between(base: bytes, manifest: bytes) -> Delta:
-    old = {e.path: e for e in _read(base)}
-    new = _read(manifest)
-    changed = [e for e in new if old.get(e.path) != e]
-    return Delta(digest(manifest), sorted(old.keys() - {e.path for e in new}), changed)
+    """Both list their entries in path order, so they are read side by side, and an entry is decoded
+    only where the two differ. A large tree would otherwise take several times its size in objects.
+
+    Should a manifest not be in order, the difference does not add up and is refused when applied.
+    """
+    old, new = (msgspec.msgpack.decode(m, type=_Encoded).entries for m in (base, manifest))
+    path_of = msgspec.msgpack.Decoder(_Path).decode
+    removed: list[bytes] = []
+    changed: list[Entry] = []
+    at = 0
+    for raw in new:
+        if at < len(old) and memoryview(old[at]) == memoryview(raw):
+            at += 1
+            continue
+        path = path_of(raw).path
+        while at < len(old) and (gone := path_of(old[at]).path) < path:
+            removed.append(gone)
+            at += 1
+        if at < len(old) and path_of(old[at]).path == path:
+            at += 1
+            if memoryview(old[at - 1]) == memoryview(raw):
+                continue
+        changed.append(msgspec.msgpack.decode(raw, type=Entry))
+    removed += (path_of(raw).path for raw in old[at:])
+    return Delta(digest(manifest), removed, changed)
 
 
 def apply(base: bytes, delta: Delta) -> bytes:

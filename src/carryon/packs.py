@@ -42,7 +42,7 @@ def decompress(data: bytes | bytearray | memoryview, limit: int) -> bytes:
     return bytes(_local.decompressor.decompress(data))
 
 
-def build(chunks: Iterable[tuple[bytes, bytes]]) -> Pack:
+def build(chunks: Iterable[tuple[bytes, bytes | memoryview]]) -> Pack:
     """One pack of (id, data) pairs."""
     body, frame = bytearray(), bytearray()
     placed: list[tuple[bytes, int, int, int, int]] = []
