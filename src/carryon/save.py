@@ -91,6 +91,7 @@ def _send(remote: Remote, group: Chunks) -> int:
     if not missing:
         return 0
     pack = packs.build((chunk, data) for chunk, data in group if chunk in missing)
+    group.clear()  # the upload needs the packed bytes only, a third as many
     remote.upload(pack)
     return len(pack.body)
 
@@ -175,10 +176,11 @@ def save(
     *,
     ignore: frozenset[bytes] = frozenset(),
     note: str = "",
-    workers: int = 2,
+    workers: int = 4,
 ) -> Saved:
     """Save the workspace below `root`. Only new contents are read and sent, by `workers` uploads at
-    a time: more of them help on a link with a long way to go, and each holds some 30 MB.
+    a time. Between two uploads each of them asks the service a few small things: with several, the
+    link is not left idle meanwhile. Each holds a packed pack, and 16 MB more while packing it.
 
     The snapshot follows the one the folder was last saved as or restored from. When nothing has
     changed since, that one is returned and `note` is dropped.
