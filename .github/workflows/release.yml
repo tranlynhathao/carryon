@@ -1,0 +1,153 @@
+name: release
+
+# A tag v* publishes. A push to the branch `release` does all of it but publish, to try it.
+on:
+  push:
+    tags: ["v*"]
+    branches: [release]
+
+permissions:
+  contents: read
+
+jobs:
+  wheel:
+    strategy:
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, target: x86_64 }
+          - { runner: ubuntu-24.04-arm, target: aarch64 }
+          - { runner: macos-14, target: aarch64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: PyO3/maturin-action@v1
+        with:
+          working-directory: native
+          target: ${{ matrix.target }}
+          manylinux: "2_28"
+          args: --release --locked --out ../dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheel-${{ matrix.runner }}
+          path: dist/*.whl
+
+  package:
+    needs: wheel
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: write
+    env:
+      BASE: ${{ github.ref_type == 'tag' && format('{0}/{1}/releases/download/{2}', github.server_url, github.repository, github.ref_name) || 'http://127.0.0.1:8000' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wheel-*
+          path: dist
+          merge-multiple: true
+      - name: A tag names the version it releases
+        if: github.ref_type == 'tag'
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" pyproject.toml
+      - run: |
+          python3 packaging/pin.py "$BASE" dist
+          uv build --wheel --out-dir dist
+          (cd dist && sha256sum *.whl > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: dist
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: The service's image
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git checkout -q pyproject.toml
+          image=ghcr.io/${GITHUB_REPOSITORY}
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+            docker buildx build --platform linux/amd64,linux/arm64 --push \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              -t "$image:${GITHUB_REF_NAME#v}" .
+          else
+            docker buildx build --platform linux/amd64,linux/arm64 .
+          fi
+      - name: Publish
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          cat > notes.md <<NOTES
+          Install, without a Rust toolchain (Linux x86_64 and arm64, macOS arm64):
+
+          \`\`\`sh
+          uv tool install "carryon[native,crypto] @ $BASE/carryon-$version-py3-none-any.whl"
+          \`\`\`
+
+          The service: \`docker run ghcr.io/$GITHUB_REPOSITORY:$version\`, with the settings shown in the README.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" --title "carryon $version" --notes-file notes.md dist/*
+
+  install:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-14]
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4 # for the script and compose.yaml, not for any code of carryon
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/download-artifact@v4
+        if: github.ref_type != 'tag'
+        with:
+          name: release
+          path: served
+      - name: Install what was released, building nothing
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            base=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME
+          else
+            base=http://127.0.0.1:8000
+            python3 -m http.server -d served -b 127.0.0.1 8000 >/dev/null 2>&1 &
+            sleep 1
+          fi
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml)
+          uv tool install --no-build "carryon[native,crypto] @ $base/carryon-$version-py3-none-any.whl"
+          carryon --help
+      - name: Start the service from its image
+        if: runner.os == 'Linux'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -qq fuse3
+          docker compose up -d --wait
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+            image=ghcr.io/$GITHUB_REPOSITORY:${GITHUB_REF_NAME#v}
+          else
+            docker build -q -t carryon:try .
+            image=carryon:try
+          fi
+          docker run -d --network host \
+            -e DATABASE_URL=postgresql://carryon:carryon-dev@127.0.0.1:55433/carryon \
+            -e S3_ENDPOINT=http://127.0.0.1:58334 \
+            -e S3_ACCESS_KEY=carryon-dev -e S3_SECRET_KEY=carryon-dev-secret \
+            -e CARRYON_BOOTSTRAP_KEY=release-key \
+            "$image" serve --port 58090
+          for _ in $(seq 60); do curl -sf http://127.0.0.1:58090/healthz && break; sleep 1; done
+      - name: Save, restore and mount
+        if: runner.os == 'Linux'
+        run: CARRYON_SERVER=http://127.0.0.1:58090 packaging/try.sh
+      - name: The extension runs
+        if: runner.os == 'macOS'
+        run: |
+          python=$(dirname "$(greadlink -f "$(command -v carryon)" 2>/dev/null || readlink -f "$(command -v carryon)")")/python
+          "$python" -c 'import carryon_native, os; from carryon.chunks import cut, cut_python; data = os.urandom(1 << 22); assert cut(data) == cut_python(data)'
+          carryon keygen > /dev/null
