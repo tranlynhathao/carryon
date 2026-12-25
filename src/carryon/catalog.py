@@ -32,6 +32,16 @@ _USED = (
 )
 
 
+# The chunks of a tenant among some ids, looked up one by one in the primary key. Asked with
+# "id = ANY(...)" while the table is filling and its statistics are old, Postgres reads every chunk
+# of the tenant instead, on each of the hundred questions of a first save. See also schema.sql.
+STORED = (
+    "unnest(%(ids)s::bytea[]) AS wanted (id) CROSS JOIN LATERAL"
+    " (SELECT * FROM chunks"
+    "  WHERE chunks.tenant = %(tenant)s AND chunks.id = wanted.id LIMIT 1) AS c"
+)
+
+
 class Catalog:
     def __init__(self, pool: ConnectionPool, *, quota: int = 0) -> None:
         self.pool = pool
@@ -78,8 +88,7 @@ class Catalog:
         """
         with self.pool.connection() as db:
             known = db.execute(
-                "WITH found AS"
-                " (SELECT id, pack FROM chunks WHERE tenant = %(tenant)s AND id = ANY(%(ids)s)),"
+                f"WITH found AS (SELECT c.id, c.pack FROM {STORED}),"
                 # locked in one order, so that two saves cannot deadlock
                 " held AS (SELECT id FROM packs WHERE tenant = %(tenant)s"
                 "  AND id IN (SELECT pack FROM found) ORDER BY id FOR NO KEY UPDATE),"
@@ -189,9 +198,8 @@ class Catalog:
         with self.pool.connection() as db:
             rows = db.execute(
                 "SELECT c.id, c.pack, frame_start, frame_length, chunk_offset, c.size, p.object"
-                " FROM chunks c JOIN packs p ON p.tenant = c.tenant AND p.id = c.pack"
-                " WHERE c.tenant = %s AND c.id = ANY(%s)",
-                (tenant, list(chunks)),
+                f" FROM {STORED} JOIN packs p ON p.tenant = c.tenant AND p.id = c.pack",
+                {"tenant": tenant, "ids": list(chunks)},
             ).fetchall()
         places = {row[0]: Place(*row[1:6]) for row in rows}
         if lost := set(chunks) - places.keys():
@@ -225,8 +233,8 @@ class Catalog:
         try:
             with self.pool.connection() as db:
                 rows = db.execute(
-                    "SELECT id, pack, size FROM chunks WHERE tenant = %s AND id = ANY(%s)",
-                    (tenant, list(chunks)),
+                    f"SELECT c.id, c.pack, c.size FROM {STORED}",
+                    {"tenant": tenant, "ids": list(chunks)},
                 ).fetchall()
                 if lost := chunks - {row[0] for row in rows}:
                     raise MissingChunksError(lost)
