@@ -18,4 +18,14 @@ jobs:
           python-version: "3.13"
       - run: uv sync --locked --all-extras
       - run: git clone -q --depth 1 --branch v6.11 https://github.com/torvalds/linux /tmp/linux
-      - run: uv run python bench/where_time_goes.py /tmp/linux
+      - run: docker compose up -d --wait
+      - name: measure
+        env:
+          DATABASE_URL: postgresql://carryon:carryon-dev@127.0.0.1:55433/carryon
+          S3_ENDPOINT: http://127.0.0.1:58334
+          S3_ACCESS_KEY: carryon-dev
+          S3_SECRET_KEY: carryon-dev-secret
+        run: |
+          uv run carryon serve --port 58090 >/tmp/server.log 2>&1 &
+          sleep 5
+          CARRYON_SERVER=http://127.0.0.1:58090 uv run python bench/where_time_goes.py /tmp/linux
