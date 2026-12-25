@@ -3,6 +3,7 @@
 import contextlib
 import dataclasses
 import errno
+import json
 import os
 import random
 import shutil
@@ -30,7 +31,8 @@ if sys.platform != "linux":
     pytest.skip("carryon mount needs Linux", allow_module_level=True)
 if not (os.environ.get("CARRYON_SERVICES") and Path("/dev/fuse").exists()):
     pytest.skip("needs /dev/fuse and the services", allow_module_level=True)
-pytest.importorskip("mfusepy")
+if not hasattr(pytest.importorskip("carryon_native"), "mount"):
+    pytest.skip("the extension was built without mount", allow_module_level=True)
 
 BIG = random.Random(1).randbytes(6 << 20)  # several chunks, none like another
 
@@ -160,6 +162,41 @@ def test_a_mounted_snapshot_is_the_folder_that_was_saved(world: World) -> None:
     assert picture(mounted) == picture(world.work)  # every byte, mode, time and link
     assert world.missing() == set()
     assert (mounted / "src" / "again.py").stat().st_nlink == 2
+
+
+def test_an_encrypted_snapshot_mounts_and_saves(world: World, tmp_path: Path) -> None:
+    keygen = [sys.executable, "-m", "carryon.cli", "keygen"]
+    made = subprocess.run(keygen, env=world.env, capture_output=True, text=True, check=True)
+    world.env["CARRYON_SECRET"] = made.stdout.strip()
+
+    def carryon(*arguments: str) -> str:
+        command = [sys.executable, "-m", "carryon.cli", *arguments, "--workspace", "work"]
+        done = subprocess.run(command, env=world.env, capture_output=True, text=True, check=True)
+        return done.stdout
+
+    shutil.rmtree(world.work / ".carryon")  # the plain save's: this one is another story
+    age(world.work)
+    world.snapshot = json.loads(carryon("save", str(world.work), "--json"))["snapshot"]
+    mounted = world.mount("--no-fill")
+    assert picture(mounted) == picture(world.work)
+    (mounted / "new.py").write_text("new\n")
+    after = json.loads(carryon("save", str(mounted), "--json"))["snapshot"]
+    carryon("restore", after, str(tmp_path / "back"))
+    assert picture(tmp_path / "back") == picture(mounted)
+    # Without the secret there is nothing to show.
+    del world.env["CARRYON_SECRET"]
+    world.unmount()
+    shutil.rmtree(world.cache)
+    command = [sys.executable, "-m", "carryon.cli", "mount", after, str(world.mounted)]
+    refused = subprocess.run(
+        [*command, "--cache", str(world.cache), "--workspace", "work"],
+        env=world.env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert refused.returncode != 0
+    assert "encrypted" in refused.stderr
 
 
 def test_only_what_is_read_is_fetched(world: World) -> None:

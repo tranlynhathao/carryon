@@ -19,13 +19,10 @@ import threading
 import time
 from collections import OrderedDict
 from collections.abc import Callable, Iterator
-from functools import wraps
 from itertools import pairwise
 from pathlib import Path
-from typing import Any
 
 import msgspec
-from mfusepy import FUSE, FuseOSError, Operations
 
 from . import packs
 from .index import forget
@@ -35,6 +32,12 @@ from .tree import Entry, Manifest
 
 if sys.platform != "linux":  # the extended attributes and /proc it relies on
     raise ImportError("carryon mount needs Linux")
+
+# The file system itself: it answers all that needs no contents without the interpreter.
+import carryon_native as native
+
+if not hasattr(native, "mount"):
+    raise ImportError("this carryon_native was built without mount")
 
 PENDING = "user.carryon.pending"
 MTIME = "user.carryon.mtime"
@@ -126,13 +129,8 @@ class _Cache:
     def __init__(self, tree: Path, files: list[Entry], chunks: _Chunks) -> None:
         self.base, self.files, self.chunks = os.fsencode(tree), files, chunks
         self.ctimes: dict[int, tuple[int, int]] = {}  # inode: its ctime here, and the one to show
+        self.noted: Callable[[int, int, int], None] = lambda inode, here, shown: None
         self.locks = [threading.Lock() for _ in range(64)]
-        self.used = 0.0  # when the folder was last asked for something
-        self.asked = 0  # reads that are waiting for the store
-        self.counting = threading.Lock()
-
-    def path(self, name: str) -> bytes:
-        return os.path.join(self.base, os.fsencode(name.lstrip("/"))) if name != "/" else self.base
 
     def shown_ctime(self, info: os.stat_result) -> int:
         """Filling a file in changes its ctime, which the next save would take for a change. So
@@ -144,18 +142,6 @@ class _Cache:
         """One at a time changes what a file's attributes say of it."""
         info = os.fstat(fd) if isinstance(fd, int) else os.lstat(fd)
         return self.locks[info.st_ino % len(self.locks)]
-
-    def seen(self, path: int | bytes, info: os.stat_result) -> tuple[int, int]:
-        """The mode and time of a file as they are to be seen, which in the cache may differ."""
-        mode, mtime_ns = info.st_mode, info.st_mtime_ns
-        if stat.S_ISREG(mode):
-            noted = os.listxattr(path)  # one call for the file that nothing is noted of
-            if MODE in noted:
-                mode = stat.S_IFREG | int(os.getxattr(path, MODE))
-            if MTIME in noted:
-                with contextlib.suppress(OSError):  # put back and removed in this moment
-                    mtime_ns = int(os.getxattr(path, MTIME))
-        return mode, mtime_ns
 
     def missing(self, fd: int | bytes) -> _Missing | None:
         try:
@@ -219,7 +205,21 @@ class _Cache:
                     os.removexattr(writable, PENDING)
             finally:
                 os.close(writable)
-            self.ctimes[inode] = os.fstat(fd).st_ctime_ns, shown
+            here = os.fstat(fd).st_ctime_ns
+            self.ctimes[inode] = here, shown
+            self.noted(inode, here, shown)
+
+    def utime(self, path: bytes, atime_ns: int | None, mtime_ns: int | None) -> None:
+        """Set the times that are given, not while a file's own time is being put back."""
+        with self.lock_of(path):
+            was = os.lstat(path)
+            times = (
+                was.st_atime_ns if atime_ns is None else atime_ns,
+                was.st_mtime_ns if mtime_ns is None else mtime_ns,
+            )
+            os.utime(path, ns=times, follow_symlinks=False)
+            if mtime_ns is not None and stat.S_ISREG(was.st_mode) and MTIME in os.listxattr(path):
+                os.removexattr(path, MTIME)
 
     def drop(self, fd: int) -> None:
         """The contents are about to be replaced: nothing is to be fetched for them any more."""
@@ -227,193 +227,6 @@ class _Cache:
             for name in (PENDING, MTIME):
                 if name in os.listxattr(fd):
                     os.removexattr(fd, name)
-
-
-def _errors[**P, R](work: Callable[P, R]) -> Callable[P, R]:
-    """What goes wrong reaches the program that asked as an error, never as wrong contents."""
-
-    @wraps(work)
-    def reporting(*args: P.args, **more: P.kwargs) -> R:
-        try:
-            return work(*args, **more)
-        except OSError as e:
-            raise FuseOSError(e.errno or errno.EIO) from e
-        except Exception as e:  # the store cannot be reached, or sent something else
-            print(f"carryon mount: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
-            raise FuseOSError(errno.EIO) from e
-
-    return reporting
-
-
-class _Folder(Operations):  # type: ignore[misc]
-    """The cache directory as FUSE shows it."""
-
-    use_ns = True
-
-    def __init__(self, cache: _Cache, ready: Callable[[], None]) -> None:
-        self.cache, self.ready = cache, ready
-        self.order: list[bytes] = []  # files in the order they were first opened
-        self.seen: set[bytes] = set()
-
-    def init(self, path: str) -> None:
-        self.ready()
-
-    @_errors
-    def getattr(self, path: str, fh: int | None = None) -> dict[str, Any]:
-        self.cache.used = time.monotonic()
-        at = fh if fh is not None else self.cache.path(path)
-        info = os.fstat(at) if isinstance(at, int) else os.lstat(at)
-        mode, mtime_ns = self.cache.seen(at, info)
-        return {
-            "st_mode": mode,
-            "st_ino": info.st_ino,
-            "st_nlink": info.st_nlink,
-            "st_uid": info.st_uid,
-            "st_gid": info.st_gid,
-            "st_size": info.st_size,
-            "st_blocks": (info.st_size + 511) // 512,  # of what is there once it is fetched
-            "st_atime": info.st_atime_ns,
-            "st_mtime": mtime_ns,
-            "st_ctime": self.cache.shown_ctime(info),
-        }
-
-    @_errors
-    def readdir(self, path: str, fh: int) -> list[str]:
-        return [".", "..", *map(os.fsdecode, os.listdir(self.cache.path(path)))]
-
-    @_errors
-    def readlink(self, path: str) -> str:
-        return os.fsdecode(os.readlink(self.cache.path(path)))
-
-    @_errors
-    def open(self, path: str, flags: int) -> int:
-        self.cache.used = time.monotonic()
-        real = self.cache.path(path)
-        if real not in self.seen:
-            self.seen.add(real)
-            self.order.append(os.fsencode(path.lstrip("/")))
-        writes = flags & os.O_ACCMODE != os.O_RDONLY
-        # Writing may change part of a chunk, so all of the file has to be there first.
-        if writes or flags & os.O_TRUNC:
-            fd = os.open(real, os.O_RDONLY | os.O_NOFOLLOW)
-            try:
-                if flags & os.O_TRUNC:
-                    self.cache.drop(fd)
-                else:
-                    self.cache.bring(fd)
-            finally:
-                os.close(fd)
-        # The kernel says where to write: appending here would ignore that.
-        return os.open(real, flags & ~(os.O_APPEND | os.O_CREAT | os.O_EXCL) | os.O_NOFOLLOW)
-
-    @_errors
-    def create(self, path: str, mode: int, fi: Any = None) -> int:
-        flags = os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
-        return os.open(self.cache.path(path), flags, mode)
-
-    @_errors
-    def read(self, path: str, size: int, offset: int, fh: int) -> bytes:
-        self.cache.used = time.monotonic()
-        if self.cache.missing(fh) is not None:
-            with self.cache.counting:
-                self.cache.asked += 1
-            try:
-                self.cache.bring(fh, offset, size)
-            finally:
-                with self.cache.counting:
-                    self.cache.asked -= 1
-        return os.pread(fh, size, offset)
-
-    @_errors
-    def write(self, path: str, data: bytes, offset: int, fh: int) -> int:
-        return os.pwrite(fh, data, offset)
-
-    @_errors
-    def truncate(self, path: str, length: int, fh: int | None = None) -> None:
-        real = self.cache.path(path)
-        fd = os.open(real, os.O_RDONLY | os.O_NOFOLLOW)
-        try:
-            if length:
-                self.cache.bring(fd)
-            else:
-                self.cache.drop(fd)
-        finally:
-            os.close(fd)
-        os.truncate(real, length)
-
-    @_errors
-    def release(self, path: str, fh: int) -> None:
-        os.close(fh)
-
-    @_errors
-    def flush(self, path: str, fh: int) -> None:
-        os.close(os.dup(fh))
-
-    @_errors
-    def fsync(self, path: str, datasync: int, fh: int) -> None:
-        os.fsync(fh)
-
-    @_errors
-    def mkdir(self, path: str, mode: int) -> None:
-        os.mkdir(self.cache.path(path), mode)
-
-    @_errors
-    def rmdir(self, path: str) -> None:
-        os.rmdir(self.cache.path(path))
-
-    @_errors
-    def unlink(self, path: str) -> None:
-        os.unlink(self.cache.path(path))
-
-    @_errors
-    def rename(self, old: str, new: str) -> None:
-        os.rename(self.cache.path(old), self.cache.path(new))
-
-    @_errors
-    def symlink(self, target: str, source: str) -> None:
-        os.symlink(os.fsencode(source), self.cache.path(target))
-
-    @_errors
-    def link(self, target: str, source: str) -> None:
-        os.link(self.cache.path(source), self.cache.path(target), follow_symlinks=False)
-
-    @_errors
-    def chmod(self, path: str, mode: int) -> None:
-        real, mode = self.cache.path(path), stat.S_IMODE(mode)
-        if not stat.S_ISREG(os.lstat(real).st_mode):
-            os.chmod(real, mode)
-            return
-        os.chmod(real, mode | stat.S_IWUSR)
-        if mode & stat.S_IWUSR:
-            with contextlib.suppress(OSError):
-                os.removexattr(real, MODE)
-        else:
-            os.setxattr(real, MODE, b"%d" % mode)
-
-    @_errors
-    def chown(self, path: str, uid: int, gid: int) -> None:
-        os.chown(self.cache.path(path), uid, gid, follow_symlinks=False)
-
-    @_errors
-    def utimens(self, path: str, times: tuple[int, int] | None = None) -> None:
-        now, real = time.time_ns(), self.cache.path(path)
-        with self.cache.lock_of(real):  # not while a file's own time is being put back
-            os.utime(real, ns=times or (now, now), follow_symlinks=False)
-
-    @_errors
-    def statfs(self, path: str) -> dict[str, int]:
-        found = os.statvfs(self.cache.base)
-        blocks = ("bsize", "frsize", "blocks", "bfree", "bavail")
-        names = (*blocks, "files", "ffree", "favail", "namemax")
-        return {f"f_{name}": getattr(found, f"f_{name}") for name in names}
-
-
-class _Fuse(FUSE):  # type: ignore[misc]
-    def rename_fuse_3(self, old: bytes, new: bytes, flags: int) -> int:
-        if flags & ~1:  # swapping two names; "do not replace" the kernel has checked itself
-            return -errno.EINVAL
-        self.rename_fuse_2(old, new)
-        return 0
 
 
 def _build(tree: Path, manifest: Manifest, sizes: dict[bytes, int]) -> None:
@@ -506,8 +319,8 @@ def _prepare(cache: Path, remote: Remote, snapshot: str) -> tuple[Manifest, dict
 class _Filler:
     """Fetches what nobody has asked for yet, the files of the last session first."""
 
-    def __init__(self, cache: _Cache, folder: _Folder) -> None:
-        self.cache, self.folder = cache, folder
+    def __init__(self, cache: _Cache, served: native.Mounted) -> None:
+        self.cache, self.served = cache, served
         self.stop = threading.Event()
         self.threads: list[threading.Thread] = []
 
@@ -537,8 +350,8 @@ class _Filler:
                 yield entry.path
 
     def _fill(self, path: bytes) -> None:
-        # Whoever is using the folder comes first: these threads and theirs share one interpreter.
-        while self.cache.asked or time.monotonic() - self.cache.used < IDLE:
+        # Whoever is using the folder comes first.
+        while self.served.busy(IDLE):
             if self.stop.wait(IDLE / 3):
                 return
         try:
@@ -573,7 +386,7 @@ class _Filler:
         written = last
         while True:
             stopping = self.stop.wait(2)
-            opened = [p for p in self.folder.order.copy() if p != ORDER and b".carryon" not in p]
+            opened = [p for p in self.served.opened() if p != ORDER and b".carryon" not in p]
             # What this session has not opened yet keeps its place behind what it has.
             seen = set(opened)
             order = opened + [p for p in last if p not in seen]
@@ -621,22 +434,18 @@ def mount(
     files = [e for e in manifest.files() if not e.target]
     held = _Cache(cache / "tree", files, _Chunks(remote, places))
 
-    def started() -> None:
+    served = native.mount(str(cache / "tree"), str(folder), held)
+    held.noted = served.keep_ctime
+    filler = _Filler(held, served)
+    try:
         filler.start(fill)
         ready(len(files), manifest.size())
-
-    shown = _Folder(held, started)
-    filler = _Filler(held, shown)
-    try:
-        _Fuse(
-            shown,
-            str(folder),
-            foreground=True,
-            use_ino=True,  # the inodes of the cache, which the index of the folder names
-            default_permissions=True,
-            fsname="carryon",
-        )
+        while served.running():  # until it is unmounted
+            time.sleep(0.1)
+    except KeyboardInterrupt:
+        pass
     finally:
         filler.stop.set()
         for thread in filler.threads:
             thread.join(5)
+        served.unmount()
