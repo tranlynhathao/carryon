@@ -5,7 +5,7 @@ from __future__ import annotations
 import msgspec
 
 from .chunks import digest
-from .tree import Entry, Manifest
+from .tree import Entry, encode
 
 
 class StaleBaseError(ValueError):
@@ -58,20 +58,25 @@ def between(base: bytes, manifest: bytes) -> Delta:
 
 
 def apply(base: bytes, delta: Delta) -> bytes:
-    """The manifest `delta` was taken to, byte for byte: entries are always in path order.
+    """The manifest `delta` was taken to, byte for byte: entries are always in path order. Those
+    that stay are copied as the bytes they are.
 
     It is as untrusted as one that arrives whole: whoever uses it decodes it with its checks.
     """
-    entries = {e.path: e for e in _read(base)}
-    for path in delta.removed:
-        entries.pop(path, None)
-    entries.update((e.path, e) for e in delta.changed)
-    manifest = Manifest(tuple(entries[path] for path in sorted(entries))).encode()
+    path_of = msgspec.msgpack.Decoder(_Path).decode
+    removed = set(delta.removed)
+    changed = sorted(delta.changed, key=lambda e: e.path, reverse=True)  # the next one last
+    entries: list[msgspec.Raw | Entry] = []
+    for raw in msgspec.msgpack.decode(base, type=_Encoded).entries:
+        path = path_of(raw).path
+        while changed and changed[-1].path < path:
+            entries.append(changed.pop())
+        if changed and changed[-1].path == path:
+            entries.append(changed.pop())
+        elif path not in removed:
+            entries.append(raw)
+    entries += reversed(changed)
+    manifest = encode(entries, len(entries))
     if digest(manifest) != delta.tree:
         raise StaleBaseError("the difference does not apply to this base")
     return manifest
-
-
-def _read(manifest: bytes) -> tuple[Entry, ...]:
-    """The entries of a manifest that was checked when it was made or stored."""
-    return msgspec.msgpack.decode(manifest, type=Manifest).entries

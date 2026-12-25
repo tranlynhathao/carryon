@@ -7,7 +7,7 @@ import os
 import threading
 import time
 from collections import deque
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 
@@ -24,7 +24,7 @@ BATCH = 4 << 20  # bytes of small files a reader takes at a time
 MOST_IN_BATCH = 128
 READERS = 1  # a second thread hands the interpreter lock around more than it reads
 AHEAD = 2  # batches read before they are wanted
-BUDGET = 48 << 20  # bytes of packs on their way, packed or not
+BUDGET = 32 << 20  # bytes of packs on their way, packed or not
 
 Chunks = list[tuple[bytes, bytes]]  # (id, contents)
 
@@ -60,30 +60,42 @@ def _whole(entry: Entry, contents: dict[bytes, tuple[bytes, ...]]) -> Entry:
     return msgspec.structs.replace(entry, chunks=contents[entry.target or entry.path])
 
 
-def _encode_tree(
+def _note(out: bytearray, path: bytes, stamp: Stamp, chunks: tuple[bytes, ...]) -> None:
+    """What the next index says of one file."""
+    encoder = msgspec.msgpack.Encoder()
+    encoder.encode_into(path, out, -1)
+    encoder.encode_into((stamp, chunks), out, -1)
+
+
+def _changed(
+    found: Iterable[Found],
+    index: LastSave,
     records: list[bytes],
-    stamps: dict[bytes, bytes],
     contents: dict[bytes, tuple[bytes, ...]],
+    read: list[tuple[bytes, Stamp]],
     known_files: bytearray,
-) -> tuple[bytes, int]:
-    """The manifest and the number of its files. What the next index says of each file is added to
-    `known_files` in the same pass."""
-    encoder, decode = msgspec.msgpack.Encoder(), msgspec.msgpack.Decoder(Entry).decode
-    files = 0
+    report: Saved,
+) -> Iterator[Found]:
+    """Those of `found` that have to be read, as they are found. All are noted on the way."""
+    encoder = msgspec.msgpack.Encoder()
+    for file in found:
+        records.append(encoder.encode(file.entry))
+        report.files += file.entry.kind == "file"
+        if not _holds(file.entry):
+            continue
+        known = index.chunks(file)
+        if known is None:
+            read.append((file.entry.path, file.stamp))
+            yield file
+        else:
+            contents[file.entry.path] = known
+            _note(known_files, file.entry.path, file.stamp, known)
 
-    def entries() -> Iterator[Entry]:
-        nonlocal files
-        for record in records:
-            entry = decode(record)
-            files += entry.kind == "file"
-            if _holds(entry):
-                encoder.encode_into(entry.path, known_files, -1)
-                said = (msgspec.Raw(stamps[entry.path]), contents[entry.path])
-                encoder.encode_into(said, known_files, -1)
-            yield _whole(entry, contents)
 
-    manifest = encode(entries(), len(records))
-    return manifest, files
+def _encode_tree(records: list[bytes], contents: dict[bytes, tuple[bytes, ...]]) -> bytes:
+    """The manifest of the entries in `records`, with the chunks of each file."""
+    decode = msgspec.msgpack.Decoder(Entry).decode
+    return encode((_whole(decode(r), contents) for r in records), len(records))
 
 
 def _read(base: bytes, file: Found) -> Iterator[tuple[bytes, bytes]]:
@@ -108,7 +120,7 @@ def _read_batch(base: bytes, batch: list[Found]) -> list[Chunks]:
     return [list(_read(base, file)) for file in batch]
 
 
-def _batches(files: list[Found]) -> Iterator[list[Found]]:
+def _batches(files: Iterable[Found]) -> Iterator[list[Found]]:
     """Neighbouring files up to BATCH bytes."""
     batch: list[Found] = []
     size = 0
@@ -154,10 +166,11 @@ class _Uploads:
         self.sending.append(self.pool.submit(self._send, group))
 
     def starved(self) -> bool:
-        """Whether the pool has less to do than it can."""
+        """Whether the link is about to run out of packs: one on its way is not enough, as the
+        next one has first to be asked about."""
         while self.sending and self.sending[0].done():
             self._wait()
-        return sum(not f.done() for f in self.sending) < self.most
+        return sum(not f.done() for f in self.sending) < 2
 
     def finish(self) -> None:
         while self.sending:
@@ -219,16 +232,15 @@ class _Packer:
             self.group = _Group()
 
 
-def _one_by_one(
-    contents: dict[bytes, tuple[bytes, ...]], base: bytes, files: list[Found]
+def _noting(
+    contents: dict[bytes, tuple[bytes, ...]], base: bytes, file: Found
 ) -> Iterator[tuple[bytes, bytes]]:
-    """The chunks of `files`, each file noted in `contents` once it has been read."""
-    for file in files:
-        ids = []
-        for chunk, data in _read(base, file):
-            ids.append(chunk)
-            yield chunk, data
-        contents[file.entry.path] = tuple(ids)
+    """The chunks of one file, which is noted in `contents` once it has been read."""
+    ids = []
+    for chunk, data in _read(base, file):
+        ids.append(chunk)
+        yield chunk, data
+    contents[file.entry.path] = tuple(ids)
 
 
 def _read_into(
@@ -236,7 +248,7 @@ def _read_into(
     known: set[bytes],
     contents: dict[bytes, tuple[bytes, ...]],
     base: bytes,
-    files: list[Found],
+    files: Iterable[Found],
     pool: ThreadPoolExecutor,
 ) -> None:
     """Read `files`, note the chunks of each in `contents`, and send those not in `known`.
@@ -247,14 +259,30 @@ def _read_into(
     and fill in whenever the uploads run short.
     """
     small, large = _Packer(uploads, known), _Packer(uploads, known)
-    big = _one_by_one(contents, base, [f for f in files if f.entry.size > BATCH])
+    later: deque[Found] = deque()  # large files that were found and not yet read
+    reading: Iterator[tuple[bytes, bytes]] | None = None
     waiting: deque[tuple[list[Found], Future[list[Chunks]]]] = deque()
+
+    def fill() -> None:
+        """Read large files, a chunk at a time, until a pack of them has gone off."""
+        nonlocal reading
+        while reading or later:
+            reading = reading or _noting(contents, base, later.popleft())
+            for chunk, data in reading:
+                if large.add(chunk, data):
+                    return
+            reading = None
+
+    def small_ones() -> Iterator[Found]:
+        for file in files:
+            if file.entry.size > BATCH:
+                later.append(file)
+            else:
+                yield file
 
     def take() -> None:
         if uploads.starved():
-            for chunk, data in big:  # a large file is never held whole
-                if large.add(chunk, data):
-                    break
+            fill()
         batch, future = waiting.popleft()
         for file, chunks in zip(batch, future.result(), strict=True):
             ids = []
@@ -263,17 +291,16 @@ def _read_into(
                 small.add(chunk, data)
             contents[file.entry.path] = tuple(ids)
 
-    for batch in _batches([f for f in files if f.entry.size <= BATCH]):
+    for batch in _batches(small_ones()):
         waiting.append((batch, pool.submit(_read_batch, base, batch)))
         while len(waiting) > AHEAD:
             take()
     while waiting:
         take()
-    for chunk, data in big:
-        large.add(chunk, data)
+    while reading or later:
+        fill()
     small.flush()
     large.flush()
-    uploads.finish()
 
 
 @one_at_a_time
@@ -294,7 +321,6 @@ def save(
     """
     base = os.fsencode(root)
     report = Saved()
-    encoder = msgspec.msgpack.Encoder()
     clock = time.perf_counter()
     lost = False  # whether the store no longer has what the last save counts on
 
@@ -308,57 +334,52 @@ def save(
         for _ in range(TRIES):
             index = LastSave() if lost else LastSave.load(root)
             parent = LastSave.load(root).snapshot if lost else index.snapshot
+            followed = bool(index.files)
+            # Every chunk the snapshot needs has to be kept from collection until the commit.
+            # The parent's are kept by renewing it, which costs one small request.
+            held = index.every_chunk()
+            if held and not remote.renew(parent):
+                held -= remote.missing(held)
+            lap("ask")
+
             taken_ns = time.time_ns()
             # The tree is kept encoded: as objects it takes several times the memory.
             records: list[bytes] = []
-            stamps: dict[bytes, bytes] = {}
             contents: dict[bytes, tuple[bytes, ...]] = {}
-            changed: list[Found] = []
-            for file in walk(root, ignore):
-                records.append(encoder.encode(file.entry))
-                if _holds(file.entry):
-                    stamps[file.entry.path] = encoder.encode(file.stamp)
-                    known = index.chunks(file)
-                    if known is None:
-                        changed.append(file)
-                    else:
-                        contents[file.entry.path] = known
-            lap("scan")
-            # Every chunk the snapshot needs has to be kept from collection until the commit.
-            # The parent's are kept by renewing it, which costs one small request.
-            followed = bool(index.files)
-            held = index.every_chunk(contents)
-            if held and not remote.renew(index.snapshot):
-                held = {c for chunks in contents.values() for c in chunks}
-                if held and remote.missing(held):
-                    lost = True  # the store lost chunks the index counts on: read everything
-                    continue
-            del index
-            lap("ask")
+            read: list[tuple[bytes, Stamp]] = []
+            known_files = bytearray(b"\xdf\0\0\0\0")  # the files of the next index, as a map32
+            report.files = 0
+
             uploads = _Uploads(remote, senders, workers)
-            report.read += len(changed)
             try:
+                changed = _changed(
+                    walk(root, ignore), index, records, contents, read, known_files, report
+                )
                 _read_into(uploads, held, contents, base, changed, readers)
+                report.read += len(read)
+                del held, index
+                # The manifest is made while the last packs are on their way.
+                manifest = _encode_tree(records, contents)
+                for path, stamp in read:
+                    if path in contents:  # not a further hard link
+                        _note(known_files, path, stamp, contents[path])
+                known_files[1:5] = len(contents).to_bytes(4, "big")
+                del records, contents, read
+                previous = kept_manifest(root, parent) if parent else b""
+                uploads.finish()
             except _ChangedError:
                 continue
             finally:
                 report.packs += uploads.packs
                 report.sent += uploads.sent
-            del held, changed
             lap("transfer")
 
-            # The manifest and the next index, from one pass over the tree.
-            known_files = bytearray(b"\xdf" + len(contents).to_bytes(4, "big"))  # a map32
-
-            manifest, report.files = _encode_tree(records, stamps, contents, known_files)
-            del records, stamps, contents
-            previous = kept_manifest(root, parent) if parent else b""
             try:
                 report.snapshot = remote.commit(manifest, parent, note, previous)
             except MissingChunksError:
                 if not followed:
                     raise
-                lost = True
+                lost = True  # the store lost chunks the index counts on: read everything
                 continue
             del previous
             lap("commit")

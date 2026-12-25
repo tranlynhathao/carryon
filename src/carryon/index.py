@@ -68,13 +68,10 @@ class LastSave(msgspec.Struct):
         known = None if raw is None else msgspec.msgpack.decode(raw, type=Known)
         return _unchanged(known, found.stamp, self.taken_ns)
 
-    def every_chunk(self, known: dict[bytes, tuple[bytes, ...]]) -> set[bytes]:
-        """The chunks of all its files. `known` holds those of the unchanged ones already."""
-        held = {c for chunks in known.values() for c in chunks}
-        for path, raw in self.files.items():
-            if path not in known:
-                held.update(msgspec.msgpack.decode(raw, type=Known)[1])
-        return held
+    def every_chunk(self) -> set[bytes]:
+        """The chunks of all its files."""
+        decode = msgspec.msgpack.Decoder(Known).decode
+        return {chunk for raw in self.files.values() for chunk in decode(raw)[1]}
 
     @staticmethod
     def load(root: Path) -> LastSave:
