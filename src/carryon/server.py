@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -12,7 +13,7 @@ import boto3
 import msgspec
 from botocore.config import Config
 from botocore.exceptions import ClientError
-from psycopg_pool import ConnectionPool
+from psycopg_pool import ConnectionPool, PoolTimeout
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
@@ -22,6 +23,7 @@ from starlette.routing import Route
 from .catalog import Catalog, OverQuotaError, UnknownObjectError
 from .chunks import LARGEST, digest
 from .delta import Delta, StaleBaseError, apply, between
+from .limit import Limiter
 from .packs import (
     LARGEST_COMPRESSED,
     LARGEST_FRAME,
@@ -55,6 +57,10 @@ class Settings:
     max_entries: int = MOST_ENTRIES
     quota_bytes: int = 0
     """The most a tenant may store, unless it has a limit of its own; 0 for no limit."""
+    rate: float = 0
+    """Requests a second a tenant may make; 0 for no limit."""
+    burst: int = 0
+    """Requests it may make at once after a pause; by default as many as in one second."""
 
 
 class Refused(Exception):  # noqa: N818
@@ -131,6 +137,8 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
     if bootstrap_key:
         catalog.add_tenant(bootstrap_key)
 
+    limiter = Limiter(settings.rate, settings.burst) if settings.rate > 0 else None
+
     def handler(work: Callable[[int, Request, bytes], object]) -> Any:
         """Run `work` for the tenant of the request, in a thread, and encode what it returns."""
 
@@ -141,10 +149,18 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
                 tenant = await run_in_threadpool(known, key) if known else None
                 if tenant is None:
                     raise Refused(401, "unknown API key")
+                if limiter and (wait := limiter.wait(tenant)):
+                    # Told before the body is read: a client that is held back costs little.
+                    reply = _reply(Problem("too many requests, try again shortly"), 429)
+                    reply.headers["Retry-After"] = str(math.ceil(wait))
+                    reply.headers["Retry-After-Ms"] = str(math.ceil(wait * 1000))
+                    return reply
                 body = await _read(request)
                 result = await run_in_threadpool(work, tenant, request, body)
             except Refused as e:
                 return _reply(e.problem, e.status)
+            except PoolTimeout:
+                return _reply(Problem("the service is busy, try again"), 503)
             except TooLargeError as e:
                 return _reply(Problem(str(e)), 413)
             except OverQuotaError as e:

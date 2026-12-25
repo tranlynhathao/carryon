@@ -231,6 +231,8 @@ def _settings() -> Settings:
         bucket=read("S3_BUCKET", "carryon"),
         s3_public_endpoint=read("S3_PUBLIC_ENDPOINT", ""),
         quota_bytes=int(read("CARRYON_QUOTA_BYTES", "0")),
+        rate=float(read("CARRYON_RATE", "0")),
+        burst=int(read("CARRYON_BURST", "0")),
     )
 
 
@@ -303,3 +305,7 @@ def _parser() -> argparse.ArgumentParser:
     c = command("gc", _collect, "Remove stored data that no snapshot needs")
     c.add_argument("--older-than", type=float, default=24, metavar="HOURS")
     return parser
+
+
+if __name__ == "__main__":
+    main()

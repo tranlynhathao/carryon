@@ -19,6 +19,7 @@ from .remote import MissingChunksError, Pack, Place
 from .wire import Committed, Located, NewPack, Problem, SnapshotInfo, Upload
 
 TRIES = 5
+PATIENCE = 120.0  # seconds a request waits, in all, for a service that says it is asked too often
 T = TypeVar("T")
 
 
@@ -28,6 +29,10 @@ class ServiceError(RuntimeError):
 
 class QuotaExceededError(ServiceError):
     """The tenant may not store more. Delete snapshots and collect garbage to make room."""
+
+
+class RateLimitedError(ServiceError):
+    """The service went on saying that the tenant asks too often."""
 
 
 class HttpRemote:
@@ -132,7 +137,9 @@ def _send(
     packs do not pile up in memory meanwhile, neither is left holding one.
     """
     sized = {"Content-Length": str(len(body))} | (headers or {})
-    for left in reversed(range(TRIES)):
+    left, held = TRIES, 0.0
+    while True:
+        left -= 1
         try:
             content = iter([body]) if body else b""  # an iterator lets go of the body once sent
             request = client.build_request(method, url, content=content, headers=sized)
@@ -150,10 +157,23 @@ def _send(
         else:
             if reply.is_success:
                 return reply
-            if not left or reply.status_code not in (429, 500, 502, 503, 504):
+            if reply.status_code == 429 and held < PATIENCE:
+                # Not a failure: the service says when to come back, and that is when.
+                left += 1
+                pause = max(0.01, _told_to_wait(reply))
+                held += pause
+                time.sleep(pause * random.uniform(1, 1.5))  # not all at the same moment
+                continue
+            if not left or reply.status_code not in (500, 502, 503, 504):
                 raise _error(reply)
         time.sleep(random.uniform(0, 0.1 * 2 ** (TRIES - left)))
-    raise AssertionError("unreachable")
+
+
+def _told_to_wait(reply: httpx.Response) -> float:
+    for header, unit in (("Retry-After-Ms", 1000), ("Retry-After", 1)):
+        with contextlib.suppress(KeyError, ValueError):
+            return min(float(reply.headers[header]) / unit, 60.0)
+    return 1.0
 
 
 def _fill(into: bytearray, reply: httpx.Response) -> None:
@@ -174,6 +194,8 @@ def _error(reply: httpx.Response) -> Exception:
         return ServiceError(f"{reply.request.url.host} answered {reply.status_code}")
     if problem.missing:
         return MissingChunksError(problem.missing)
+    if reply.status_code == 429:
+        return RateLimitedError(problem.message)
     if reply.status_code == 507:
         return QuotaExceededError(problem.message)
     return ServiceError(problem.message)

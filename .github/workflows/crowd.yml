@@ -1,0 +1,27 @@
+name: crowd
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [bench/crowd.py, .github/workflows/crowd.yml, src/carryon/server.py, src/carryon/catalog.py]
+
+permissions:
+  contents: read
+
+jobs:
+  crowd:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - run: uv sync --locked --all-extras
+      - run: docker compose up -d --wait
+      - run: uv run python bench/crowd.py --out crowd.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crowd
+          path: crowd.json

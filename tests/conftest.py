@@ -1,3 +1,4 @@
+import contextlib
 import os
 import socket
 import threading
@@ -33,8 +34,8 @@ def app() -> Starlette:
     return create_app(SETTINGS)
 
 
-@pytest.fixture(scope="session")
-def url(app: Starlette) -> Iterator[str]:
+@contextlib.contextmanager
+def serving(app: Starlette) -> Iterator[str]:
     listener = socket.create_server(("127.0.0.1", 0))
     server = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
     thread = threading.Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
@@ -44,6 +45,12 @@ def url(app: Starlette) -> Iterator[str]:
     yield f"http://127.0.0.1:{listener.getsockname()[1]}"
     server.should_exit = True
     thread.join()
+
+
+@pytest.fixture(scope="session")
+def url(app: Starlette) -> Iterator[str]:
+    with serving(app) as address:
+        yield address
 
 
 @pytest.fixture

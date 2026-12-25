@@ -1,4 +1,8 @@
+import dataclasses
+import os
+import time
 import uuid
+from collections.abc import Iterator
 from datetime import timedelta
 from pathlib import Path
 
@@ -14,16 +18,16 @@ from carryon import client as clients
 from carryon import packs
 from carryon.catalog import STORED, Catalog
 from carryon.chunks import digest
-from carryon.client import ServiceError
+from carryon.client import HttpRemote, RateLimitedError, ServiceError
 from carryon.packs import CorruptError
 from carryon.remote import MissingChunksError, Pack
 from carryon.restore import restore
 from carryon.save import save
-from carryon.server import collect_garbage
+from carryon.server import collect_garbage, create_app
 from carryon.tree import Entry, Manifest
 from carryon.wire import NewPack, Upload
 
-from .conftest import SETTINGS, Connect
+from .conftest import SETTINGS, Connect, serving
 from .test_roundtrip import picture, root  # noqa: F401
 
 NOW = timedelta(0)
@@ -163,6 +167,53 @@ def test_a_busy_service_is_asked_again(
     assert picture(tmp_path / "back") == picture(root)
     assert len(remote.snapshots()) == 1
     assert max(seen.values()) >= 3  # it did go wrong, twice
+
+
+@pytest.fixture
+def limited() -> Iterator[tuple[Starlette, str]]:
+    """A service of its own that lets a tenant ask 5 times a second, and its address."""
+    if not os.environ.get("CARRYON_SERVICES"):
+        pytest.skip("needs `make services` and CARRYON_SERVICES=1")
+    app = create_app(dataclasses.replace(SETTINGS, rate=5, burst=2))
+    with serving(app) as address:
+        yield app, address
+
+
+def test_a_client_held_back_waits_and_gets_through(
+    root: Path,  # noqa: F811
+    tmp_path: Path,
+    limited: tuple[Starlette, str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    app, address = limited
+    key = uuid.uuid4().hex
+    app.state.catalog.add_tenant(key)
+    real, answers = httpx.Client.send, list[int]()
+
+    def noted(self: httpx.Client, request: httpx.Request, **more: object) -> httpx.Response:
+        reply = real(self, request, **more)  # type: ignore[arg-type]
+        answers.append(reply.status_code)
+        return reply
+
+    monkeypatch.setattr(httpx.Client, "send", noted)
+    remote = HttpRemote(address, key, "work")
+    started = time.monotonic()
+    restore(tmp_path / "back", remote, save(root, remote).snapshot)
+    took = time.monotonic() - started
+    assert picture(tmp_path / "back") == picture(root)
+    assert answers.count(429) > 0
+    let_through = sum(status != 429 for status in answers)
+    assert took >= (let_through - 2 - 6) / 5  # the store's own requests are not limited
+
+    monkeypatch.setattr("carryon.client.PATIENCE", 0.0)
+
+    def ask_often() -> None:
+        for _ in range(10):
+            remote.snapshots()
+
+    with pytest.raises(RateLimitedError):
+        ask_often()
+    remote.close()
 
 
 @pytest.mark.parametrize("size", [3, 5])
