@@ -16,7 +16,7 @@ jobs:
         include:
           - { runner: ubuntu-24.04, target: x86_64 }
           - { runner: ubuntu-24.04-arm, target: aarch64 }
-          - { runner: macos-14, target: aarch64 }
+          - { runner: macos-15, target: aarch64 }
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -96,7 +96,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-14]
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
