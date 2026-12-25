@@ -4,11 +4,15 @@ from pathlib import Path
 
 import httpx
 import msgspec
+import psycopg
 import pytest
+from psycopg import sql
+from psycopg_pool import ConnectionPool
 from starlette.applications import Starlette
 
 from carryon import client as clients
 from carryon import packs
+from carryon.catalog import STORED, Catalog
 from carryon.chunks import digest
 from carryon.client import ServiceError
 from carryon.packs import CorruptError
@@ -19,7 +23,7 @@ from carryon.server import collect_garbage
 from carryon.tree import Entry, Manifest
 from carryon.wire import NewPack, Upload
 
-from .conftest import Connect
+from .conftest import SETTINGS, Connect
 from .test_roundtrip import picture, root  # noqa: F401
 
 NOW = timedelta(0)
@@ -219,3 +223,32 @@ def test_a_renewed_snapshot_keeps_its_packs_though_it_is_deleted(
     collect_garbage(catalog, store, timedelta(hours=1))
     assert not remote.renew(first)  # it is gone, but what it held is still there
     remote.commit(tree(b"held"))
+
+
+def test_chunks_are_found_by_id_while_statistics_are_old(app: Starlette) -> None:
+    name = f"plan_{uuid.uuid4().hex}"
+    with psycopg.connect(SETTINGS.database, autocommit=True) as admin:
+        admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
+        try:
+            fresh = SETTINGS.database.rsplit("/", 1)[0] + f"/{name}"
+            with ConnectionPool(fresh, min_size=1) as pool:
+                Catalog(pool).migrate()
+                with pool.connection() as db:
+                    # The statistics say the table is empty, as they do during a first save.
+                    db.execute("ALTER TABLE chunks SET (autovacuum_enabled = off)")
+                    db.execute("ANALYZE chunks")
+                    db.execute("INSERT INTO tenants (key_hash) VALUES ('x')")
+                    db.execute("INSERT INTO packs VALUES (1, 'p', 'o', 1)")
+                    db.execute(
+                        "INSERT INTO chunks SELECT 1, sha256(n::text::bytea), 'p', 0, 1, 0, 1"
+                        " FROM generate_series(1, 20000) n"
+                    )
+                    ids = [digest(b"%d" % n) for n in range(700)]
+                    plan = db.execute(
+                        f"EXPLAIN SELECT c.id FROM {STORED}", {"tenant": 1, "ids": ids}
+                    ).fetchall()
+        finally:
+            admin.execute(sql.SQL("DROP DATABASE {}").format(sql.Identifier(name)))
+    text = "\n".join(line for (line,) in plan)
+    assert "using chunks_pkey" in text
+    assert "(id = wanted.id)" in text
