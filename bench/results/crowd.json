@@ -3,54 +3,139 @@
   "system": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
   "processors": 4
  },
- "commit": "b0567c582470e54bbeabb9360f5be0f08406f157",
+ "commit": "5cdc709de7e8bd0164480f8fe8c1a034a5ec1f34",
  "rounds": [
   {
    "clients": 200,
    "tenants": 20,
+   "service_processes": 1,
    "requests_a_second_per_tenant": 0,
    "failed": 0,
    "errors": [],
    "times_told_to_wait": 0,
-   "seconds_in_all": 14.5,
+   "requests_repeated": 0,
+   "seconds_in_all": 19.6,
    "first": {
-    "median": 3.59,
-    "95th": 4.62,
-    "slowest": 4.77
+    "median": 4.59,
+    "95th": 4.95,
+    "slowest": 5.17
    },
    "second": {
-    "median": 2.47,
-    "95th": 3.15,
-    "slowest": 3.17
+    "median": 4.11,
+    "95th": 4.84,
+    "slowest": 4.86
    },
    "restore": {
-    "median": 1.35,
-    "95th": 1.95,
-    "slowest": 1.97
+    "median": 1.71,
+    "95th": 2.57,
+    "slowest": 2.9
    }
   },
   {
    "clients": 200,
    "tenants": 20,
+   "service_processes": 1,
    "requests_a_second_per_tenant": 5,
    "failed": 0,
    "errors": [],
-   "times_told_to_wait": 4719,
-   "seconds_in_all": 36.2,
+   "times_told_to_wait": 3879,
+   "requests_repeated": 0,
+   "seconds_in_all": 35.1,
    "first": {
-    "median": 4.67,
-    "95th": 8.44,
-    "slowest": 10.32
+    "median": 5.3,
+    "95th": 8.13,
+    "slowest": 9.74
    },
    "second": {
-    "median": 6.05,
-    "95th": 10.07,
-    "slowest": 12.14
+    "median": 6.18,
+    "95th": 9.65,
+    "slowest": 11.52
    },
    "restore": {
-    "median": 2.53,
-    "95th": 5.79,
-    "slowest": 9.26
+    "median": 2.47,
+    "95th": 5.81,
+    "slowest": 7.53
+   }
+  },
+  {
+   "clients": 200,
+   "tenants": 20,
+   "service_processes": 3,
+   "requests_a_second_per_tenant": 0,
+   "failed": 0,
+   "errors": [],
+   "times_told_to_wait": 0,
+   "requests_repeated": 0,
+   "seconds_in_all": 17.1,
+   "first": {
+    "median": 3.28,
+    "95th": 3.91,
+    "slowest": 4.2
+   },
+   "second": {
+    "median": 1.75,
+    "95th": 2.27,
+    "slowest": 2.41
+   },
+   "restore": {
+    "median": 0.59,
+    "95th": 0.89,
+    "slowest": 1.04
+   }
+  },
+  {
+   "clients": 200,
+   "tenants": 20,
+   "service_processes": 3,
+   "requests_a_second_per_tenant": 5,
+   "failed": 0,
+   "errors": [],
+   "times_told_to_wait": 3934,
+   "requests_repeated": 0,
+   "seconds_in_all": 35.6,
+   "first": {
+    "median": 4.18,
+    "95th": 7.19,
+    "slowest": 9.16
+   },
+   "second": {
+    "median": 5.48,
+    "95th": 9.34,
+    "slowest": 11.71
+   },
+   "restore": {
+    "median": 1.39,
+    "95th": 5.02,
+    "slowest": 6.94
+   }
+  },
+  {
+   "clients": 200,
+   "tenants": 20,
+   "service_processes": 3,
+   "requests_a_second_per_tenant": 0,
+   "failed": 0,
+   "errors": [],
+   "times_told_to_wait": 0,
+   "requests_repeated": 18,
+   "seconds_in_all": 18.6,
+   "killed_one_while_saving": true,
+   "packs_stored_when_killed": 52,
+   "processes_left": 2,
+   "first": {
+    "median": 3.76,
+    "95th": 4.64,
+    "slowest": 5.11
+   },
+   "second": {
+    "median": 2.5,
+    "95th": 3.03,
+    "slowest": 3.08
+   },
+   "restore": {
+    "median": 1.98,
+    "95th": 2.57,
+    "slowest": 2.85
    }
   }
  ]

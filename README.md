@@ -54,8 +54,8 @@ Files are cut into chunks where their content says so (in Rust, with a Python ve
 - **The same files back.** Symbolic and hard links, modes, times, empty folders, sparse files and names that are not text. Property tests save random trees and compare what returns.
 - **All or nothing.** A restore builds the new tree beside the folder and swaps it in with one rename: killed half-way, it leaves the old tree or the new one.
 - **Untrusted workspaces.** A snapshot cannot write outside its folder, sizes are bounded by client and service, chunks are checked against their BLAKE3 hash, and deduplication is kept apart per tenant, so nobody learns what another stores.
-- **Many at once.** One save or restore of a folder at a time, and garbage collection leaves alone what a running save relies on. 200 clients of 20 tenants saving at the same moment on one service process (a GitHub runner, 4 processors): none failed or got another's files; a first save of 120 files, 1.3 MB, took 3.6 s at the middle and 4.6 s at the 95th percentile ([raw](bench/results/crowd.json), `bench/crowd.py`).
-- **Limits per tenant.** `CARRYON_QUOTA_BYTES` bounds what is stored (or `carryon quota BYTES` for one tenant), `CARRYON_RATE` the requests a second. A client that is over the rate is told when to come back and does so on its own; held to 5 a second, the same 200 clients all got through, with a 95th percentile of 8 s for the first save.
+- **Many at once.** One save or restore of a folder at a time, and garbage collection leaves alone what a running save relies on. 200 clients of 20 tenants saving at the same moment (a GitHub runner, 4 processors), on one service process and on three behind nginx (`docker compose --profile many up`): none failed or got another's files. With one of the three killed in the middle of the first saves, 18 requests were sent again and every client finished. A first save of 120 files, 1.3 MB, took 4.6 s at the middle on one process and 3.3 s on three ([raw](bench/results/crowd.json), `bench/crowd.py`).
+- **Limits per tenant.** `CARRYON_QUOTA_BYTES` bounds what is stored (or `carryon quota BYTES` for one tenant), `CARRYON_RATE` the requests a second. A client that is over the rate is told when to come back and does so on its own; held to 5 a second, counted in Postgres for all service processes together, the same 200 clients all got through, with a 95th percentile of 8 s for the first save.
 - **Optional encryption.** With `CARRYON_SECRET` set (`carryon keygen`), contents and names are encrypted before they leave the machine. The store still sees the number and sizes of chunks and which snapshots share them, and could hand back another of your snapshots unnoticed.
 
 ## Measured
@@ -161,7 +161,7 @@ Tests: `uv run pytest`, with `CARRYON_SERVICES=1` to include those against Postg
 - Extended attributes, owners and set-id bits are not saved.
 - A snapshot is not one instant across files that are being written while it is taken.
 - Replacing a folder that holds files needs a file system that can swap two folders. `--in-place` does without, and then a killed restore has to be run again. A shell standing in a replaced folder has to `cd` into it again.
-- The rate limit is counted by each service process for itself, and more than one process has not been load-tested. A tenant over its quota has to delete snapshots and wait for collection to get room back.
+- A tenant over its quota has to delete snapshots and wait for collection to get room back.
 - The hook has been run in a real Claude Code session; under Codex it is tested with the documented input only.
 
 ## Related work
