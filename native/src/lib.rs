@@ -16,6 +16,9 @@ use pyo3::exceptions::{PyOSError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
 
+#[cfg(target_os = "linux")]
+mod mount;
+
 /// The ends of the chunks of `data`. `gear` holds the 256 numbers of the rolling hash.
 #[pyfunction]
 fn cut(
@@ -265,5 +268,10 @@ impl Ids {
 fn carryon_native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(cut, module)?)?;
     module.add_function(wrap_pyfunction!(read_files, module)?)?;
+    #[cfg(target_os = "linux")]
+    {
+        module.add_function(wrap_pyfunction!(mount::mount, module)?)?;
+        module.add_class::<mount::Mounted>()?;
+    }
     module.add_class::<Ids>()
 }

@@ -2,7 +2,7 @@ name: mount-benchmark
 
 on:
   push:
-    paths: ["bench/mounted.py", "bench/bench.py", "src/carryon/mount.py", ".github/workflows/mount.yml"]
+    paths: ["bench/mounted.py", "bench/bench.py", "src/carryon/mount.py", "native/**", ".github/workflows/mount.yml"]
   workflow_dispatch:
 
 permissions:

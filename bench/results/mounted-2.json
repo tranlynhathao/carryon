@@ -6,52 +6,52 @@
   "python": "3.13.18",
   "restic": "0.17.3",
   "zstd": "*** Zstandard CLI (64-bit) v1.6.0, by Yann Collet ***",
-  "commit": "5c9bda7d56bf0846e64c3f00013708b39fcbac9c"
+  "commit": "c17a5d50c518a161bc68b9d1c566c39cdf0aa78d"
  },
  "rows": [
   {
    "link": "local",
    "how": "restore",
-   "ready_seconds": 7.35,
-   "ready_received": 620982047,
+   "ready_seconds": 7.24,
+   "ready_received": 621406325,
    "git_status": "",
-   "git_status_seconds": 7.49,
-   "git_status_received": 620982047,
-   "test_seconds": 7.8,
-   "test_received": 620982047
+   "git_status_seconds": 7.42,
+   "git_status_received": 621406325,
+   "test_seconds": 7.66,
+   "test_received": 621406325
   },
   {
    "link": "local",
    "how": "mount",
-   "ready_seconds": 3.61,
-   "ready_received": 12970493,
+   "ready_seconds": 4.6,
+   "ready_received": 11613685,
    "git_status": "",
-   "git_status_seconds": 13.22,
-   "git_status_received": 422961071,
-   "test_seconds": 13.5,
-   "test_received": 425019006
+   "git_status_seconds": 6.32,
+   "git_status_received": 59662738,
+   "test_seconds": 6.53,
+   "test_received": 61720673
   },
   {
    "link": "200mbit",
    "how": "restore",
-   "ready_seconds": 28.66,
-   "ready_received": 629229352,
+   "ready_seconds": 28.92,
+   "ready_received": 628924385,
    "git_status": "",
-   "git_status_seconds": 28.8,
-   "git_status_received": 629229352,
-   "test_seconds": 29.01,
-   "test_received": 629229352
+   "git_status_seconds": 29.1,
+   "git_status_received": 628924385,
+   "test_seconds": 29.27,
+   "test_received": 628924385
   },
   {
    "link": "200mbit",
    "how": "mount",
-   "ready_seconds": 4.32,
-   "ready_received": 11652799,
+   "ready_seconds": 5.34,
+   "ready_received": 11641735,
    "git_status": "",
-   "git_status_seconds": 15.31,
-   "git_status_received": 60897030,
-   "test_seconds": 15.7,
-   "test_received": 62957869
+   "git_status_seconds": 9.66,
+   "git_status_received": 59746030,
+   "test_seconds": 9.98,
+   "test_received": 61805747
   }
  ]
 }

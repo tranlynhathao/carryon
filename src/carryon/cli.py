@@ -154,7 +154,7 @@ def _mount(args: argparse.Namespace) -> None:
     try:
         from .mount import mount
     except (ImportError, OSError):  # OSError: libfuse is not there
-        sys.exit("carryon: mount needs Linux, libfuse and the 'mount' extra")
+        sys.exit("carryon: mount needs Linux and carryon's Rust extension (the 'native' extra)")
     start = time.perf_counter()
     remote = _remote(args)
 

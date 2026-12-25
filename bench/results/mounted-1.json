@@ -6,52 +6,52 @@
   "python": "3.13.18",
   "restic": "0.17.3",
   "zstd": "*** Zstandard CLI (64-bit) v1.6.0, by Yann Collet ***",
-  "commit": "5c9bda7d56bf0846e64c3f00013708b39fcbac9c"
+  "commit": "c17a5d50c518a161bc68b9d1c566c39cdf0aa78d"
  },
  "rows": [
   {
    "link": "local",
    "how": "restore",
-   "ready_seconds": 6.84,
-   "ready_received": 621169815,
+   "ready_seconds": 5.52,
+   "ready_received": 622355800,
    "git_status": "",
-   "git_status_seconds": 7.01,
-   "git_status_received": 621169815,
-   "test_seconds": 7.22,
-   "test_received": 621169815
+   "git_status_seconds": 5.67,
+   "git_status_received": 622355800,
+   "test_seconds": 5.84,
+   "test_received": 622355800
   },
   {
    "link": "local",
    "how": "mount",
-   "ready_seconds": 4.69,
-   "ready_received": 12177245,
+   "ready_seconds": 3.99,
+   "ready_received": 11611217,
    "git_status": "",
-   "git_status_seconds": 12.55,
-   "git_status_received": 59468422,
-   "test_seconds": 12.78,
-   "test_received": 61526357
+   "git_status_seconds": 5.43,
+   "git_status_received": 60690055,
+   "test_seconds": 5.61,
+   "test_received": 62747990
   },
   {
    "link": "200mbit",
    "how": "restore",
-   "ready_seconds": 28.66,
-   "ready_received": 628664362,
+   "ready_seconds": 28.32,
+   "ready_received": 629629578,
    "git_status": "",
-   "git_status_seconds": 28.82,
-   "git_status_received": 628664362,
-   "test_seconds": 28.99,
-   "test_received": 628664362
+   "git_status_seconds": 28.47,
+   "git_status_received": 629629578,
+   "test_seconds": 28.61,
+   "test_received": 629629578
   },
   {
    "link": "200mbit",
    "how": "mount",
-   "ready_seconds": 5.2,
-   "ready_received": 11641011,
+   "ready_seconds": 4.93,
+   "ready_received": 11638673,
    "git_status": "",
-   "git_status_seconds": 15.56,
-   "git_status_received": 59550678,
-   "test_seconds": 15.98,
-   "test_received": 61610395
+   "git_status_seconds": 9.08,
+   "git_status_received": 60773017,
+   "test_seconds": 9.35,
+   "test_received": 62832734
   }
  ]
 }
