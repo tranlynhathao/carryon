@@ -77,7 +77,14 @@ def _remote(args: argparse.Namespace) -> Remote:
     try:
         from .sealed import Sealed
 
-        return Sealed(service, bytes.fromhex(secret))
+        state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state")
+        return Sealed(
+            service,
+            bytes.fromhex(secret),
+            args.workspace,
+            state / "carryon" / "heads",
+            args.server,
+        )
     except ImportError:
         sys.exit("carryon: encryption needs the 'crypto' extra")
     except ValueError:
@@ -175,7 +182,7 @@ def _mount(args: argparse.Namespace) -> None:
 
 
 def _log(args: argparse.Namespace) -> None:
-    snapshots = _service(args).snapshots()[::-1]
+    snapshots = _remote(args).snapshots()[::-1]
     turns = {s.id: f"@{n}" for n, s in enumerate(snapshots, 1)}
     for s in snapshots:
         when = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(s.created_at))
@@ -203,8 +210,14 @@ def _fork(args: argparse.Namespace) -> None:
 
 
 def _delete(args: argparse.Namespace) -> None:
-    service = _service(args)
-    service.delete(_turn(service, args.snapshot))
+    service, remote = _service(args), _remote(args)
+    snapshot = _turn(remote, args.snapshot)
+    service.delete(snapshot)
+    if remote is not service:
+        from .sealed import Sealed
+
+        assert isinstance(remote, Sealed)
+        remote.forget(snapshot)
 
 
 def _serve(args: argparse.Namespace) -> None:

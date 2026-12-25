@@ -2,14 +2,14 @@
 
 from collections.abc import Collection
 
-from carryon.chunks import digest
 from carryon.remote import MissingChunksError, Pack, Place
 from carryon.tree import Manifest
-from carryon.wire import SnapshotInfo
+from carryon.wire import SnapshotInfo, snapshot_id
 
 
 class MemoryRemote:
-    def __init__(self) -> None:
+    def __init__(self, workspace: str = "") -> None:
+        self.workspace = workspace
         self.packs: dict[bytes, bytes] = {}
         self.places: dict[bytes, Place] = {}
         self.manifests: dict[str, bytes] = {}
@@ -31,7 +31,7 @@ class MemoryRemote:
             raise MissingChunksError(lost)
         if parent and self.manifests.get(parent) == manifest:
             return parent
-        snapshot = digest(parent.encode() + manifest).hex()[:32]
+        snapshot = snapshot_id(self.workspace, parent, manifest)
         if snapshot not in self.manifests:
             self.manifests[snapshot] = manifest
             files = sum(1 for _ in Manifest.decode(manifest).files())
