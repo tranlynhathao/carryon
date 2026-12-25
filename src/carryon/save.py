@@ -24,7 +24,9 @@ BATCH = 4 << 20  # bytes of small files a reader takes at a time
 MOST_IN_BATCH = 128
 READERS = 1  # a second thread hands the interpreter lock around more than it reads
 AHEAD = 2  # batches read before they are wanted
-BUDGET = 32 << 20  # bytes of packs on their way, packed or not
+# Bytes of packs on their way, packed or not. A later save holds the last index and two manifests
+# besides, and has less to send.
+FIRST_BUDGET, LATER_BUDGET = 64 << 20, 24 << 20
 
 Chunks = list[tuple[bytes, bytes]]  # (id, contents)
 
@@ -146,11 +148,11 @@ class _Group:
 
 
 class _Uploads:
-    """Packs on their way: at most `most` of them, and `BUDGET` bytes of them, so that memory does
+    """Packs on their way: at most `most` of them, and `budget` bytes of them, so that memory does
     not grow with the workspace."""
 
-    def __init__(self, remote: Remote, pool: ThreadPoolExecutor, most: int) -> None:
-        self.remote, self.pool, self.most = remote, pool, most
+    def __init__(self, remote: Remote, pool: ThreadPoolExecutor, most: int, budget: int) -> None:
+        self.remote, self.pool, self.most, self.budget = remote, pool, most, budget
         self.sending: deque[Future[int]] = deque()
         self.packs = self.sent = 0
         self.bytes = 0
@@ -161,16 +163,16 @@ class _Uploads:
             self._wait()
         size = len(group.data)
         with self.room:
-            self.room.wait_for(lambda: not self.bytes or self.bytes + size <= BUDGET)
+            self.room.wait_for(lambda: not self.bytes or self.bytes + size <= self.budget)
             self.bytes += size
         self.sending.append(self.pool.submit(self._send, group))
 
     def starved(self) -> bool:
-        """Whether the link is about to run out of packs: one on its way is not enough, as the
-        next one has first to be asked about."""
+        """Whether the link is about to run out of packs: two on their way are not enough, as
+        each is first asked about and packed."""
         while self.sending and self.sending[0].done():
             self._wait()
-        return sum(not f.done() for f in self.sending) < 2
+        return sum(not f.done() for f in self.sending) < 3
 
     def finish(self) -> None:
         while self.sending:
@@ -350,7 +352,8 @@ def save(
             known_files = bytearray(b"\xdf\0\0\0\0")  # the files of the next index, as a map32
             report.files = 0
 
-            uploads = _Uploads(remote, senders, workers)
+            budget = LATER_BUDGET if followed else FIRST_BUDGET
+            uploads = _Uploads(remote, senders, workers, budget)
             try:
                 changed = _changed(
                     walk(root, ignore), index, records, contents, read, known_files, report
