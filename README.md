@@ -100,9 +100,7 @@ CARRYON_BOOTSTRAP_KEY=dev-key uv run carryon serve --port 58090
 
 In another terminal, with `export CARRYON_KEY=dev-key`: `uv run carryon save path/to/workspace`, then `log`, `diff @1 @-1`, `restore @1 another/folder` or `fork @1 attempt-a attempt-b`. In Python, `Workspace(folder, HttpRemote(url, key, name)).turn(note)` saves when its block ends.
 
-`docker compose --profile many up -d --build --wait` runs three service processes behind nginx instead. Tests: `uv run pytest`, with `CARRYON_SERVICES=1` to include those against Postgres and the object store.
-
-To operate it: `carryon check [--data]` names the snapshots that can no longer be restored and counts what nothing needs; `/metrics` answers Prometheus when `CARRYON_METRICS_KEY` is set; each request is one log line under its `X-Request-Id`. To back up, dump the database first and copy the bucket after, with no `gc` in between; bring both back and run `carryon check`.
+`docker compose --profile many up -d --build --wait` runs three service processes behind nginx instead. Tests: `uv run pytest`, with `CARRYON_SERVICES=1` to include those against Postgres and the object store. To operate it: `carryon check [--data]` names the snapshots that can no longer be restored and counts what nothing needs; `/metrics` answers Prometheus when `CARRYON_METRICS_KEY` is set; each request is one log line under its `X-Request-Id`. To back up, dump the database first and copy the bucket after, with no `gc` in between; bring both back and run `carryon check`.
 
 ## What it cannot do
 
