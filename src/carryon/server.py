@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import hmac
+import logging
 import math
+import re
+import threading
+import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import timedelta
@@ -41,6 +46,9 @@ LARGEST_MANIFEST = 512 << 20  # once decompressed
 URL_LIFE = 3600  # seconds
 MOST_UPLOADS = 1000
 LONGEST_NOTE = 500
+REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
+BUCKETS = (0.005, 0.02, 0.1, 0.5, 2.0, 10.0)  # seconds, of the request histogram
+log = logging.getLogger("carryon")
 
 
 @dataclass(frozen=True)
@@ -61,11 +69,50 @@ class Settings:
     """Requests a second a tenant may make; 0 for no limit."""
     burst: int = 0
     """Requests it may make at once after a pause; by default as many as in one second."""
+    metrics_key: str = ""
+    """What a request for /metrics has to show; without one there is no /metrics."""
 
 
 class Refused(Exception):  # noqa: N818
     def __init__(self, status: int, message: str, missing: list[bytes] | None = None) -> None:
         self.status, self.problem = status, Problem(message, missing or [])
+
+
+class Metrics:
+    """What this process has answered, in the text format Prometheus reads."""
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.answered: dict[tuple[str, int], int] = {}
+        self.spent: dict[str, list[float]] = {}  # a count for each bucket, then count and sum
+
+    def count(self, operation: str, status: int, seconds: float) -> None:
+        with self.lock:
+            key = operation, status
+            self.answered[key] = self.answered.get(key, 0) + 1
+            spent = self.spent.setdefault(operation, [0.0] * (len(BUCKETS) + 2))
+            for i, most in enumerate(BUCKETS):
+                spent[i] += seconds <= most
+            spent[-2] += 1
+            spent[-1] += seconds
+
+    def lines(self, totals: dict[str, int]) -> Iterator[str]:
+        with self.lock:
+            answered = sorted(self.answered.items())
+            spent = sorted((name, list(values)) for name, values in self.spent.items())
+        yield "# TYPE carryon_requests_total counter"
+        for (operation, status), n in answered:
+            yield f'carryon_requests_total{{operation="{operation}",status="{status}"}} {n}'
+        yield "# TYPE carryon_request_seconds histogram"
+        for operation, values in spent:
+            name = f'carryon_request_seconds_bucket{{operation="{operation}",le='
+            for most, below in zip((*BUCKETS, "+Inf"), values, strict=False):
+                yield f'{name}"{most}"}} {below:.0f}'
+            yield f'carryon_request_seconds_count{{operation="{operation}"}} {values[-2]:.0f}'
+            yield f'carryon_request_seconds_sum{{operation="{operation}"}} {values[-1]:.6f}'
+        for name, value in totals.items():  # read from the database, the same in every process
+            yield f"# TYPE carryon_{name} gauge"
+            yield f"carryon_{name} {value}"
 
 
 class Store:
@@ -121,6 +168,20 @@ class Store:
     def read(self, name: str) -> bytes:
         return bytes(self.s3.get_object(Bucket=self.bucket, Key=name)["Body"].read())
 
+    def find(self, name: str) -> bytes | None:
+        try:
+            return self.read(name)
+        except ClientError as e:
+            if e.response["ResponseMetadata"]["HTTPStatusCode"] == 404:
+                return None
+            raise
+
+    def every(self) -> Iterator[tuple[str, int]]:
+        """The name and size of each object."""
+        for page in self.s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket):
+            for found in page.get("Contents", []):
+                yield found["Key"], found["Size"]
+
     def remove(self, names: list[str]) -> None:
         gone = self.s3.delete_objects(
             Bucket=self.bucket, Delete={"Objects": [{"Key": n} for n in names], "Quiet": True}
@@ -145,16 +206,20 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
             return tenant, 0.0
         return tenant, catalog.take(tenant, settings.rate, settings.burst)
 
+    metrics = Metrics()
+
     def handler(work: Callable[[int, Request, bytes], object]) -> Any:
         """Run `work` for the tenant of the request, in a thread, and encode what it returns."""
+        operation = work.__name__
 
-        async def answer(request: Request) -> Response:
+        async def serve(request: Request, who: list[int]) -> Response:
             try:
                 scheme, _, key = request.headers.get("authorization", "").partition(" ")
                 known = scheme.lower() == "bearer" and key
                 tenant, wait = await run_in_threadpool(admit, key) if known else (None, 0.0)
                 if tenant is None:
                     raise Refused(401, "unknown API key")
+                who.append(tenant)
                 if wait:
                     # Told before the body is read: a client that is held back costs little.
                     reply = _reply(Problem("too many requests, try again shortly"), 429)
@@ -176,6 +241,29 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
             except (UnsafeManifestError, CorruptError, msgspec.DecodeError) as e:
                 return _reply(Problem(str(e)), 422)
             return _reply(result, 200)
+
+        async def answer(request: Request) -> Response:
+            """One line in the log for each request, under an id that the client is told."""
+            asked = request.headers.get("x-request-id", "")
+            number = asked if REQUEST_ID.fullmatch(asked) else uuid.uuid4().hex[:16]
+            start, who = time.perf_counter(), list[int]()
+            try:
+                reply = await serve(request, who)
+            except Exception:
+                log.exception("request=%s operation=%s failed", number, operation)
+                reply = _reply(Problem(f"the service failed, see its log for {number}"), 500)
+            seconds = time.perf_counter() - start
+            metrics.count(operation, reply.status_code, seconds)
+            log.info(
+                "request=%s operation=%s status=%d tenant=%s ms=%.1f",
+                number,
+                operation,
+                reply.status_code,
+                who[0] if who else "-",
+                1000 * seconds,
+            )
+            reply.headers["X-Request-Id"] = number
+            return reply
 
         return answer
 
@@ -289,6 +377,16 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
             raise Refused(404, "no such snapshot")
         return None
 
+    async def measured(request: Request) -> Response:
+        shown = request.headers.get("authorization", "").encode()
+        if not settings.metrics_key:
+            return Response("no metrics key is set\n", 404)
+        if not hmac.compare_digest(shown, f"Bearer {settings.metrics_key}".encode()):
+            return Response("unknown key\n", 401)
+        totals = await run_in_threadpool(catalog.totals)
+        text = "".join(line + "\n" for line in metrics.lines(totals))
+        return Response(text, media_type="text/plain; version=0.0.4")
+
     async def healthy(_: Request) -> Response:
         await run_in_threadpool(catalog.tenant, "")
         return Response("ok\n")
@@ -306,6 +404,7 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
             Route("/v1/snapshots/{snapshot}/since/{base}", handler(since), methods=["GET"]),
             Route("/v1/snapshots/{snapshot}", handler(delete), methods=["DELETE"]),
             Route("/healthz", healthy, methods=["GET"]),
+            Route("/metrics", measured, methods=["GET"]),
         ]
     )
     app.state.catalog, app.state.store = catalog, store

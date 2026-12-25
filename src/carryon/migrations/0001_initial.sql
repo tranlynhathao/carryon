@@ -1,3 +1,4 @@
+-- Also brings a database from before versions were counted up to date, hence the IF NOT EXISTS.
 CREATE TABLE IF NOT EXISTS tenants (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   key_hash bytea NOT NULL UNIQUE

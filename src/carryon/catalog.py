@@ -26,6 +26,10 @@ class OverQuotaError(RuntimeError):
     """A tenant has no room for more."""
 
 
+class NewerSchemaError(RuntimeError):
+    """The database was changed by a later carryon, which this one does not know."""
+
+
 _USED = (
     "SELECT (SELECT coalesce(sum(size), 0) FROM packs WHERE tenant = %(tenant)s)"
     " + (SELECT coalesce(sum(size), 0) FROM uploads WHERE tenant = %(tenant)s)"
@@ -35,7 +39,7 @@ _USED = (
 
 # The chunks of a tenant among some ids, looked up one by one in the primary key. Asked with
 # "id = ANY(...)" while the table is filling and its statistics are old, Postgres reads every chunk
-# of the tenant instead, on each of the hundred questions of a first save. See also schema.sql.
+# of the tenant instead, on each of the hundred questions of a first save. See also migrations/.
 STORED = (
     "unnest(%(ids)s::bytea[]) AS wanted (id) CROSS JOIN LATERAL"
     " (SELECT * FROM chunks"
@@ -57,9 +61,27 @@ class Catalog:
         self.lookups = ThreadPoolExecutor(2 * LOOKUPS)
 
     def migrate(self) -> None:
+        """Apply the files of migrations/ that the database has not seen, in one transaction."""
+        folder = resources.files("carryon").joinpath("migrations")
+        steps = sorted(
+            (int(f.name.split("_")[0]), f) for f in folder.iterdir() if f.name.endswith(".sql")
+        )
         with self.pool.connection() as db:
             db.execute("SELECT pg_advisory_xact_lock(7261)")  # servers may start together
-            db.execute(resources.files("carryon").joinpath("schema.sql").read_bytes())
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS schema_version"
+                " (version integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
+            )
+            row = db.execute("SELECT coalesce(max(version), 0) FROM schema_version").fetchone()
+            assert row
+            if row[0] > steps[-1][0]:
+                raise NewerSchemaError(
+                    f"the database is at version {row[0]}, this carryon knows {steps[-1][0]}"
+                )
+            for version, step in steps:
+                if version > row[0]:
+                    db.execute(step.read_bytes())
+                    db.execute("INSERT INTO schema_version (version) VALUES (%s)", (version,))
 
     def add_tenant(self, key: str) -> None:
         with self.pool.connection() as db:
@@ -386,6 +408,67 @@ class Catalog:
             pass  # a snapshot took one of the packs just now: nothing was removed, try next time
         with self.pool.connection() as db:
             return [row[0] for row in db.execute("SELECT object FROM garbage LIMIT 1000")]
+
+    def totals(self) -> dict[str, int]:
+        """How much of everything there is, for all tenants together."""
+        tables = ("tenants", "snapshots", "packs", "uploads", "garbage")
+        asked = ", ".join(f"(SELECT count(*) FROM {table})" for table in tables)
+        with self.pool.connection() as db:
+            row = db.execute(
+                f"SELECT {asked}, (SELECT coalesce(sum(size), 0) FROM packs)::bigint"
+            ).fetchone()
+        assert row
+        return dict(zip((*tables, "pack_bytes"), row, strict=True))
+
+    def every_snapshot(self) -> list[tuple[int, str, str, str, str]]:
+        """Tenant, id, workspace, parent and manifest object of every snapshot."""
+        with self.pool.connection() as db:
+            return db.execute(
+                "SELECT tenant, id, workspace, parent, object FROM snapshots ORDER BY 1, 3, 2"
+            ).fetchall()
+
+    def every_pack(self) -> list[tuple[int, bytes, str, int]]:
+        """Tenant, id, object and size of every pack."""
+        with self.pool.connection() as db:
+            return db.execute("SELECT tenant, id, object, size FROM packs ORDER BY 1, 2").fetchall()
+
+    def chunks_of(self, tenant: int, pack: bytes) -> list[tuple[bytes, Place]]:
+        with self.pool.connection() as db:
+            rows = db.execute(
+                "SELECT id, frame_start, frame_length, chunk_offset, size FROM chunks"
+                " WHERE pack = %s AND tenant = %s",
+                (pack, tenant),
+            ).fetchall()
+        return [(row[0], Place(pack, *row[1:])) for row in rows]
+
+    def holding(self, tenant: int, snapshot: str) -> set[bytes]:
+        """The packs that garbage collection keeps for this snapshot."""
+        with self.pool.connection() as db:
+            rows = db.execute(
+                "SELECT pack FROM snapshot_packs WHERE tenant = %s AND snapshot = %s",
+                (tenant, snapshot),
+            )
+            return {row[0] for row in rows}
+
+    def spoken_for(self) -> tuple[set[str], set[str]]:
+        """The objects a snapshot needs or may come to need, and those waiting to be removed."""
+        with self.pool.connection() as db:
+            kept = db.execute(
+                "SELECT object FROM packs UNION ALL SELECT object FROM snapshots"
+                " UNION ALL SELECT object FROM uploads"
+            )
+            objects = {row[0] for row in kept}
+            return objects, {row[0] for row in db.execute("SELECT object FROM garbage")}
+
+    def unneeded(self) -> tuple[int, int]:
+        """How many packs no snapshot needs, and their bytes."""
+        with self.pool.connection() as db:
+            row = db.execute(
+                "SELECT count(*), coalesce(sum(size), 0)::bigint FROM packs p WHERE NOT EXISTS"
+                " (SELECT FROM snapshot_packs s WHERE s.tenant = p.tenant AND s.pack = p.id)"
+            ).fetchone()
+        assert row
+        return row[0], row[1]
 
     def removed(self, objects: list[str]) -> None:
         with self.pool.connection() as db:

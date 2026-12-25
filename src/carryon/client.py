@@ -203,4 +203,6 @@ def _error(reply: httpx.Response) -> Exception:
         return RateLimitedError(problem.message)
     if reply.status_code == 507:
         return QuotaExceededError(problem.message)
+    if reply.status_code >= 500 and (number := reply.headers.get("x-request-id")):
+        return ServiceError(f"{problem.message} (request {number})")
     return ServiceError(problem.message)

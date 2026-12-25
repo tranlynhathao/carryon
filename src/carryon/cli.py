@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import logging
 import os
 import secrets
 import sys
@@ -219,6 +220,10 @@ def _serve(args: argparse.Namespace) -> None:
 
     from .server import create_app
 
+    shown = logging.StreamHandler()
+    shown.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    logging.getLogger("carryon").addHandler(shown)
+    logging.getLogger("carryon").setLevel(logging.INFO)
     app = create_app(_settings(), bootstrap_key=os.environ.get("CARRYON_BOOTSTRAP_KEY", ""))
     uvicorn.run(app, host=args.host, port=args.port, access_log=False)
 
@@ -233,6 +238,29 @@ def _collect(args: argparse.Namespace) -> None:
     with ConnectionPool(settings.database, min_size=1) as pool:
         count = collect_garbage(Catalog(pool), Store(settings), timedelta(hours=args.older_than))
     print(f"{count} objects removed")
+
+
+def _check(args: argparse.Namespace) -> None:
+    from psycopg_pool import ConnectionPool
+
+    from .catalog import Catalog
+    from .check import check
+    from .server import Store
+
+    settings = _settings()
+    with ConnectionPool(settings.database, min_size=1) as pool:
+        found = check(Catalog(pool), Store(settings), data=args.data)
+    for problem in found.damaged:
+        print(f"damaged: {problem}")
+    read = f", {found.verified} chunks read and hashed" if args.data else ""
+    print(f"{found.snapshots} snapshots, {found.packs} packs of {_size(found.bytes)}{read}")
+    print(
+        f"not needed: {found.unneeded} packs of {_size(found.unneeded_bytes)},"
+        f" {found.waiting} objects waiting to be removed,"
+        f" {found.orphans} objects of {_size(found.orphan_bytes)} that nothing refers to"
+    )
+    if found.damaged:
+        sys.exit(f"carryon: {len(found.damaged)} things are damaged")
 
 
 def _quota(args: argparse.Namespace) -> None:
@@ -277,6 +305,7 @@ def _settings() -> Settings:
         quota_bytes=int(read("CARRYON_QUOTA_BYTES", "0")),
         rate=float(read("CARRYON_RATE", "0")),
         burst=int(read("CARRYON_BURST", "0")),
+        metrics_key=read("CARRYON_METRICS_KEY", ""),
     )
 
 
@@ -369,6 +398,8 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--port", type=int, default=8080)
     c = command("gc", _collect, "Remove stored data that no snapshot needs")
     c.add_argument("--older-than", type=float, default=24, metavar="HOURS")
+    c = command("check", _check, "Find snapshots that lost data, and data that nothing needs")
+    c.add_argument("--data", action="store_true", help="read every pack and verify its hashes")
     return parser
 
 
