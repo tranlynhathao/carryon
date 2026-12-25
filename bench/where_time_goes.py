@@ -64,9 +64,11 @@ def main() -> None:
         run(settings, "save", str(tree), "--json")
     for settings in (
         [],
-        ["fetchers=4"],
+        ["range=4"],
         ["range=2"],
+        ["fetchers=4"],
         ["fetchers=4", "range=4"],
+        ["fetchers=4", "range=2"],
         ["trace=1"],
     ):
         shutil.rmtree("/tmp/back", ignore_errors=True)
