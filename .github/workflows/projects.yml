@@ -2,6 +2,7 @@ name: projects-benchmark
 
 on:
   push:
+    branches: ["**"] # not tags: a release measures nothing
     paths: ["bench/projects.py", ".github/workflows/projects.yml"]
   workflow_dispatch:
 

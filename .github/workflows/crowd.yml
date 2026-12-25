@@ -3,6 +3,7 @@ name: crowd
 on:
   workflow_dispatch:
   push:
+    branches: ["**"] # not tags: a release measures nothing
     paths: [bench/crowd.py, .github/workflows/crowd.yml, compose.yaml, examples/nginx.conf, src/carryon/server.py, src/carryon/client.py, src/carryon/catalog.py]
 
 permissions:
