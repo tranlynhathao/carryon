@@ -1,0 +1,21 @@
+name: profile
+
+on:
+  push:
+    branches: [profile]
+
+permissions:
+  contents: read
+
+jobs:
+  profile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - run: uv sync --locked --all-extras
+      - run: git clone -q --depth 1 --branch v6.11 https://github.com/torvalds/linux /tmp/linux
+      - run: uv run python bench/profile.py /tmp/linux
