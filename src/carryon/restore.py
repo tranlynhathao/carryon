@@ -25,7 +25,9 @@ from .tree import MOST_BYTES, MOST_ENTRIES, Entry, Found, Manifest, scan
 GAP = 64 << 10  # unwanted bytes worth reading over to save a request
 RANGE = 8 << 20  # the most one request asks for
 ZEROS = bytes(64 << 10)
-CARRIED = 256  # unchanged files a thread links at a time
+# Threads that write files at once. Each system call gives up and takes back the interpreter lock,
+# and with more threads they spend longer handing it over than writing.
+WRITERS = 2
 
 
 class NotEmptyError(FileExistsError):
@@ -97,8 +99,9 @@ class _Writer:
         flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
         fd = os.open(os.path.join(self.base, file.path), flags, 0o600)
         try:
-            os.ftruncate(fd, file.size)
-            _put(fd, data, 0)
+            # A hole at the end, or all of a file whose chunks are still to come.
+            if _put(fd, data, 0) < file.size:
+                os.ftruncate(fd, file.size)
             if done:
                 _finish(fd, file)
         finally:
@@ -121,8 +124,12 @@ class _Writer:
                 os.close(fd)
 
 
-def _put(fd: int, data: bytes, at: int) -> None:
-    """Write `data` at `at` into a file of zeros, leaving out blocks that are zeros already."""
+def _put(fd: int, data: bytes, at: int) -> int:
+    """Write `data` at `at` into a file of zeros, leaving out blocks that are zeros already.
+
+    Returns where the last byte written ends.
+    """
+    written = 0
     for start in range(0, len(data), len(ZEROS)):
         block = data[start : start + len(ZEROS)]
         if block == ZEROS[: len(block)]:
@@ -131,6 +138,8 @@ def _put(fd: int, data: bytes, at: int) -> None:
         while view:
             count = os.pwrite(fd, view, offset)
             view, offset = view[count:], offset + count
+        written = offset
+    return written
 
 
 def _copy(old: bytes, file: Entry, new: bytes) -> None:
@@ -212,7 +221,7 @@ def _exchange(one: bytes, other: bytes) -> None:
         raise SwapError(f"cannot swap {os.fsdecode(other)} ({reason}): restore it in place")
 
 
-def _discard(tree: Path, pool: ThreadPoolExecutor) -> None:
+def _discard(tree: Path) -> None:
     """Remove a tree of our own, folders without write permission included."""
     os.chmod(tree, 0o700)
     for folder, inner, _ in os.walk(tree):
@@ -220,34 +229,21 @@ def _discard(tree: Path, pool: ThreadPoolExecutor) -> None:
             path = os.path.join(folder, name)
             if not os.path.islink(path):
                 os.chmod(path, 0o700)
-    with os.scandir(tree) as inside:
-        folders = [item.path for item in inside if item.is_dir(follow_symlinks=False)]
-    list(pool.map(shutil.rmtree, folders))
     shutil.rmtree(tree)
 
 
 def _carry_over(
-    base: bytes,
-    target: bytes,
-    files: list[Entry],
-    have: dict[bytes, Entry],
-    pool: ThreadPoolExecutor,
+    base: bytes, target: bytes, files: Iterable[Entry], have: dict[bytes, Entry]
 ) -> None:
     """Put unchanged files into the new tree without touching the old one."""
-
-    def carry(batch: list[Entry]) -> None:
-        for file in batch:
-            old, new = os.path.join(base, file.path), os.path.join(target, file.path)
-            was = have[file.path]
-            # A link shares mode and time with the old file: only one that needs neither changed.
-            if (was.mode, was.mtime_ns) == (file.mode, file.mtime_ns) and os.lstat(
-                old
-            ).st_nlink == 1:
-                os.link(old, new)
-            else:
-                _copy(old, file, new)
-
-    list(pool.map(carry, [files[at : at + CARRIED] for at in range(0, len(files), CARRIED)]))
+    for file in files:
+        old, new = os.path.join(base, file.path), os.path.join(target, file.path)
+        was = have[file.path]
+        # A link shares mode and time with the old file: only one that needs neither changed.
+        if (was.mode, was.mtime_ns) == (file.mode, file.mtime_ns) and os.lstat(old).st_nlink == 1:
+            os.link(old, new)
+        else:
+            _copy(old, file, new)
 
 
 def _carry_ignored(
@@ -358,7 +354,8 @@ def restore(
     wanted = {e.path: e for e in manifest.entries}
     if replace and _is_there(index, present, wanted):
         # Nothing to change: the folder keeps its files, and whoever stands in it stays there.
-        _remember(root, snapshot, raw, manifest, ignore)
+        if at != snapshot:
+            _remember(root, snapshot, raw, manifest, ignore)
         lap("index")
         report.files = sum(1 for _ in manifest.files())
         return report
@@ -395,8 +392,7 @@ def restore(
             # Anyone who can write beside `root` could put something else under this name.
             if not stat.S_ISDIR(left.st_mode) or left.st_uid != os.getuid():
                 raise SwapError(f"{staging} is not a folder left by a restore: move it away")
-            with ThreadPoolExecutor(workers) as pool:
-                _discard(staging, pool)
+            _discard(staging)
         staging.mkdir(parents=True)
     lap("compare")
 
@@ -407,8 +403,7 @@ def restore(
     have = {f.entry.path: f.entry for f in present}
     if not in_place:
         kept &= {e.path for e in manifest.files()}
-        with ThreadPoolExecutor(workers) as pool:
-            _carry_over(base, target, [e for e in manifest.files() if e.path in kept], have, pool)
+        _carry_over(base, target, (e for e in manifest.files() if e.path in kept), have)
         if replace and ignore:
             _carry_ignored(base, target, [b"", *(f.path for f in folders)], ignore)
     files = [e for e in manifest.files() if e.path not in kept and not e.target]
@@ -416,12 +411,15 @@ def restore(
     writer = _Writer(target, files, {chunk: place.size for chunk, place in places.items()})
     lap("prepare")
 
+    writing = threading.Semaphore(WRITERS)
+
     def fetch(part: _Range) -> int:
         body = memoryview(remote.fetch(part.pack, part.start, part.end - part.start))
-        for (start, length), chunks in part.frames.items():
-            at = start - part.start
-            for chunk, data in packs.unpack(remote.unseal(body[at : at + length]), chunks):
-                writer.write(chunk, data)
+        with writing:  # as many downloads as `workers` at once, but not as many writers
+            for (start, length), chunks in part.frames.items():
+                at_ = start - part.start
+                for chunk, data in packs.unpack(remote.unseal(body[at_ : at_ + length]), chunks):
+                    writer.write(chunk, data)
         return len(body)
 
     ranges = list(_ranges(places))
@@ -456,8 +454,7 @@ def restore(
         if replace and os.listdir(base):
             _exchange(target, base)
             lap("swap")
-            with ThreadPoolExecutor(workers) as pool:
-                _discard(staging, pool)
+            _discard(staging)
         else:
             os.rename(target, base)
     lap("finish")
