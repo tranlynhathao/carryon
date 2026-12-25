@@ -204,10 +204,9 @@ def round_of(
         victim = compose("ps", "-q", "service").split()[0] if kill else ""
         while len(said) < clients:
             # Killed in the middle of the first saves: a quarter of the clients have a pack in.
-            if kill and not killed:
-                if (packs_then := stored_packs(pool, keys)) >= clients // 4:
-                    subprocess.run(["docker", "kill", victim], check=True, capture_output=True)
-                    killed = True
+            if kill and not killed and (packs_then := stored_packs(pool, keys)) >= clients // 4:
+                subprocess.run(["docker", "kill", victim], check=True, capture_output=True)
+                killed = True
             try:
                 said.append(out.get(timeout=0.02 if kill and not killed else 10))
             except queue.Empty:
