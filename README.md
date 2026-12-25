@@ -83,7 +83,7 @@ Against restic 0.17.3, saving and restoring the Linux kernel tree through five t
 - **Behind:** restoring a branch switch over the old folder without `--in-place` (8.2 s against 6.5 s, and 10.7 s against 9.1 s, in two runs of three); the other restores over an earlier state are level.
 - **Memory:** no later save needs more than 180 MB (restic: 202 MB), but one that changes almost nothing needs 85 to 93 MB against 73 to 78 MB.
 
-All the tables, the machine and the raw runs: [bench/RESULTS.md](bench/RESULTS.md).
+On [eight other projects](bench/RESULTS.md#an-agents-turns-on-eight-projects), 30 commits replayed as turns, a turn takes 0.3 to 0.9 s (restic 1.0 to 1.9 s), but carryon often stores more, and for a small project moved once `tar | zstd` does as well. All tables and raw runs: [bench/RESULTS.md](bench/RESULTS.md).
 
 ## Run it
 

@@ -1,0 +1,1877 @@
+{
+ "machine": {
+  "system": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+  "processors": 4,
+  "memory_gb": 16,
+  "python": "3.13.18",
+  "restic": "0.17.3",
+  "zstd": "*** Zstandard CLI (64-bit) v1.6.0, by Yann Collet ***",
+  "commit": "94b23ab0c7f5ee757d7c90b8bfb370450714adfe"
+ },
+ "project": "ripgrep",
+ "tag": "14.1.1",
+ "stored": {
+  "carryon": 255364933,
+  "restic": 251819440,
+  "tar+zstd": 3946996891
+ },
+ "failed_builds": 0,
+ "rows": [
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 0,
+   "files": 612,
+   "bytes": 264648850,
+   "seconds": 2.57,
+   "peak_rss_mb": 185,
+   "sent": 50113975,
+   "received": 652808,
+   "sent_each_second": [
+    14.3,
+    24.3,
+    11.6
+   ],
+   "phases": {
+    "ask": 0.0,
+    "transfer": 2.36,
+    "commit": 0.03,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 0,
+   "files": 612,
+   "bytes": 264648850,
+   "seconds": 3.37,
+   "peak_rss_mb": 174,
+   "sent": 50880857,
+   "received": 229413,
+   "sent_each_second": [
+    0.0,
+    19.9,
+    24.0,
+    6.9
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 0,
+   "files": 612,
+   "bytes": 264648850,
+   "seconds": 2.81,
+   "peak_rss_mb": 75,
+   "sent": 50116758,
+   "received": 781383,
+   "sent_each_second": [
+    8.7,
+    24.3,
+    17.1
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 1,
+   "files": 612,
+   "bytes": 264649117,
+   "seconds": 0.45,
+   "peak_rss_mb": 73,
+   "sent": 809997,
+   "received": 8927,
+   "sent_each_second": [
+    0.8
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 0.26,
+    "commit": 0.03,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 1,
+   "files": 612,
+   "bytes": 264649117,
+   "seconds": 1.05,
+   "peak_rss_mb": 77,
+   "sent": 325792,
+   "received": 13039,
+   "sent_each_second": [
+    0.2,
+    0.1
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 1,
+   "files": 612,
+   "bytes": 264649117,
+   "seconds": 2.79,
+   "peak_rss_mb": 75,
+   "sent": 50016501,
+   "received": 678951,
+   "sent_each_second": [
+    9.0,
+    24.3,
+    16.7
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 2,
+   "files": 612,
+   "bytes": 264649378,
+   "seconds": 0.45,
+   "peak_rss_mb": 73,
+   "sent": 816915,
+   "received": 9059,
+   "sent_each_second": [
+    0.8
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 0.26,
+    "commit": 0.02,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 2,
+   "files": 612,
+   "bytes": 264649378,
+   "seconds": 1.05,
+   "peak_rss_mb": 81,
+   "sent": 331237,
+   "received": 13758,
+   "sent_each_second": [
+    0.3,
+    0.0
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 2,
+   "files": 612,
+   "bytes": 264649378,
+   "seconds": 2.81,
+   "peak_rss_mb": 75,
+   "sent": 50041701,
+   "received": 704427,
+   "sent_each_second": [
+    8.7,
+    24.3,
+    17.0
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 3,
+   "files": 612,
+   "bytes": 264689288,
+   "seconds": 1.08,
+   "peak_rss_mb": 123,
+   "sent": 13673382,
+   "received": 115277,
+   "sent_each_second": [
+    13.7,
+    0.0
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 0.89,
+    "commit": 0.03,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 3,
+   "files": 612,
+   "bytes": 264689288,
+   "seconds": 1.77,
+   "peak_rss_mb": 121,
+   "sent": 13935711,
+   "received": 48263,
+   "sent_each_second": [
+    0.0,
+    13.9
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 3,
+   "files": 612,
+   "bytes": 264689288,
+   "seconds": 2.81,
+   "peak_rss_mb": 75,
+   "sent": 49976211,
+   "received": 629319,
+   "sent_each_second": [
+    8.5,
+    24.3,
+    17.2
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 4,
+   "files": 612,
+   "bytes": 264689538,
+   "seconds": 0.45,
+   "peak_rss_mb": 73,
+   "sent": 811148,
+   "received": 9059,
+   "sent_each_second": [
+    0.8
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 0.26,
+    "commit": 0.03,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 4,
+   "files": 612,
+   "bytes": 264689538,
+   "seconds": 1.04,
+   "peak_rss_mb": 81,
+   "sent": 331374,
+   "received": 15136,
+   "sent_each_second": [
+    0.3,
+    0.0
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 4,
+   "files": 612,
+   "bytes": 264689538,
+   "seconds": 2.83,
+   "peak_rss_mb": 75,
+   "sent": 49947914,
+   "received": 599091,
+   "sent_each_second": [
+    8.2,
+    24.3,
+    17.5
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 5,
+   "files": 612,
+   "bytes": 264689816,
+   "seconds": 0.54,
+   "peak_rss_mb": 78,
+   "sent": 2737575,
+   "received": 12820,
+   "sent_each_second": [
+    2.7
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 0.35,
+    "commit": 0.02,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 5,
+   "files": 612,
+   "bytes": 264689816,
+   "seconds": 1.22,
+   "peak_rss_mb": 109,
+   "sent": 3022536,
+   "received": 22451,
+   "sent_each_second": [
+    0.0,
+    3.0
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 5,
+   "files": 612,
+   "bytes": 264689816,
+   "seconds": 2.81,
+   "peak_rss_mb": 75,
+   "sent": 50100820,
+   "received": 751683,
+   "sent_each_second": [
+    8.6,
+    24.3,
+    17.1
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 6,
+   "files": 612,
+   "bytes": 264690050,
+   "seconds": 0.45,
+   "peak_rss_mb": 73,
+   "sent": 811239,
+   "received": 9059,
+   "sent_each_second": [
+    0.8
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 0.26,
+    "commit": 0.02,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 6,
+   "files": 612,
+   "bytes": 264690050,
+   "seconds": 1.04,
+   "peak_rss_mb": 74,
+   "sent": 331425,
+   "received": 16306,
+   "sent_each_second": [
+    0.3,
+    0.0
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 6,
+   "files": 612,
+   "bytes": 264690050,
+   "seconds": 2.81,
+   "peak_rss_mb": 75,
+   "sent": 49992751,
+   "received": 643113,
+   "sent_each_second": [
+    8.6,
+    24.3,
+    17.1
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 7,
+   "files": 869,
+   "bytes": 460566490,
+   "seconds": 2.33,
+   "peak_rss_mb": 141,
+   "sent": 43353345,
+   "received": 343044,
+   "sent_each_second": [
+    15.9,
+    24.1,
+    3.4
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 2.14,
+    "commit": 0.03,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 7,
+   "files": 869,
+   "bytes": 460566490,
+   "seconds": 3.14,
+   "peak_rss_mb": 174,
+   "sent": 44770952,
+   "received": 232403,
+   "sent_each_second": [
+    0.0,
+    19.1,
+    24.0,
+    1.6
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 7,
+   "files": 869,
+   "bytes": 460566490,
+   "seconds": 4.93,
+   "peak_rss_mb": 83,
+   "sent": 94381874,
+   "received": 1680649,
+   "sent_each_second": [
+    1.4,
+    24.3,
+    24.4,
+    24.4,
+    19.9
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 8,
+   "files": 870,
+   "bytes": 460566869,
+   "seconds": 0.45,
+   "peak_rss_mb": 73,
+   "sent": 503016,
+   "received": 8333,
+   "sent_each_second": [
+    0.5
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 0.25,
+    "commit": 0.03,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 8,
+   "files": 870,
+   "bytes": 460566869,
+   "seconds": 1.06,
+   "peak_rss_mb": 83,
+   "sent": 320180,
+   "received": 17745,
+   "sent_each_second": [
+    0.1,
+    0.2
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 8,
+   "files": 870,
+   "bytes": 460566869,
+   "seconds": 4.94,
+   "peak_rss_mb": 83,
+   "sent": 94378437,
+   "received": 1672135,
+   "sent_each_second": [
+    1.2,
+    24.3,
+    24.4,
+    24.4,
+    20.1
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 9,
+   "files": 870,
+   "bytes": 460567548,
+   "seconds": 1.02,
+   "peak_rss_mb": 106,
+   "sent": 10455901,
+   "received": 73965,
+   "sent_each_second": [
+    10.5,
+    0.0
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 0.82,
+    "commit": 0.03,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 9,
+   "files": 870,
+   "bytes": 460567548,
+   "seconds": 1.57,
+   "peak_rss_mb": 131,
+   "sent": 10151376,
+   "received": 41754,
+   "sent_each_second": [
+    0.0,
+    10.1
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 9,
+   "files": 870,
+   "bytes": 460567548,
+   "seconds": 4.93,
+   "peak_rss_mb": 83,
+   "sent": 94430038,
+   "received": 1711735,
+   "sent_each_second": [
+    1.3,
+    24.4,
+    24.4,
+    24.4,
+    20.0
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 10,
+   "files": 870,
+   "bytes": 460567991,
+   "seconds": 0.43,
+   "peak_rss_mb": 71,
+   "sent": 422730,
+   "received": 8597,
+   "sent_each_second": [
+    0.4
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 0.23,
+    "commit": 0.03,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 10,
+   "files": 870,
+   "bytes": 460567991,
+   "seconds": 1.05,
+   "peak_rss_mb": 75,
+   "sent": 342346,
+   "received": 19119,
+   "sent_each_second": [
+    0.3,
+    0.0
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 10,
+   "files": 870,
+   "bytes": 460567991,
+   "seconds": 4.93,
+   "peak_rss_mb": 83,
+   "sent": 94362117,
+   "received": 1647058,
+   "sent_each_second": [
+    1.3,
+    24.3,
+    24.4,
+    24.4,
+    20.0
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 11,
+   "files": 957,
+   "bytes": 544427872,
+   "seconds": 1.34,
+   "peak_rss_mb": 127,
+   "sent": 18935331,
+   "received": 191959,
+   "sent_each_second": [
+    13.4,
+    5.5
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 1.14,
+    "commit": 0.03,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 11,
+   "files": 957,
+   "bytes": 544427872,
+   "seconds": 2.07,
+   "peak_rss_mb": 139,
+   "sent": 19524418,
+   "received": 83604,
+   "sent_each_second": [
+    0.0,
+    19.2,
+    0.3
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 11,
+   "files": 957,
+   "bytes": 544427872,
+   "seconds": 5.88,
+   "peak_rss_mb": 83,
+   "sent": 114489931,
+   "received": 1841404,
+   "sent_each_second": [
+    0.0,
+    22.8,
+    24.3,
+    24.3,
+    24.4,
+    18.7
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 12,
+   "files": 957,
+   "bytes": 544428160,
+   "seconds": 0.44,
+   "peak_rss_mb": 72,
+   "sent": 686200,
+   "received": 8761,
+   "sent_each_second": [
+    0.7
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 0.25,
+    "commit": 0.03,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 12,
+   "files": 957,
+   "bytes": 544428160,
+   "seconds": 1.03,
+   "peak_rss_mb": 78,
+   "sent": 325670,
+   "received": 20491,
+   "sent_each_second": [
+    0.3,
+    0.0
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 12,
+   "files": 957,
+   "bytes": 544428160,
+   "seconds": 5.92,
+   "peak_rss_mb": 83,
+   "sent": 114767499,
+   "received": 2112660,
+   "sent_each_second": [
+    0.0,
+    22.2,
+    24.4,
+    24.4,
+    24.4,
+    19.3
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 13,
+   "files": 996,
+   "bytes": 610125232,
+   "seconds": 1.16,
+   "peak_rss_mb": 132,
+   "sent": 15482637,
+   "received": 112351,
+   "sent_each_second": [
+    14.8,
+    0.6
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 0.96,
+    "commit": 0.03,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 13,
+   "files": 996,
+   "bytes": 610125232,
+   "seconds": 1.96,
+   "peak_rss_mb": 125,
+   "sent": 15731161,
+   "received": 59680,
+   "sent_each_second": [
+    0.0,
+    15.7
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 13,
+   "files": 996,
+   "bytes": 610125232,
+   "seconds": 6.57,
+   "peak_rss_mb": 83,
+   "sent": 128526056,
+   "received": 2378270,
+   "sent_each_second": [
+    0.0,
+    19.7,
+    24.4,
+    24.4,
+    24.4,
+    24.4,
+    11.2
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 14,
+   "files": 996,
+   "bytes": 610125502,
+   "seconds": 0.44,
+   "peak_rss_mb": 72,
+   "sent": 515767,
+   "received": 8499,
+   "sent_each_second": [
+    0.5
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 0.25,
+    "commit": 0.03,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 14,
+   "files": 996,
+   "bytes": 610125502,
+   "seconds": 1.05,
+   "peak_rss_mb": 81,
+   "sent": 323558,
+   "received": 21797,
+   "sent_each_second": [
+    0.3,
+    0.1
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 14,
+   "files": 996,
+   "bytes": 610125502,
+   "seconds": 6.55,
+   "peak_rss_mb": 83,
+   "sent": 128395253,
+   "received": 2261384,
+   "sent_each_second": [
+    0.0,
+    20.1,
+    24.4,
+    24.3,
+    24.4,
+    24.4,
+    10.8
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 15,
+   "files": 1011,
+   "bytes": 669921666,
+   "seconds": 1.02,
+   "peak_rss_mb": 124,
+   "sent": 14144684,
+   "received": 95853,
+   "sent_each_second": [
+    14.1,
+    0.0
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 0.82,
+    "commit": 0.03,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 15,
+   "files": 1011,
+   "bytes": 669921666,
+   "seconds": 1.86,
+   "peak_rss_mb": 125,
+   "sent": 14414767,
+   "received": 56168,
+   "sent_each_second": [
+    0.0,
+    14.4
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 15,
+   "files": 1011,
+   "bytes": 669921666,
+   "seconds": 7.18,
+   "peak_rss_mb": 83,
+   "sent": 141850333,
+   "received": 2511411,
+   "sent_each_second": [
+    0.0,
+    18.2,
+    24.4,
+    24.3,
+    24.3,
+    24.4,
+    24.4,
+    1.8
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 16,
+   "files": 1011,
+   "bytes": 669921930,
+   "seconds": 0.44,
+   "peak_rss_mb": 72,
+   "sent": 548376,
+   "received": 8531,
+   "sent_each_second": [
+    0.5
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 0.24,
+    "commit": 0.03,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 16,
+   "files": 1011,
+   "bytes": 669921930,
+   "seconds": 1.07,
+   "peak_rss_mb": 84,
+   "sent": 320503,
+   "received": 23103,
+   "sent_each_second": [
+    0.1,
+    0.2
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 16,
+   "files": 1011,
+   "bytes": 669921930,
+   "seconds": 7.2,
+   "peak_rss_mb": 83,
+   "sent": 141911701,
+   "received": 2582043,
+   "sent_each_second": [
+    0.0,
+    17.8,
+    24.4,
+    24.4,
+    24.4,
+    24.3,
+    24.2,
+    2.3
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 17,
+   "files": 1034,
+   "bytes": 720372176,
+   "seconds": 1.09,
+   "peak_rss_mb": 119,
+   "sent": 12410725,
+   "received": 90154,
+   "sent_each_second": [
+    12.4,
+    0.0
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 0.89,
+    "commit": 0.03,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 17,
+   "files": 1034,
+   "bytes": 720372176,
+   "seconds": 1.79,
+   "peak_rss_mb": 134,
+   "sent": 12603757,
+   "received": 54702,
+   "sent_each_second": [
+    0.0,
+    12.6
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 17,
+   "files": 1034,
+   "bytes": 720372176,
+   "seconds": 7.77,
+   "peak_rss_mb": 83,
+   "sent": 153715268,
+   "received": 2666656,
+   "sent_each_second": [
+    0.0,
+    15.7,
+    24.4,
+    24.4,
+    24.3,
+    24.3,
+    24.4,
+    16.2
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 18,
+   "files": 1034,
+   "bytes": 720372448,
+   "seconds": 0.44,
+   "peak_rss_mb": 73,
+   "sent": 588012,
+   "received": 8531,
+   "sent_each_second": [
+    0.6
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 0.25,
+    "commit": 0.03,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 18,
+   "files": 1034,
+   "bytes": 720372448,
+   "seconds": 1.05,
+   "peak_rss_mb": 80,
+   "sent": 321312,
+   "received": 24409,
+   "sent_each_second": [
+    0.2,
+    0.1
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 18,
+   "files": 1034,
+   "bytes": 720372448,
+   "seconds": 7.75,
+   "peak_rss_mb": 83,
+   "sent": 153898049,
+   "received": 2854426,
+   "sent_each_second": [
+    0.0,
+    16.2,
+    24.4,
+    24.4,
+    24.4,
+    24.4,
+    24.4,
+    15.7
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 19,
+   "files": 1057,
+   "bytes": 770486250,
+   "seconds": 0.97,
+   "peak_rss_mb": 129,
+   "sent": 11600072,
+   "received": 70980,
+   "sent_each_second": [
+    11.6
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 0.77,
+    "commit": 0.03,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 19,
+   "files": 1057,
+   "bytes": 770486250,
+   "seconds": 1.75,
+   "peak_rss_mb": 127,
+   "sent": 12094203,
+   "received": 54688,
+   "sent_each_second": [
+    0.0,
+    12.1
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 19,
+   "files": 1057,
+   "bytes": 770486250,
+   "seconds": 8.31,
+   "peak_rss_mb": 83,
+   "sent": 165681318,
+   "received": 3141709,
+   "sent_each_second": [
+    0.0,
+    14.3,
+    24.4,
+    24.4,
+    24.4,
+    24.3,
+    24.4,
+    24.4,
+    5.1
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 20,
+   "files": 1057,
+   "bytes": 770486521,
+   "seconds": 0.47,
+   "peak_rss_mb": 73,
+   "sent": 849054,
+   "received": 9061,
+   "sent_each_second": [
+    0.8
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 0.27,
+    "commit": 0.03,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 20,
+   "files": 1057,
+   "bytes": 770486521,
+   "seconds": 1.04,
+   "peak_rss_mb": 84,
+   "sent": 324753,
+   "received": 25913,
+   "sent_each_second": [
+    0.3,
+    0.0
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 20,
+   "files": 1057,
+   "bytes": 770486521,
+   "seconds": 8.34,
+   "peak_rss_mb": 83,
+   "sent": 165244181,
+   "received": 2690184,
+   "sent_each_second": [
+    0.0,
+    13.9,
+    24.3,
+    24.3,
+    24.3,
+    24.3,
+    24.3,
+    24.3,
+    5.4
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 21,
+   "files": 1057,
+   "bytes": 770486778,
+   "seconds": 0.47,
+   "peak_rss_mb": 73,
+   "sent": 851949,
+   "received": 9159,
+   "sent_each_second": [
+    0.9
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 0.27,
+    "commit": 0.03,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 21,
+   "files": 1057,
+   "bytes": 770486778,
+   "seconds": 1.07,
+   "peak_rss_mb": 83,
+   "sent": 325018,
+   "received": 26566,
+   "sent_each_second": [
+    0.1,
+    0.2
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 21,
+   "files": 1057,
+   "bytes": 770486778,
+   "seconds": 8.34,
+   "peak_rss_mb": 83,
+   "sent": 165663732,
+   "received": 3130140,
+   "sent_each_second": [
+    0.0,
+    13.6,
+    24.4,
+    24.4,
+    24.4,
+    24.4,
+    24.4,
+    24.3,
+    5.7
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 22,
+   "files": 1057,
+   "bytes": 770487050,
+   "seconds": 0.47,
+   "peak_rss_mb": 74,
+   "sent": 848165,
+   "received": 8993,
+   "sent_each_second": [
+    0.8
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 0.27,
+    "commit": 0.03,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 22,
+   "files": 1057,
+   "bytes": 770487050,
+   "seconds": 1.06,
+   "peak_rss_mb": 83,
+   "sent": 321797,
+   "received": 27153,
+   "sent_each_second": [
+    0.1,
+    0.2
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 22,
+   "files": 1057,
+   "bytes": 770487050,
+   "seconds": 8.35,
+   "peak_rss_mb": 83,
+   "sent": 165513197,
+   "received": 2972410,
+   "sent_each_second": [
+    0.0,
+    13.4,
+    24.4,
+    24.4,
+    24.3,
+    24.4,
+    24.4,
+    24.3,
+    5.9
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 23,
+   "files": 1088,
+   "bytes": 822853449,
+   "seconds": 1.12,
+   "peak_rss_mb": 121,
+   "sent": 13288083,
+   "received": 116486,
+   "sent_each_second": [
+    12.8,
+    0.5
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 0.92,
+    "commit": 0.03,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 23,
+   "files": 1088,
+   "bytes": 822853449,
+   "seconds": 1.83,
+   "peak_rss_mb": 133,
+   "sent": 13447995,
+   "received": 60732,
+   "sent_each_second": [
+    0.0,
+    13.4
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 23,
+   "files": 1088,
+   "bytes": 822853449,
+   "seconds": 8.92,
+   "peak_rss_mb": 83,
+   "sent": 177835026,
+   "received": 3462985,
+   "sent_each_second": [
+    0.0,
+    11.5,
+    24.4,
+    24.5,
+    24.4,
+    24.4,
+    24.4,
+    24.3,
+    19.9
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 24,
+   "files": 1088,
+   "bytes": 822853720,
+   "seconds": 0.47,
+   "peak_rss_mb": 73,
+   "sent": 817030,
+   "received": 8961,
+   "sent_each_second": [
+    0.8
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 0.27,
+    "commit": 0.03,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 24,
+   "files": 1088,
+   "bytes": 822853720,
+   "seconds": 1.06,
+   "peak_rss_mb": 85,
+   "sent": 323107,
+   "received": 28459,
+   "sent_each_second": [
+    0.1,
+    0.2
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 24,
+   "files": 1088,
+   "bytes": 822853720,
+   "seconds": 8.92,
+   "peak_rss_mb": 83,
+   "sent": 177891717,
+   "received": 3510727,
+   "sent_each_second": [
+    0.0,
+    11.5,
+    24.4,
+    24.4,
+    24.4,
+    24.4,
+    24.4,
+    24.4,
+    19.9
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 25,
+   "files": 1111,
+   "bytes": 874028380,
+   "seconds": 1.11,
+   "peak_rss_mb": 133,
+   "sent": 12774014,
+   "received": 95001,
+   "sent_each_second": [
+    12.5,
+    0.3
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 0.91,
+    "commit": 0.03,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 25,
+   "files": 1111,
+   "bytes": 874028380,
+   "seconds": 1.83,
+   "peak_rss_mb": 127,
+   "sent": 12990156,
+   "received": 59134,
+   "sent_each_second": [
+    0.0,
+    13.0
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 25,
+   "files": 1111,
+   "bytes": 874028380,
+   "seconds": 9.53,
+   "peak_rss_mb": 83,
+   "sent": 189400237,
+   "received": 3303243,
+   "sent_each_second": [
+    0.0,
+    8.7,
+    24.3,
+    24.4,
+    24.4,
+    24.4,
+    24.3,
+    24.4,
+    24.4,
+    10.2
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 26,
+   "files": 1111,
+   "bytes": 874028651,
+   "seconds": 0.46,
+   "peak_rss_mb": 73,
+   "sent": 740377,
+   "received": 8729,
+   "sent_each_second": [
+    0.7
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 0.27,
+    "commit": 0.03,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 26,
+   "files": 1111,
+   "bytes": 874028651,
+   "seconds": 1.07,
+   "peak_rss_mb": 83,
+   "sent": 321714,
+   "received": 29765,
+   "sent_each_second": [
+    0.1,
+    0.2
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 26,
+   "files": 1111,
+   "bytes": 874028651,
+   "seconds": 9.51,
+   "peak_rss_mb": 83,
+   "sent": 189702497,
+   "received": 3588975,
+   "sent_each_second": [
+    0.0,
+    9.3,
+    24.4,
+    24.4,
+    24.4,
+    24.4,
+    24.3,
+    24.4,
+    24.4,
+    9.7
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 27,
+   "files": 1126,
+   "bytes": 922471302,
+   "seconds": 1.09,
+   "peak_rss_mb": 110,
+   "sent": 11356041,
+   "received": 74663,
+   "sent_each_second": [
+    11.3,
+    0.0
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 0.89,
+    "commit": 0.03,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 27,
+   "files": 1126,
+   "bytes": 922471302,
+   "seconds": 1.73,
+   "peak_rss_mb": 129,
+   "sent": 11672541,
+   "received": 57536,
+   "sent_each_second": [
+    0.0,
+    11.7
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 27,
+   "files": 1126,
+   "bytes": 922471302,
+   "seconds": 10.06,
+   "peak_rss_mb": 83,
+   "sent": 201531203,
+   "received": 3895882,
+   "sent_each_second": [
+    0.0,
+    7.7,
+    24.4,
+    24.4,
+    24.4,
+    24.4,
+    24.4,
+    24.4,
+    24.4,
+    23.1,
+    0.0
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 28,
+   "files": 1126,
+   "bytes": 922471567,
+   "seconds": 0.46,
+   "peak_rss_mb": 72,
+   "sent": 676865,
+   "received": 8729,
+   "sent_each_second": [
+    0.7
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 0.26,
+    "commit": 0.03,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 28,
+   "files": 1126,
+   "bytes": 922471567,
+   "seconds": 1.08,
+   "peak_rss_mb": 84,
+   "sent": 321664,
+   "received": 31137,
+   "sent_each_second": [
+    0.1,
+    0.3
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 28,
+   "files": 1126,
+   "bytes": 922471567,
+   "seconds": 10.14,
+   "peak_rss_mb": 83,
+   "sent": 201123229,
+   "received": 3494190,
+   "sent_each_second": [
+    0.0,
+    5.9,
+    24.3,
+    24.3,
+    24.3,
+    24.3,
+    24.3,
+    24.4,
+    24.4,
+    24.4,
+    0.5
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 29,
+   "files": 1126,
+   "bytes": 922472354,
+   "seconds": 0.47,
+   "peak_rss_mb": 73,
+   "sent": 699861,
+   "received": 9257,
+   "sent_each_second": [
+    0.7
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 0.26,
+    "commit": 0.03,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 29,
+   "files": 1126,
+   "bytes": 922472354,
+   "seconds": 1.07,
+   "peak_rss_mb": 88,
+   "sent": 343355,
+   "received": 31922,
+   "sent_each_second": [
+    0.1,
+    0.2
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 29,
+   "files": 1126,
+   "bytes": 922472354,
+   "seconds": 10.05,
+   "peak_rss_mb": 83,
+   "sent": 201438497,
+   "received": 3800566,
+   "sent_each_second": [
+    0.0,
+    7.8,
+    24.4,
+    24.4,
+    24.4,
+    24.4,
+    24.4,
+    24.3,
+    24.4,
+    23.0,
+    0.0
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "carryon",
+   "turn": 30,
+   "files": 1146,
+   "bytes": 975580266,
+   "seconds": 1.05,
+   "peak_rss_mb": 127,
+   "sent": 12330567,
+   "received": 77175,
+   "sent_each_second": [
+    12.3,
+    0.0
+   ],
+   "phases": {
+    "ask": 0.03,
+    "transfer": 0.85,
+    "commit": 0.03,
+    "index": 0.0
+   }
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "restic",
+   "turn": 30,
+   "files": 1146,
+   "bytes": 975580266,
+   "seconds": 1.83,
+   "peak_rss_mb": 130,
+   "sent": 12756334,
+   "received": 62269,
+   "sent_each_second": [
+    0.0,
+    12.7
+   ]
+  },
+  {
+   "op": "save",
+   "link": "200mbit",
+   "tool": "tar+zstd",
+   "turn": 30,
+   "files": 1146,
+   "bytes": 975580266,
+   "seconds": 10.72,
+   "peak_rss_mb": 83,
+   "sent": 214392948,
+   "received": 4250456,
+   "sent_each_second": [
+    0.0,
+    4.7,
+    24.4,
+    24.4,
+    24.4,
+    24.4,
+    24.4,
+    24.4,
+    24.4,
+    24.4,
+    14.4
+   ]
+  },
+  {
+   "op": "restore",
+   "tool": "carryon",
+   "turn": 30,
+   "link": "200mbit",
+   "seconds": 9.36,
+   "peak_rss_mb": 81,
+   "sent": 3457977,
+   "received": 218063712,
+   "phases": {
+    "manifest": 0.04,
+    "compare": 0.0,
+    "prepare": 0.1,
+    "fetch": 9.0,
+    "finish": 0.0,
+    "index": 0.05
+   },
+   "requests": 112
+  },
+  {
+   "op": "restore",
+   "tool": "restic",
+   "turn": 30,
+   "link": "200mbit",
+   "seconds": 10.82,
+   "peak_rss_mb": 166,
+   "sent": 2677062,
+   "received": 237943930
+  },
+  {
+   "op": "restore",
+   "tool": "tar+zstd",
+   "turn": 30,
+   "link": "200mbit",
+   "seconds": 9.97,
+   "peak_rss_mb": 71,
+   "sent": 3938235,
+   "received": 214049432
+  }
+ ]
+}
