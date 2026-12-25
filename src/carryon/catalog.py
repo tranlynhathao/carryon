@@ -34,7 +34,7 @@ _USED = (
 
 # The chunks of a tenant among some ids, looked up one by one in the primary key. Asked with
 # "id = ANY(...)" while the table is filling and its statistics are old, Postgres reads every chunk
-# of the tenant instead, on each of the hundred questions of a first save.
+# of the tenant instead, on each of the hundred questions of a first save. See also schema.sql.
 STORED = (
     "unnest(%(ids)s::bytea[]) AS wanted (id) CROSS JOIN LATERAL"
     " (SELECT * FROM chunks"

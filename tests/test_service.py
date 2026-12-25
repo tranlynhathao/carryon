@@ -225,8 +225,13 @@ def test_a_renewed_snapshot_keeps_its_packs_though_it_is_deleted(
     remote.commit(tree(b"held"))
 
 
-def test_chunks_are_found_by_id_while_statistics_are_old(app: Starlette) -> None:
+@pytest.mark.parametrize("analyzed", ["empty", "another tenant only"])
+def test_chunks_are_found_by_id_while_statistics_are_old(app: Starlette, analyzed: str) -> None:
     name = f"plan_{uuid.uuid4().hex}"
+    rows = (
+        "INSERT INTO chunks SELECT %(tenant)s, sha256(n::text::bytea), 'p', 0, 1, 0, 1"
+        " FROM generate_series(1, 20000) n"
+    )
     with psycopg.connect(SETTINGS.database, autocommit=True) as admin:
         admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
         try:
@@ -234,21 +239,20 @@ def test_chunks_are_found_by_id_while_statistics_are_old(app: Starlette) -> None
             with ConnectionPool(fresh, min_size=1) as pool:
                 Catalog(pool).migrate()
                 with pool.connection() as db:
-                    # The statistics say the table is empty, as they do during a first save.
                     db.execute("ALTER TABLE chunks SET (autovacuum_enabled = off)")
+                    db.execute("INSERT INTO tenants (key_hash) VALUES ('x'), ('y')")
+                    db.execute("INSERT INTO packs VALUES (1, 'p', 'o', 1), (2, 'p', 'q', 1)")
+                    # The statistics lag behind, as they do during a first save.
+                    if analyzed != "empty":
+                        db.execute(rows, {"tenant": 1})
                     db.execute("ANALYZE chunks")
-                    db.execute("INSERT INTO tenants (key_hash) VALUES ('x')")
-                    db.execute("INSERT INTO packs VALUES (1, 'p', 'o', 1)")
-                    db.execute(
-                        "INSERT INTO chunks SELECT 1, sha256(n::text::bytea), 'p', 0, 1, 0, 1"
-                        " FROM generate_series(1, 20000) n"
-                    )
+                    db.execute(rows, {"tenant": 2})
                     ids = [digest(b"%d" % n) for n in range(700)]
                     plan = db.execute(
-                        f"EXPLAIN SELECT c.id FROM {STORED}", {"tenant": 1, "ids": ids}
+                        f"EXPLAIN SELECT c.id FROM {STORED}", {"tenant": 2, "ids": ids}
                     ).fetchall()
         finally:
             admin.execute(sql.SQL("DROP DATABASE {}").format(sql.Identifier(name)))
     text = "\n".join(line for (line,) in plan)
-    assert "using chunks_pkey" in text
-    assert "(id = wanted.id)" in text
+    assert "using chunks_pkey" in text, text
+    assert "(id = wanted.id)" in text, text

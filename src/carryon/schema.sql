@@ -33,7 +33,11 @@ CREATE TABLE IF NOT EXISTS chunks (
   PRIMARY KEY (tenant, id),
   FOREIGN KEY (tenant, pack) REFERENCES packs ON DELETE CASCADE
 );
-CREATE INDEX IF NOT EXISTS chunks_by_pack ON chunks (tenant, pack);
+-- For removing a pack's chunks with it. Without the tenant, so that looking a chunk up by tenant and
+-- id has only the primary key to use: with old statistics Postgres took an index on (tenant, pack)
+-- and read every chunk of the tenant for each id.
+DROP INDEX IF EXISTS chunks_by_pack;
+CREATE INDEX IF NOT EXISTS chunks_in_pack ON chunks (pack);
 
 CREATE TABLE IF NOT EXISTS snapshots (
   tenant bigint NOT NULL REFERENCES tenants,
