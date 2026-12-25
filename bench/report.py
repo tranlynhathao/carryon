@@ -181,13 +181,49 @@ def render_mounted(runs: list[dict[str, object]], sources: list[str]) -> str:
     )
 
 
+def render_projects(runs: list[dict[str, object]], sources: list[str]) -> str:
+    lines = []
+    for run, source in zip(runs, sources, strict=True):
+        rows: list[Row] = run["rows"]  # type: ignore[assignment]
+        stored: dict[str, float] = run["stored"]  # type: ignore[assignment]
+        last = next(r for r in rows if r["op"] == "save" and r["turn"] == 30)
+        name = f"[{run['project']}]({source}) {run['tag']}"
+        about = f"{int(last['files']):,} files, {size(float(last['bytes']))}"
+        for tool in TOOLS:
+            saves = [r for r in rows if r["tool"] == tool and r["op"] == "save" and r["turn"]]
+            back = next(r for r in rows if r["tool"] == tool and r["op"] == "restore")
+            turn = statistics.median(float(r["seconds"]) for r in saves)
+            sent = sum(float(r["sent"]) for r in saves)
+            cells = [f"{turn:.2f} s", size(sent), size(stored[tool]), f"{back['seconds']:.1f} s"]
+            lines.append([name if tool == TOOLS[0] else about if tool == TOOLS[1] else "", tool])
+            lines[-1] += cells
+    machine: dict[str, object] = runs[0]["machine"]  # type: ignore[assignment]
+    head = ["project", "tool", "a turn (median)", "sent in 30", "stored after", "new machine"]
+    return "\n\n".join(
+        [
+            "30 first-parent commits up to the tag, replayed as 30 turns after a first save, with "
+            "the project's build or install after each commit where it has one (django: byte "
+            "compilation). Over 200 Mbit/s, 10 ms, on a GitHub runner "
+            f"({machine['processors']} processors, {machine['memory_gb']} GB, restic "
+            f"{machine['restic']}, commit `{str(machine['commit'])[:7]}`), one run of each. "
+            '"Stored" counts the objects and, for carryon, what the service\'s database grew by; '
+            "`tar | zstd` keeps an archive of every turn. Each name links to its raw data.",
+            table(head, lines),
+        ]
+    )
+
+
 def main() -> None:
     sources = [Path(name) for name in sys.argv[1:]]
     runs = [json.loads(source.read_text()) for source in sources]
-    mounted = "how" in runs[0]["rows"][0]
-    start, end = ("<!-- mount -->", "<!-- /mount -->") if mounted else START_END
     here = [source.resolve().relative_to(RESULTS.parent.resolve()).as_posix() for source in sources]
-    text = (render_mounted if mounted else render)(runs, here)
+    if "project" in runs[0]:
+        (start, end), how = ("<!-- projects -->", "<!-- /projects -->"), render_projects
+    elif "how" in runs[0]["rows"][0]:  # type: ignore[index]
+        (start, end), how = ("<!-- mount -->", "<!-- /mount -->"), render_mounted
+    else:
+        (start, end), how = START_END, render
+    text = how(runs, here)
     before, rest = RESULTS.read_text().split(start)
     after = rest.split(end)[1]
     RESULTS.write_text(f"{before}{start}\n\n{text}\n\n{end}{after}")

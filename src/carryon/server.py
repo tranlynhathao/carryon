@@ -34,7 +34,7 @@ from .packs import (
 )
 from .remote import MissingChunksError
 from .tree import MOST_BYTES, MOST_ENTRIES, Manifest, TooLargeError, UnsafeManifestError
-from .wire import Committed, Located, NewPack, Problem, Upload
+from .wire import Committed, Located, NewPack, Problem, Upload, snapshot_id
 
 LARGEST_BODY = 64 << 20
 LARGEST_MANIFEST = 512 << 20  # once decompressed
@@ -245,7 +245,7 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
         if parent and catalog.tree(tenant, workspace, parent) == tree:
             return Committed(parent)
         # One tree after one parent is one snapshot, so a commit can be repeated.
-        snapshot = digest("\0".join((workspace, parent, "")).encode() + raw).hex()[:32]
+        snapshot = snapshot_id(workspace, parent, raw)
         name = f"{tenant}/manifests/{uuid.uuid4().hex}"
         # The chunks are looked up while the manifest is being stored.
         checking = beside.submit(catalog.check, tenant, manifest)

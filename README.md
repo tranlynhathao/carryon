@@ -73,7 +73,7 @@ Files are cut into chunks where their content says so (in Rust, with a Python ve
 - **Untrusted workspaces:** a snapshot cannot write outside its folder, sizes are bounded, chunks are checked against their BLAKE3 hash, and nothing is deduplicated between tenants.
 - **Many at once:** 200 clients saving at the same moment, on one service process or three, none failed or got another's files, also with one process of the three killed mid-save ([numbers](bench/RESULTS.md#many-clients-at-once)).
 - **Limits per tenant:** storage (`CARRYON_QUOTA_BYTES`) and requests a second (`CARRYON_RATE`), counted for all service processes together.
-- **Optional encryption:** with `CARRYON_SECRET`, contents and names are encrypted before they leave the machine; the store still sees the number and sizes of chunks, and could hand back another of your snapshots unnoticed.
+- **Optional encryption:** with `CARRYON_SECRET`, contents and names are encrypted before they leave the machine; the store still sees the number and sizes of chunks. A store or service that gives one snapshot for another, or drops or reorders what this machine has seen, is reported; a machine new to a workspace cannot tell that the newest are being kept from it.
 
 ## Measured
 
@@ -83,7 +83,7 @@ Against restic 0.17.3, saving and restoring the Linux kernel tree through five t
 - **Behind:** restoring a branch switch over the old folder without `--in-place` (8.2 s against 6.5 s, and 10.7 s against 9.1 s, in two runs of three); the other restores over an earlier state are level.
 - **Memory:** no later save needs more than 180 MB (restic: 202 MB), but one that changes almost nothing needs 85 to 93 MB against 73 to 78 MB.
 
-All the tables, the machine and the raw runs: [bench/RESULTS.md](bench/RESULTS.md).
+On [eight other projects](bench/RESULTS.md#an-agents-turns-on-eight-projects), 30 commits replayed as turns, a turn takes 0.3 to 0.9 s (restic 1.0 to 1.9 s), but carryon often stores more, and for a small project moved once `tar | zstd` does as well. All tables and raw runs: [bench/RESULTS.md](bench/RESULTS.md).
 
 ## Run it
 

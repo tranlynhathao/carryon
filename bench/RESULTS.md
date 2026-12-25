@@ -58,6 +58,51 @@ The Linux kernel tree at v6.11 with its `.git`: 85,823 files, 1847 MB. Turns: fi
 
 To repeat it: run the `benchmark` workflow, or on Linux with Docker, restic and sudo, `uv run python bench/bench.py --out bench.json`, then `python bench/report.py` with the results in `bench/results/`.
 
+## An agent's turns on eight projects
+
+<!-- projects -->
+
+30 first-parent commits up to the tag, replayed as 30 turns after a first save, with the project's build or install after each commit where it has one (django: byte compilation). Over 200 Mbit/s, 10 ms, on a GitHub runner (4 processors, 17 GB, restic 0.17.3, commit `94b23ab`), one run of each. "Stored" counts the objects and, for carryon, what the service's database grew by; `tar | zstd` keeps an archive of every turn. Each name links to its raw data.
+
+| project | tool | a turn (median) | sent in 30 | stored after | new machine |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [flask](results/project-flask.json) 3.1.0 | carryon | 0.30 s | 1.8 MB | 18.9 MB | 1.0 s |
+| 2,568 files, 33.1 MB | restic | 1.03 s | 2.4 MB | 16.6 MB | 1.8 s |
+|  | tar+zstd | 0.98 s | 349 MB | 359 MB | 0.9 s |
+| [django](results/project-django.json) 5.1.4 | carryon | 0.42 s | 8.0 MB | 50.0 MB | 1.8 s |
+| 7,737 files, 67.2 MB | restic | 1.15 s | 10.5 MB | 45.6 MB | 2.9 s |
+|  | tar+zstd | 1.68 s | 830 MB | 851 MB | 1.6 s |
+| [express](results/project-express.json) v5.0.1 | carryon | 0.39 s | 9.6 MB | 30.1 MB | 1.3 s |
+| 6,738 files, 44.4 MB | restic | 1.11 s | 12.5 MB | 24.0 MB | 2.2 s |
+|  | tar+zstd | 0.94 s | 297 MB | 304 MB | 1.0 s |
+| [axios](results/project-axios.json) v1.7.9 | carryon | 0.85 s | 4.5 MB | 98.5 MB | 4.5 s |
+| 34,715 files, 240 MB | restic | 1.93 s | 8.1 MB | 68.3 MB | 6.2 s |
+|  | tar+zstd | 3.06 s | 1411 MB | 1440 MB | 3.6 s |
+| [ripgrep](results/project-ripgrep.json) 14.1.1 | carryon | 0.47 s | 205 MB | 255 MB | 9.4 s |
+| 1,146 files, 976 MB | restic | 1.07 s | 203 MB | 252 MB | 10.8 s |
+|  | tar+zstd | 7.19 s | 3971 MB | 3947 MB | 10.0 s |
+| [gin](results/project-gin.json) v1.10.0 | carryon | 0.49 s | 84.2 MB | 239 MB | 10.0 s |
+| 14,540 files, 787 MB | restic | 1.24 s | 92.4 MB | 237 MB | 11.4 s |
+|  | tar+zstd | 7.89 s | 5064 MB | 5098 MB | 10.8 s |
+| [fmt](results/project-fmt.json) 11.1.1 | carryon | 0.32 s | 162 MB | 217 MB | 2.7 s |
+| 592 files, 251 MB | restic | 0.95 s | 197 MB | 251 MB | 4.0 s |
+|  | tar+zstd | 3.39 s | 1702 MB | 1731 MB | 3.1 s |
+| [redis](results/project-redis.json) 7.4.1 | carryon | 0.92 s | 326 MB | 392 MB | 3.6 s |
+| 2,254 files, 250 MB | restic | 1.65 s | 390 MB | 453 MB | 5.1 s |
+|  | tar+zstd | 3.96 s | 2229 MB | 2262 MB | 3.8 s |
+
+<!-- /projects -->
+
+Where carryon does not pay:
+
+- **A small project that is moved once** (flask, express, django, 33 to 67 MB): `tar | zstd` brings it onto a new machine as fast or faster, in one command and with no service. It loses only when the folder is saved again and again, as it then sends 10 to 28 MB a turn.
+- **Storage:** on six of the eight carryon keeps as much as restic or more (axios, with `node_modules`: 99 MB against 68 MB). restic packs its index and trees tighter than carryon keeps manifests and chunk rows.
+- **Build folders that are rewritten whole** (ripgrep's `target`): a turn sends more than restic at the median (0.85 MB against 0.34 MB), though the same over 30 turns.
+
+express counts one failed build: one of its commits has a `package.json` that npm cannot parse.
+
+To repeat it: run the `projects-benchmark` workflow, or `uv run python bench/projects.py ripgrep --out ripgrep.json`.
+
 ## Starting work: mount against a full restore
 
 <!-- mount -->

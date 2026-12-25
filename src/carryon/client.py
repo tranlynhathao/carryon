@@ -46,6 +46,7 @@ class HttpRemote:
             timeout=timeout,
         )
         self._store = httpx.Client(limits=limits, timeout=timeout)  # never sees the key
+        self.workspace = workspace
         self._workspace = quote(workspace, safe="")
         self._urls: dict[bytes, str] = {}
         self._chunk_of: dict[bytes, bytes] = {}

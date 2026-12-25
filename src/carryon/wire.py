@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import msgspec
 
+from .chunks import digest
 from .remote import Place
 
 
@@ -41,3 +42,9 @@ class SnapshotInfo(msgspec.Struct):
     created_at: float
     parent: str = ""
     note: str = ""
+
+
+def snapshot_id(workspace: str, parent: str, manifest: bytes) -> str:
+    """The id the service gives a snapshot. A client that holds the manifest can tell whether what
+    it got under an id is what was saved under it."""
+    return digest(f"{workspace}\0{parent}\0".encode() + manifest).hex()[:32]
