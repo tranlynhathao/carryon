@@ -37,6 +37,9 @@ jobs:
           docker compose up -d --wait
           echo CARRYON_SERVICES=1 >> "$GITHUB_ENV"
       - run: uv run pytest
+      # The commands a reader is told to try.
+      - if: runner.os == 'Linux'
+        run: demo/try.sh
 
   image:
     runs-on: ubuntu-latest
