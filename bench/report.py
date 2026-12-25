@@ -102,13 +102,17 @@ def render(runs: list[dict[str, object]], sources: list[str]) -> str:
         for tool in TOOLS:
             stored.append(size(sum(float(r.get("stored", 0)) for r in mine if r["tool"] == tool)))
         lines = [stored]
-        for label, wanted in (
-            ("first save", lambda r: r["op"] == "save" and r["step"] == "first"),
-            ("later saves", lambda r: r["op"] == "save" and r["step"] != "first"),
-            ("restores", lambda r: r["op"] != "save"),
-        ):
-            line = [f"most memory of a client: {label}"]
-            for tool in TOOLS:
+        kinds = [
+            (
+                f"client's memory, save: {label}",
+                lambda r, step=step: (r["op"], r["step"]) == ("save", step),
+            )
+            for step, label in STEPS.items()
+        ]
+        kinds.append(("client's memory, any restore", lambda r: r["op"] != "save"))
+        for label, wanted in kinds:
+            line = [label]
+            for tool in TOOLS:  # the more of the two links
                 of_tool = [float(r["peak_rss_mb"]) for r in rows if r["tool"] == tool and wanted(r)]
                 line.append(f"{max(of_tool):.0f} MB")
             lines.append(line)

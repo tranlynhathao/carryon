@@ -95,6 +95,11 @@ footer { margin-top: 2rem; font-size: .85rem; max-width: 48rem; }
 
 @keyframes arrive { from { opacity: 0; scale: .6; } }
 @media (max-width: 52rem) {
+  .controls { gap: .35rem; }
+  #steps { gap: .1rem; }
+  .controls > button { padding-inline: .6rem; min-width: 2.2rem; }
+  #play { min-width: 4.5rem; }
+  #steps button { width: 1.1rem; }
   body { padding: 0 1rem 2rem; }
   .stage { grid-template-columns: minmax(0, 1fr); gap: .6rem; }
   .machine { min-height: 10.5rem; }

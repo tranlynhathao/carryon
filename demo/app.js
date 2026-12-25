@@ -197,7 +197,7 @@ function detail(index) {
   const sent = new Set(turn.new);
   [...$("#tabs").children].forEach((b, i) => b.setAttribute("aria-pressed", i === index));
   $("#numbers").textContent =
-    `Machine ${turn.machine}, “${turn.note}”: ${turn.new.length} chunks and ${bytes(turn.sent)} of packs, ` +
+    `Machine ${turn.machine}, “${turn.note}”: ${turn.new.length} ${turn.new.length === 1 ? "chunk" : "chunks"} and ${bytes(turn.sent)} of packs, ` +
     `plus ${bytes(turn.manifest)} of manifest. The folder has ${turn.files.length} files.`;
   const travelled = (file) => file[2].some((c) => sent.has(c));
   const files = [...turn.files].sort((a, b) => travelled(b) - travelled(a) || b[1] - a[1]);

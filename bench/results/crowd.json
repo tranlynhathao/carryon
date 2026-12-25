@@ -1,0 +1,57 @@
+{
+ "machine": {
+  "system": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+  "processors": 4
+ },
+ "commit": "b0567c582470e54bbeabb9360f5be0f08406f157",
+ "rounds": [
+  {
+   "clients": 200,
+   "tenants": 20,
+   "requests_a_second_per_tenant": 0,
+   "failed": 0,
+   "errors": [],
+   "times_told_to_wait": 0,
+   "seconds_in_all": 14.5,
+   "first": {
+    "median": 3.59,
+    "95th": 4.62,
+    "slowest": 4.77
+   },
+   "second": {
+    "median": 2.47,
+    "95th": 3.15,
+    "slowest": 3.17
+   },
+   "restore": {
+    "median": 1.35,
+    "95th": 1.95,
+    "slowest": 1.97
+   }
+  },
+  {
+   "clients": 200,
+   "tenants": 20,
+   "requests_a_second_per_tenant": 5,
+   "failed": 0,
+   "errors": [],
+   "times_told_to_wait": 4719,
+   "seconds_in_all": 36.2,
+   "first": {
+    "median": 4.67,
+    "95th": 8.44,
+    "slowest": 10.32
+   },
+   "second": {
+    "median": 6.05,
+    "95th": 10.07,
+    "slowest": 12.14
+   },
+   "restore": {
+    "median": 2.53,
+    "95th": 5.79,
+    "slowest": 9.26
+   }
+  }
+ ]
+}
