@@ -78,13 +78,7 @@ def _remote(args: argparse.Namespace) -> Remote:
         from .sealed import Sealed
 
         state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state")
-        return Sealed(
-            service,
-            bytes.fromhex(secret),
-            args.workspace,
-            state / "carryon" / "heads",
-            args.server,
-        )
+        return Sealed(service, bytes.fromhex(secret), state / "carryon" / "heads", args.server)
     except ImportError:
         sys.exit("carryon: encryption needs the 'crypto' extra")
     except ValueError:

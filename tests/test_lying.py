@@ -8,6 +8,7 @@ import pytest
 from carryon.restore import restore
 from carryon.save import save
 from carryon.sealed import Sealed, TamperedError
+from carryon.wire import SnapshotInfo
 from carryon.workspace import turn_id
 
 from .memory import MemoryRemote
@@ -32,7 +33,7 @@ class Seeing:
         self.one, self.two, self.three = turns(tmp_path / "work", self.client(), "1", "22", "333")
 
     def client(self, memory: str = "here") -> Sealed:
-        return Sealed(self.store, SECRET, "w", self.tmp / "state" / memory)
+        return Sealed(self.store, SECRET, self.tmp / "state" / memory)
 
     def ids(self) -> list[str]:
         return [s.id for s in self.store.log]
@@ -65,7 +66,7 @@ def test_another_snapshot_under_the_name_of_one(seeing: Seeing, tmp_path: Path) 
 def test_a_snapshot_of_another_workspace(seeing: Seeing, tmp_path: Path) -> None:
     elsewhere = MemoryRemote("v")
     elsewhere.packs, elsewhere.places = seeing.store.packs, seeing.store.places
-    theirs = turns(tmp_path / "v", Sealed(elsewhere, SECRET, "v"), "not yours")[0]
+    theirs = turns(tmp_path / "v", Sealed(elsewhere, SECRET), "not yours")[0]
     seeing.store.manifests[theirs] = elsewhere.manifests[theirs]
     seeing.store.log.insert(0, elsewhere.log[0])
     for client in (seeing.client(), seeing.client("fresh")):
@@ -119,3 +120,28 @@ def test_a_deletion_of_ones_own_is_not_a_lie(seeing: Seeing) -> None:
     del seeing.store.log[0]
     here.forget(seeing.three)
     assert [s.id for s in here.snapshots()] == [seeing.two, seeing.one]
+
+
+def test_a_new_snapshot_that_cannot_be_opened(seeing: Seeing) -> None:
+    held_back = SnapshotInfo("0" * 32, 1, 0, 0.0, seeing.three)
+    seeing.store.log.insert(0, held_back)  # listed, and never given
+    for _ in range(2):  # and not remembered as if it had been looked at
+        with pytest.raises(KeyError):
+            seeing.client().snapshots()
+
+
+def test_a_new_snapshot_without_the_secret(seeing: Seeing, tmp_path: Path) -> None:
+    (tmp_path / "work" / "file").write_text("in the clear")
+    save(tmp_path / "work", seeing.store)
+    with pytest.raises(TamperedError, match="without the secret"):
+        seeing.client().snapshots()
+
+
+def test_turning_the_secret_on_keeps_the_history(tmp_path: Path) -> None:
+    store, work = MemoryRemote("w"), tmp_path / "work"
+    work.mkdir()
+    (work / "file").write_text("in the clear")
+    plain = save(work, store).snapshot
+    sealed = Sealed(store, SECRET, tmp_path / "state")
+    first, second = turns(work, sealed, "sealed", "and again")
+    assert [s.id for s in sealed.snapshots()] == [second, first, plain]

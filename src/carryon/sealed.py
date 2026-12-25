@@ -63,7 +63,6 @@ class Sealed:
         self,
         inner: Remote,
         secret: bytes,
-        workspace: str = "",
         state: Path | None = None,
         service: str = "",
     ) -> None:
@@ -78,7 +77,7 @@ class Sealed:
         self.inner = inner
         self._names, self._nonces = derive("chunk ids"), derive("nonces")
         self._cipher = AESGCM(derive("frames and manifests"))
-        self.workspace = workspace
+        self.workspace = workspace = inner.workspace
         self._heads: dict[str, Head] = {}
         self._listed: set[str] = set()
         # The snapshots seen, oldest first, with their numbers where those have been read.
@@ -121,7 +120,10 @@ class Sealed:
 
     def commit(self, manifest: bytes, parent: str = "", note: str = "", base: bytes = b"") -> str:
         """The store gets the chunks it has to keep, and the manifest as more chunks of them."""
-        before = self._head(parent) if parent else None
+        before = None
+        if parent:
+            with contextlib.suppress(ServiceError, KeyError):  # deleted since it was made
+                before = self._head(parent)
         if before and (before.workspace, before.manifest) == (self.workspace, digest(manifest)):
             return parent  # nothing has changed since
         listed = self.snapshots()
@@ -183,19 +185,26 @@ class Sealed:
         if kept != list(self._seen):
             raise TamperedError(self._doubt("snapshots have changed places"))
         numbers = dict(self._seen)
-        step = listed[0].id if listed else ""
-        head = self._checked(step, known) if step else None
-        # Without a memory only the newest is looked at.
-        while head and step not in self._seen:
-            numbers[step] = head.number
+        # Without a memory only the newest is looked at. With one, everything new has to open and
+        # to follow on the one it says was newest before it.
+        sealed = any(numbers.values())
+        for one in [s.id for s in listed if s.id not in numbers] if numbers else oldest_first[-1:]:
+            head = self._checked(one, known)
+            if not head:
+                if sealed:
+                    what = f"snapshot {one[:12]} was saved without the secret"
+                    raise TamperedError(self._doubt(what))
+                continue
+            numbers[one] = head.number
             if not self._seen or not head.previous:
-                break
+                continue
             if head.previous not in known:
-                raise TamperedError(self._doubt(f"the chain below {step[:12]} is cut"))
-            step, above = head.previous, head.number
-            head = self._checked(step, known)
-            if head and head.number != above - 1:
-                raise TamperedError(self._doubt(f"the chain does not hold at {step[:12]}"))
+                raise TamperedError(self._doubt(f"the chain below {one[:12]} is cut"))
+            below = numbers.get(head.previous)
+            if not below and (before := self._checked(head.previous, known)):
+                below = before.number
+            if below and head.number != below + 1:
+                raise TamperedError(self._doubt(f"the chain does not hold at {one[:12]}"))
         self._listed = set(known)
         seen = {i: numbers.get(i, 0) for i in oldest_first}
         if seen != self._seen:
@@ -215,9 +224,10 @@ class Sealed:
         return head
 
     def _head(self, snapshot: str) -> Head | None:
-        """Nothing for a snapshot that was saved without the secret or has been deleted."""
+        """Nothing for a snapshot that was saved without the secret. One that the service does not
+        give is an error: nothing is taken on trust."""
         if snapshot not in self._heads:
-            with contextlib.suppress(ServiceError, KeyError, UnsealedError):
+            with contextlib.suppress(UnsealedError):
                 self._read(snapshot)
         return self._heads.get(snapshot)
 
