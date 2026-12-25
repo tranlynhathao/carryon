@@ -3,7 +3,7 @@ name: crowd
 on:
   workflow_dispatch:
   push:
-    paths: [bench/crowd.py, .github/workflows/crowd.yml, src/carryon/server.py, src/carryon/catalog.py]
+    paths: [bench/crowd.py, .github/workflows/crowd.yml, src/carryon/server.py, src/carryon/client.py, src/carryon/catalog.py]
 
 permissions:
   contents: read
