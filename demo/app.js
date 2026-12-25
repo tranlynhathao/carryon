@@ -1,6 +1,7 @@
 "use strict";
 const { sizes, turns, move } = window.SESSION;
 const PACE = 1400;
+const still = matchMedia("(prefers-reduced-motion: reduce)");
 
 const bytes = (n) =>
   n < 1000 ? `${n} B` : n < 1e6 ? `${(n / 1e3).toFixed(n < 1e4 ? 1 : 0)} kB` : `${(n / 1e6).toFixed(2)} MB`;
@@ -93,7 +94,7 @@ function show(n, animate) {
     block.classList.toggle("sent", step.kind === "save" && step.turn.new.includes(i));
     block.classList.toggle("fetched", step.kind === "restore" && restored.has(i));
   });
-  $("#held").textContent = `${bytes(sum([...stored], (i) => sizes[i]))} in ${stored.size} chunks`;
+  $("#held").textContent = `${stored.size} chunks`;
 
   const lost = done.some((s) => s.kind === "lost");
   const arrived = done.some((s) => s.kind === "restore");
@@ -126,6 +127,7 @@ function show(n, animate) {
 
 // A packet that crosses from one part of the picture to another.
 function travel(from, to, text, kind) {
+  if (still.matches) return;
   const stage = $(".stage");
   const origin = stage.getBoundingClientRect();
   const centre = (node) => {
@@ -224,7 +226,7 @@ $("#tabs").append(
 );
 detail(move.after);
 
-if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+if (still.matches) {
   show(steps.length, false);
   $("#play").textContent = "Replay";
 } else {
