@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import uuid
 from collections.abc import Collection
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from importlib import resources
 
@@ -42,11 +43,18 @@ STORED = (
 )
 
 
+# A snapshot of a large tree names a hundred thousand chunks. Looked up in several ranges at once
+# they are checked in under half the time.
+LOOKUPS = 4
+MANY = 8000
+
+
 class Catalog:
     def __init__(self, pool: ConnectionPool, *, quota: int = 0) -> None:
         self.pool = pool
         self.quota = quota
         """Bytes a tenant may store unless its own limit says otherwise; 0 for no limit."""
+        self.lookups = ThreadPoolExecutor(2 * LOOKUPS)
 
     def migrate(self) -> None:
         with self.pool.connection() as db:
@@ -215,6 +223,38 @@ class Catalog:
             ).fetchone()
         return row[0] if row else None
 
+    def check(self, tenant: int, manifest: Manifest) -> list[bytes]:
+        """The packs that hold the files of a manifest, once all of its chunks are stored and add
+        up to the size of each file.
+
+        Nothing here keeps the packs from being collected: `commit` fails if one is gone by then.
+        """
+        chunks = {chunk for file in manifest.files() for chunk in file.chunks}
+        ids = sorted(chunks)  # neighbours in the index are read once
+        step = len(ids) if len(ids) < MANY else len(ids) // LOOKUPS + 1
+        ranges = [ids[at : at + step] for at in range(0, len(ids), step or 1)]
+
+        def stored(part: list[bytes]) -> list[tuple[bytes, bytes, int]]:
+            with self.pool.connection() as db:
+                return db.execute(
+                    f"SELECT c.id, c.pack, c.size FROM {STORED}",
+                    {"tenant": tenant, "ids": part},
+                    binary=True,  # or every one of 100,000 ids is written out and read as hex
+                ).fetchall()
+
+        found = map(stored, ranges) if len(ranges) < 2 else self.lookups.map(stored, ranges)
+        sizes, packs = {}, set()
+        for rows in found:
+            for chunk, pack, size in rows:
+                sizes[chunk] = size
+                packs.add(pack)
+        if lost := chunks - sizes.keys():
+            raise MissingChunksError(lost)
+        for file in manifest.files():
+            if sum(sizes[c] for c in file.chunks) != file.size:
+                raise CorruptError("the chunks of a file do not add up to its size")
+        return sorted(packs)
+
     def commit(
         self,
         tenant: int,
@@ -222,28 +262,18 @@ class Catalog:
         snapshot: str,
         manifest: Manifest,
         object_: str,
+        packs: list[bytes],
         *,
         parent: str = "",
         note: str = "",
         tree: bytes = b"",
         stored: int = 0,
     ) -> None:
-        """Add a snapshot. When it is there already, `object_` is garbage."""
-        chunks = {chunk for file in manifest.files() for chunk in file.chunks}
+        """Add a snapshot whose files are in `packs`, as `check` says. When it is there already,
+        `object_` is garbage."""
+        files = sum(1 for _ in manifest.files())
         try:
             with self.pool.connection() as db:
-                rows = db.execute(
-                    f"SELECT c.id, c.pack, c.size FROM {STORED}",
-                    {"tenant": tenant, "ids": list(chunks)},
-                    binary=True,  # or every one of 100,000 ids is written out and read as hex
-                ).fetchall()
-                if lost := chunks - {row[0] for row in rows}:
-                    raise MissingChunksError(lost)
-                sizes = {row[0]: row[2] for row in rows}
-                for file in manifest.files():
-                    if sum(sizes[c] for c in file.chunks) != file.size:
-                        raise CorruptError("the chunks of a file do not add up to its size")
-                files = sum(1 for _ in manifest.files())
                 added = db.execute(
                     "INSERT INTO snapshots"
                     " (tenant, id, workspace, object, files, bytes, parent, note, tree, stored)"
@@ -268,9 +298,10 @@ class Catalog:
                 else:
                     db.execute(
                         "INSERT INTO snapshot_packs SELECT %s, %s, unnest(%s::bytea[])",
-                        (tenant, snapshot, sorted({row[1] for row in rows})),
+                        (tenant, snapshot, packs),
                     )
         except errors.ForeignKeyViolation as e:  # a pack was collected at the same moment
+            chunks = {chunk for file in manifest.files() for chunk in file.chunks}
             raise MissingChunksError(chunks) from e
 
     def manifest(self, tenant: int, snapshot: str) -> str | None:

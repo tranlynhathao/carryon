@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import uuid
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
@@ -133,6 +134,7 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
     pool = ConnectionPool(settings.database, min_size=2, max_size=16, open=True)
     catalog, store = Catalog(pool, quota=settings.quota_bytes), Store(settings)
     catalog.migrate()
+    beside = ThreadPoolExecutor(8)  # work a request does while it waits for something else
     store.create_bucket()
     if bootstrap_key:
         catalog.add_tenant(bootstrap_key)
@@ -241,6 +243,8 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
         # One tree after one parent is one snapshot, so a commit can be repeated.
         snapshot = digest("\0".join((workspace, parent, "")).encode() + raw).hex()[:32]
         name = f"{tenant}/manifests/{uuid.uuid4().hex}"
+        # The chunks are looked up while the manifest is being stored.
+        checking = beside.submit(catalog.check, tenant, manifest)
         catalog.expect(tenant, name, len(body))
         store.write(name, body)
         catalog.commit(
@@ -249,6 +253,7 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
             snapshot,
             manifest,
             name,
+            checking.result(),
             parent=parent,
             note=note,
             tree=tree,
