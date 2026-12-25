@@ -168,6 +168,7 @@ def test_an_encrypted_snapshot_mounts_and_saves(world: World, tmp_path: Path) ->
     keygen = [sys.executable, "-m", "carryon.cli", "keygen"]
     made = subprocess.run(keygen, env=world.env, capture_output=True, text=True, check=True)
     world.env["CARRYON_SECRET"] = made.stdout.strip()
+    world.env["XDG_STATE_HOME"] = str(tmp_path / "state")
 
     def carryon(*arguments: str) -> str:
         command = [sys.executable, "-m", "carryon.cli", *arguments, "--workspace", "work"]

@@ -663,3 +663,15 @@ def test_later_saves_take_what_they_know_from_the_last_in_order(tmp_path: Path, 
     restore(tmp_path / "back", remote, done.snapshot)
     assert picture(tmp_path / "back") == picture(work)
     assert save(work, remote).read == 0
+
+
+@pytest.mark.parametrize("in_place", [False, True])
+def test_a_link_whose_time_alone_changed(tmp_path: Path, in_place: bool) -> None:
+    remote, work, back = MemoryRemote(), tmp_path / "work", tmp_path / "back"
+    work.mkdir()
+    (work / "link").symlink_to("elsewhere")
+    os.utime(work / "link", ns=(1, 1), follow_symlinks=False)
+    restore(back, remote, save(work, remote).snapshot, in_place=in_place)
+    os.utime(work / "link", ns=(2, 2), follow_symlinks=False)
+    restore(back, remote, save(work, remote).snapshot, overwrite=True, in_place=in_place)
+    assert (back / "link").lstat().st_mtime_ns == 2

@@ -36,6 +36,9 @@ class MissingChunksError(LookupError):
 
 
 class Remote(Protocol):
+    workspace: str
+    """Whose snapshots these are."""
+
     def missing(self, chunks: Collection[bytes]) -> set[bytes]:
         """Those of `chunks` that have to be uploaded."""
 

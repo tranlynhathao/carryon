@@ -73,7 +73,7 @@ Files are cut into chunks where their content says so (in Rust, with a Python ve
 - **Untrusted workspaces:** a snapshot cannot write outside its folder, sizes are bounded, chunks are checked against their BLAKE3 hash, and nothing is deduplicated between tenants.
 - **Many at once:** 200 clients saving at the same moment, on one service process or three, none failed or got another's files, also with one process of the three killed mid-save ([numbers](bench/RESULTS.md#many-clients-at-once)).
 - **Limits per tenant:** storage (`CARRYON_QUOTA_BYTES`) and requests a second (`CARRYON_RATE`), counted for all service processes together.
-- **Optional encryption:** with `CARRYON_SECRET`, contents and names are encrypted before they leave the machine; the store still sees the number and sizes of chunks, and could hand back another of your snapshots unnoticed.
+- **Optional encryption:** with `CARRYON_SECRET`, contents and names are encrypted before they leave the machine; the store still sees the number and sizes of chunks. A store or service that gives one snapshot for another, or drops or reorders what this machine has seen, is reported; a machine new to a workspace cannot tell that the newest are being kept from it.
 
 ## Measured
 
