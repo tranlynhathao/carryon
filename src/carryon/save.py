@@ -26,7 +26,7 @@ READERS = 1  # a second thread hands the interpreter lock around more than it re
 AHEAD = 2  # batches read before they are wanted
 # Bytes of packs on their way, packed or not. A later save holds the last index and two manifests
 # besides, and has less to send.
-FIRST_BUDGET, LATER_BUDGET = 64 << 20, 24 << 20
+FIRST_BUDGET, LATER_BUDGET = 64 << 20, 32 << 20
 
 Chunks = list[tuple[bytes, bytes]]  # (id, contents)
 
