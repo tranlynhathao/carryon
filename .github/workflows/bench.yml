@@ -16,6 +16,11 @@ jobs:
   bench:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        # A measurement is taken three times, on three runners. A smoke test once.
+        run: ${{ fromJSON((github.event_name == 'push' || inputs.smoke) && '[1]' || '[1, 2, 3]') }}
     env:
       RESTIC: 0.17.3
     steps:
@@ -37,5 +42,5 @@ jobs:
       - run: uv run python bench/bench.py --out bench.json ${{ (github.event_name == 'push' || inputs.smoke) && '--smoke' || '' }}
       - uses: actions/upload-artifact@v4
         with:
-          name: bench
+          name: bench-${{ matrix.run }}
           path: bench.json

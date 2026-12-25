@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import ctypes
 import os
 import secrets
 import sys
@@ -38,8 +39,17 @@ FAILURES = (
 )
 
 
+def _keep_memory_small() -> None:
+    """glibc keeps freed buffers, in a pool per thread: a client that passes packs from thread to
+    thread grows to several times what it uses."""
+    if sys.platform == "linux" and hasattr(libc := ctypes.CDLL(None), "mallopt"):
+        libc.mallopt(-3, 1 << 20)  # M_MMAP_THRESHOLD: a large buffer is returned once freed
+        libc.mallopt(-8, 4)  # M_ARENA_MAX
+
+
 def main() -> None:
     args = _parser().parse_args()
+    _keep_memory_small()
     try:
         args.run(args)
     except httpx.TransportError as e:

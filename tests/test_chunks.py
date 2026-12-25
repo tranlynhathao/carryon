@@ -3,7 +3,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from carryon.chunks import AVERAGE, GEAR, LARGEST, SMALLEST, cut, digest, gear_hashes
+from carryon.chunks import AVERAGE, LARGEST, SMALLEST, cut, digest, gear_hashes, gear_table
 
 
 def noise(size: int, seed: int = 1) -> bytes:
@@ -14,7 +14,7 @@ def noise(size: int, seed: int = 1) -> bytes:
 def test_hashes_equal_the_loop_they_unroll(data: bytes) -> None:
     h, want = 0, []
     for byte in data:
-        h = (2 * h + int(GEAR[byte])) % 2**32
+        h = (2 * h + int(gear_table()[byte])) % 2**32
         want.append(h)
     assert gear_hashes(data).tolist() == want
 

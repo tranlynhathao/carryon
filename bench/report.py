@@ -1,11 +1,14 @@
 """Writes the tables of README.md from the raw results of bench.py.
 
-python bench/report.py bench/results/linux-kernel.json
+python bench/report.py bench/results/linux-kernel-*.json
+
+Each file is one run; every number shown is the median of the runs.
 """
 
 from __future__ import annotations
 
 import json
+import statistics
 import sys
 from pathlib import Path
 
@@ -36,10 +39,32 @@ def table(head: list[str], lines: list[list[str]]) -> str:
     return "\n".join(f"| {' | '.join(row)} |" for row in rows)
 
 
-def render(found: dict[str, object], source: str) -> str:
-    rows: list[Row] = found["rows"]  # type: ignore[assignment]
+def medians(runs: list[list[Row]]) -> list[Row]:
+    """One row for each thing measured, each of its numbers the median of the runs."""
+    found: dict[tuple[object, ...], list[Row]] = {}
+    for rows in runs:
+        for row in rows:
+            key = (row["link"], row["tool"], row["step"], row["op"])
+            found.setdefault(key, []).append(row)
+    if odd := [key for key, rows in found.items() if len(rows) != len(runs)]:
+        sys.exit(f"not every run measured {odd[:3]}")
+    return [
+        {
+            name: statistics.median(float(r[name]) for r in rows)
+            if isinstance(value, int | float)
+            else value
+            for name, value in rows[0].items()
+            if name != "phases"
+        }
+        for rows in found.values()
+    ]
+
+
+def render(runs: list[dict[str, object]], sources: list[str]) -> str:
+    rows = medians([run["rows"] for run in runs])  # type: ignore[misc]
     by = {(r["link"], r["tool"], r["step"], r["op"]): r for r in rows}
-    machine: dict[str, object] = found["machine"]  # type: ignore[assignment]
+    machine: dict[str, object] = runs[0]["machine"]  # type: ignore[assignment]
+    raw = ", ".join(f"[{n}]({source})" for n, source in enumerate(sources, 1))
 
     def one(link: str, tool: str, step: str, *ops: str) -> Row | None:
         return next((by[link, tool, step, op] for op in ops if (link, tool, step, op) in by), None)
@@ -62,13 +87,14 @@ def render(found: dict[str, object], source: str) -> str:
             ("on a machine that has nothing", "unchanged", "fresh restore"),
         ]
         lines = []
+        columns = ["carryon", "carryon --in-place", *TOOLS[1:]]
         for label, step, op in wanted:
             cells = [label]
-            for tool in TOOLS:
+            for tool in columns:
                 row = one(link, tool, step, op)
                 cells.append(f"{row['seconds']:.1f} s" if row else "")
             lines.append(cells)
-        return table(["restore: time", *TOOLS], lines)
+        return table(["restore: time", *columns], lines)
 
     def totals() -> str:
         mine = [r for r in rows if r["link"] == "local"]
@@ -87,9 +113,9 @@ def render(found: dict[str, object], source: str) -> str:
         f"{size(float(first['bytes']))}. Turns: five files edited, five Python packages installed "
         "into the tree, checkout of v6.12, nothing. "
         f"Measured on a GitHub runner ({machine['processors']} processors, {machine['memory_gb']} "
-        f"GB, restic {machine['restic']}, commit `{str(machine['commit'])[:7]}`); raw data in "
-        f"[`{source}`]({source}). One run each, so differences of a few tenths of a second mean "
-        "nothing.",
+        f"GB, restic {machine['restic']}, commit `{str(machine['commit'])[:7]}`). Each number is "
+        f"the median of {len(runs)} runs, each on a runner of its own with all tools in one job; "
+        f"raw data of the runs: {raw}.",
         "**Client to store over the runner's own loopback:**",
         saves("local"),
         restores("local"),
@@ -97,6 +123,9 @@ def render(found: dict[str, object], source: str) -> str:
         saves("200mbit"),
         restores("200mbit"),
         totals(),
+        "`restic restore` changes files where they are, and so does `carryon restore "
+        "--in-place`. Without it carryon builds the new tree beside the folder and swaps the two, "
+        "so that a restore which is killed leaves the old tree or the new one.",
         "`tar | zstd` uploads the whole tree every time and can only restore into an empty "
         "folder, so it has no restore over an earlier state.",
     ]
@@ -104,8 +133,9 @@ def render(found: dict[str, object], source: str) -> str:
 
 
 def main() -> None:
-    source = Path(sys.argv[1])
-    text = render(json.loads(source.read_text()), source.as_posix())
+    sources = [Path(name) for name in sys.argv[1:]]
+    runs = [json.loads(source.read_text()) for source in sources]
+    text = render(runs, [source.as_posix() for source in sources])
     before, rest = README.read_text().split(START)
     after = rest.split(END)[1]
     README.write_text(f"{before}{START}\n\n{text}\n\n{END}{after}")

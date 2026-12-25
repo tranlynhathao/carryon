@@ -1,6 +1,7 @@
 import contextlib
 import itertools
 import os
+import random
 import stat
 import threading
 import time
@@ -19,7 +20,7 @@ from carryon.packs import CorruptError
 from carryon.remote import Place, Remote
 from carryon.restore import NotEmptyError, SwapError, restore
 from carryon.save import WorkspaceChangedError, save
-from carryon.tree import Entry, Manifest, TooLargeError, UnsafeManifestError, scan
+from carryon.tree import Entry, Found, Manifest, TooLargeError, UnsafeManifestError, scan
 
 from .memory import MemoryRemote
 
@@ -539,3 +540,44 @@ def test_a_manifest_cannot_link_to_what_it_does_not_hold(tmp_path: Path, entry: 
     remote.manifests["bad"] = Manifest((FILE, entry)).encode()
     with pytest.raises(UnsafeManifestError):
         restore(tmp_path / "back", remote, "bad")
+
+
+def test_a_save_reads_each_new_file_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    work, remote, read = tmp_path / "work", MemoryRemote(), list[bytes]()
+    work.mkdir()
+    for n in range(300):
+        (work / f"f{n}").write_text(f"file {n}")
+    (work / "large").write_bytes(random.Random(1).randbytes(9 << 20))
+
+    def noted(path: bytes):  # type: ignore[no-untyped-def]
+        read.append(path)
+        yield from read_chunks(path)
+
+    monkeypatch.setattr("carryon.save.read_chunks", noted)
+    snapshot = save(work, remote).snapshot
+    assert len(read) == len(set(read)) == 301
+    restore(tmp_path / "back", remote, snapshot)
+    assert picture(tmp_path / "back") == picture(work)
+
+
+def test_a_link_that_takes_a_files_place_is_not_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    work, outside, remote = tmp_path / "work", tmp_path / "outside", MemoryRemote()
+    work.mkdir()
+    (work / "a").write_text("inside")
+    outside.write_text("not part of the workspace")
+    swapped = list[bool]()
+
+    def scan_then_swap(root: Path, ignore: frozenset[bytes] = frozenset()) -> list[Found]:
+        found = scan(root, ignore)
+        if not swapped:
+            swapped.append(True)
+            (work / "a").unlink()
+            (work / "a").symlink_to(outside)
+        return found
+
+    monkeypatch.setattr("carryon.save.scan", scan_then_swap)
+    save(work, remote)
+    stored = b"".join(packs.decompress(body, 1 << 20) for body in remote.packs.values())
+    assert b"not part of the workspace" not in stored

@@ -272,6 +272,12 @@ class Bench:
                         **about,
                     )
                     same(self.ws, warm)
+                # restic changes files where they are; carryon does that only when asked to.
+                if tool == "carryon":
+                    where = self.root / "warm-in-place"
+                    into = [*self.restore(tool, link, turn, where), "--in-place"]
+                    self.measure(into, op="restore", **about | {"tool": "carryon --in-place"})
+                    same(self.ws, where)
                 if step == "unchanged" and tool != "tar+zstd":  # a machine that has nothing
                     cold = self.root / f"cold-{tool}"
                     self.measure(self.restore(tool, link, turn, cold), op="fresh restore", **about)
@@ -279,6 +285,7 @@ class Bench:
                     shutil.rmtree(cold)
         for tool in buckets:
             shutil.rmtree(self.root / f"warm-{tool}", ignore_errors=True)
+        shutil.rmtree(self.root / "warm-in-place", ignore_errors=True)
         for bucket in buckets.values():  # a runner's disk does not hold two links' worth
             self.empty(bucket)
 

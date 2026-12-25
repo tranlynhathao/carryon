@@ -25,6 +25,7 @@ from .tree import MOST_BYTES, MOST_ENTRIES, Entry, Found, Manifest, scan
 GAP = 64 << 10  # unwanted bytes worth reading over to save a request
 RANGE = 8 << 20  # the most one request asks for
 ZEROS = bytes(64 << 10)
+CARRIED = 256  # unchanged files a thread links at a time
 
 
 class NotEmptyError(FileExistsError):
@@ -132,7 +133,7 @@ def _put(fd: int, data: bytes, at: int) -> None:
             view, offset = view[count:], offset + count
 
 
-def _copy(old: bytes, new: bytes) -> None:
+def _copy(old: bytes, file: Entry, new: bytes) -> None:
     source = os.open(old, os.O_RDONLY | os.O_NOFOLLOW)
     try:
         target = os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
@@ -142,6 +143,7 @@ def _copy(old: bytes, new: bytes) -> None:
             while data := os.read(source, 1 << 20):
                 _put(target, data, at)
                 at += len(data)
+            _finish(target, file)
         finally:
             os.close(target)
     finally:
@@ -161,21 +163,41 @@ def _remove(base: bytes, entry: Entry) -> None:
         os.unlink(path)
 
 
-def _is_same(base: bytes, index: Index, found: Found, want: Entry | None) -> bool:
-    """Whether a file, folder or link can stay. Permissions and times are set later."""
-    have = found.entry
-    if want is None or have.kind != want.kind:
-        return False
-    if have.kind == "link":
-        return have.target == want.target
-    if have.kind == "folder":
-        return True
-    if want.target:
-        return False  # a hard link is made again, to whatever its first path becomes
-    if (known := index.chunks(found)) is None and have.size == want.size:
-        # Not in the index, for example because an earlier restore was interrupted.
-        known = tuple(chunk for chunk, _, _ in read_chunks(os.path.join(base, have.path)))
-    return known == want.chunks
+def _kept(
+    base: bytes,
+    index: Index,
+    present: list[Found],
+    wanted: dict[bytes, Entry],
+    pool: ThreadPoolExecutor,
+) -> set[bytes]:
+    """The paths whose file, folder or link can stay. Permissions and times are set later."""
+    kept: set[bytes] = set()
+    unknown: list[tuple[bytes, Entry]] = []
+    for found in present:
+        have, want = found.entry, wanted.get(found.entry.path)
+        if want is None or have.kind != want.kind:
+            continue
+        if have.kind == "link":
+            if have.target == want.target:
+                kept.add(have.path)
+        elif have.kind == "folder":
+            kept.add(have.path)
+        elif not want.target:  # a hard link is made again, to whatever its first path becomes
+            known = index.chunks(found)
+            if known == want.chunks:
+                kept.add(have.path)
+            elif known is None and have.size == want.size:
+                # Not in the index, for example because an earlier restore was interrupted.
+                unknown.append((have.path, want))
+
+    def holds(item: tuple[bytes, Entry]) -> bool:
+        path, want = item
+        return tuple(c for c, _, _ in read_chunks(os.path.join(base, path))) == want.chunks
+
+    kept.update(
+        path for (path, _), same in zip(unknown, pool.map(holds, unknown), strict=True) if same
+    )
+    return kept
 
 
 def _exchange(one: bytes, other: bytes) -> None:
@@ -190,7 +212,7 @@ def _exchange(one: bytes, other: bytes) -> None:
         raise SwapError(f"cannot swap {os.fsdecode(other)} ({reason}): restore it in place")
 
 
-def _discard(tree: Path) -> None:
+def _discard(tree: Path, pool: ThreadPoolExecutor) -> None:
     """Remove a tree of our own, folders without write permission included."""
     os.chmod(tree, 0o700)
     for folder, inner, _ in os.walk(tree):
@@ -198,21 +220,34 @@ def _discard(tree: Path) -> None:
             path = os.path.join(folder, name)
             if not os.path.islink(path):
                 os.chmod(path, 0o700)
+    with os.scandir(tree) as inside:
+        folders = [item.path for item in inside if item.is_dir(follow_symlinks=False)]
+    list(pool.map(shutil.rmtree, folders))
     shutil.rmtree(tree)
 
 
 def _carry_over(
-    base: bytes, target: bytes, files: Iterable[Entry], have: dict[bytes, Entry]
+    base: bytes,
+    target: bytes,
+    files: list[Entry],
+    have: dict[bytes, Entry],
+    pool: ThreadPoolExecutor,
 ) -> None:
     """Put unchanged files into the new tree without touching the old one."""
-    for file in files:
-        old, new = os.path.join(base, file.path), os.path.join(target, file.path)
-        was = have[file.path]
-        # A link shares mode and time with the old file, so only a file that needs neither changed.
-        if (was.mode, was.mtime_ns) == (file.mode, file.mtime_ns) and os.lstat(old).st_nlink == 1:
-            os.link(old, new)
-        else:
-            _copy(old, new)
+
+    def carry(batch: list[Entry]) -> None:
+        for file in batch:
+            old, new = os.path.join(base, file.path), os.path.join(target, file.path)
+            was = have[file.path]
+            # A link shares mode and time with the old file: only one that needs neither changed.
+            if (was.mode, was.mtime_ns) == (file.mode, file.mtime_ns) and os.lstat(
+                old
+            ).st_nlink == 1:
+                os.link(old, new)
+            else:
+                _copy(old, file, new)
+
+    list(pool.map(carry, [files[at : at + CARRIED] for at in range(0, len(files), CARRIED)]))
 
 
 def _carry_ignored(
@@ -278,7 +313,7 @@ def restore(
     ignore: frozenset[bytes] = frozenset(),
     max_bytes: int = MOST_BYTES,
     max_entries: int = MOST_ENTRIES,
-    workers: int = 16,
+    workers: int = 8,
 ) -> Restored:
     """Make `root` equal to the snapshot.
 
@@ -303,7 +338,8 @@ def restore(
         report.seconds[name] = now - clock
         clock = now
 
-    at = Index.load(root).snapshot
+    index = Index.load(root)
+    at = index.snapshot
     raw = remote.manifest(snapshot, (at, kept_manifest(root, at) if at else b""))
     manifest = Manifest.decode(raw)
     if manifest.format != 1:
@@ -319,7 +355,6 @@ def restore(
         raise NotEmptyError(f"{root} is not empty")
     if replace and not in_place and os.path.ismount(root):
         raise SwapError(f"{root} is a mount point: restore it in place")
-    index = Index.load(root)
     wanted = {e.path: e for e in manifest.entries}
     if replace and _is_there(index, present, wanted):
         # Nothing to change: the folder keeps its files, and whoever stands in it stays there.
@@ -334,8 +369,7 @@ def restore(
             if found.entry.kind == "folder":  # writable until its contents are right
                 os.chmod(os.path.join(base, found.entry.path), 0o700)
     with ThreadPoolExecutor(workers) as pool:
-        same = pool.map(lambda f: _is_same(base, index, f, wanted.get(f.entry.path)), present)
-        kept = {f.entry.path for f, stays in zip(present, same, strict=True) if stays}
+        kept = _kept(base, index, present, wanted, pool)
     staging = root.parent / f".{root.name}.carryon-restore"
     target = base if in_place else os.fsencode(staging)
     if in_place:
@@ -361,7 +395,8 @@ def restore(
             # Anyone who can write beside `root` could put something else under this name.
             if not stat.S_ISDIR(left.st_mode) or left.st_uid != os.getuid():
                 raise SwapError(f"{staging} is not a folder left by a restore: move it away")
-            _discard(staging)
+            with ThreadPoolExecutor(workers) as pool:
+                _discard(staging, pool)
         staging.mkdir(parents=True)
     lap("compare")
 
@@ -369,10 +404,11 @@ def restore(
     for folder in folders:
         if not in_place or folder.path not in kept:
             os.mkdir(os.path.join(target, folder.path), 0o700)
+    have = {f.entry.path: f.entry for f in present}
     if not in_place:
         kept &= {e.path for e in manifest.files()}
-        have = {f.entry.path: f.entry for f in present}
-        _carry_over(base, target, (e for e in manifest.files() if e.path in kept), have)
+        with ThreadPoolExecutor(workers) as pool:
+            _carry_over(base, target, [e for e in manifest.files() if e.path in kept], have, pool)
         if replace and ignore:
             _carry_ignored(base, target, [b"", *(f.path for f in folders)], ignore)
     files = [e for e in manifest.files() if e.path not in kept and not e.target]
@@ -402,9 +438,12 @@ def restore(
         if entry.kind == "link" and entry.path not in kept:
             os.symlink(entry.target, path)
             os.utime(path, ns=(entry.mtime_ns, entry.mtime_ns), follow_symlinks=False)
-        elif entry.kind == "file" and entry.path in kept:
-            os.chmod(path, entry.mode)
-            os.utime(path, ns=(entry.mtime_ns, entry.mtime_ns))
+        elif entry.kind == "file" and in_place and entry.path in kept:
+            # What was carried over into a new tree has its mode and time already.
+            was = have[entry.path]
+            if (was.mode, was.mtime_ns) != (entry.mode, entry.mtime_ns):
+                os.chmod(path, entry.mode)
+                os.utime(path, ns=(entry.mtime_ns, entry.mtime_ns))
     for folder in reversed(folders):
         path = os.path.join(target, folder.path)
         os.chmod(path, folder.mode)
@@ -417,7 +456,8 @@ def restore(
         if replace and os.listdir(base):
             _exchange(target, base)
             lap("swap")
-            _discard(staging)
+            with ThreadPoolExecutor(workers) as pool:
+                _discard(staging, pool)
         else:
             os.rename(target, base)
     lap("finish")
