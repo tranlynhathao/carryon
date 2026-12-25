@@ -137,7 +137,7 @@ def _send(
     packs do not pile up in memory meanwhile, neither is left holding one.
     """
     sized = {"Content-Length": str(len(body))} | (headers or {})
-    left, held = TRIES, 0.0
+    left, held, refused = TRIES, 0.0, 0
     while True:
         left -= 1
         try:
@@ -159,10 +159,14 @@ def _send(
                 return reply
             if reply.status_code == 429 and held < PATIENCE:
                 # Not a failure: the service says when to come back, and that is when.
-                left += 1
-                pause = max(0.01, _told_to_wait(reply))
+                # Others are held back too and were told the same moment: each time it is
+                # refused, a request spreads further from them.
+                left, refused = left + 1, refused + 1
+                pause = max(0.01, _told_to_wait(reply)) + random.uniform(
+                    0, min(4.0, 0.05 * 2**refused)
+                )
                 held += pause
-                time.sleep(pause * random.uniform(1, 1.5))  # not all at the same moment
+                time.sleep(pause)
                 continue
             if not left or reply.status_code not in (500, 502, 503, 504):
                 raise _error(reply)
