@@ -72,6 +72,34 @@ class Catalog:
             row = db.execute("SELECT id FROM tenants WHERE key_hash = %s", (_hash(key),)).fetchone()
         return row[0] if row else None
 
+    def take(self, tenant: int, rate: float, burst: int = 0) -> float:
+        """0 if the tenant may ask now, which is counted; else the seconds until it may.
+
+        `rate` requests a second, and up to `burst` at once after a pause. One row for each tenant
+        and the database's clock, so that any number of service processes allow that together.
+        """
+        step = timedelta(seconds=1 / rate)
+        slack = step * ((burst or max(1, round(rate))) - 1)
+        said = {"tenant": tenant, "step": step, "slack": slack}
+        with self.pool.connection() as db:
+            counted = db.execute(
+                "INSERT INTO buckets AS b (tenant, full_at)"
+                " VALUES (%(tenant)s, clock_timestamp() + %(step)s)"
+                " ON CONFLICT (tenant) DO UPDATE"
+                " SET full_at = greatest(b.full_at, clock_timestamp()) + %(step)s"
+                " WHERE b.full_at <= clock_timestamp() + %(slack)s",
+                said,
+            )
+            if counted.rowcount:
+                return 0.0
+            row = db.execute(
+                "SELECT extract(epoch FROM full_at - clock_timestamp() - %(slack)s)::float8"
+                " FROM buckets WHERE tenant = %(tenant)s",
+                said,
+            ).fetchone()
+        assert row
+        return max(0.001, float(row[0]))
+
     def set_quota(self, tenant: int, quota: int | None) -> None:
         """Give a tenant a limit of its own, 0 for none; None goes back to the default."""
         with self.pool.connection() as db:
@@ -171,6 +199,10 @@ class Catalog:
                     "SELECT 1 FROM packs WHERE object = %s AND tenant = %s", (pack.object, tenant)
                 )
                 if known.fetchone():
+                    return
+                # A pack whose bytes were stored already: told again after a lost answer.
+                spare = db.execute("SELECT 1 FROM garbage WHERE object = %s", (pack.object,))
+                if spare.fetchone():
                     return
                 raise UnknownObjectError(pack.object)
             added = db.execute(

@@ -24,7 +24,6 @@ from starlette.routing import Route
 from .catalog import Catalog, OverQuotaError, UnknownObjectError
 from .chunks import LARGEST, digest
 from .delta import Delta, StaleBaseError, apply, between
-from .limit import Limiter
 from .packs import (
     LARGEST_COMPRESSED,
     LARGEST_FRAME,
@@ -139,7 +138,12 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
     if bootstrap_key:
         catalog.add_tenant(bootstrap_key)
 
-    limiter = Limiter(settings.rate, settings.burst) if settings.rate > 0 else None
+    def admit(key: str) -> tuple[int | None, float]:
+        """The tenant of a key, and the seconds it has to wait before it may ask."""
+        tenant = catalog.tenant(key)
+        if tenant is None or settings.rate <= 0:
+            return tenant, 0.0
+        return tenant, catalog.take(tenant, settings.rate, settings.burst)
 
     def handler(work: Callable[[int, Request, bytes], object]) -> Any:
         """Run `work` for the tenant of the request, in a thread, and encode what it returns."""
@@ -147,11 +151,11 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
         async def answer(request: Request) -> Response:
             try:
                 scheme, _, key = request.headers.get("authorization", "").partition(" ")
-                known = catalog.tenant if scheme.lower() == "bearer" and key else None
-                tenant = await run_in_threadpool(known, key) if known else None
+                known = scheme.lower() == "bearer" and key
+                tenant, wait = await run_in_threadpool(admit, key) if known else (None, 0.0)
                 if tenant is None:
                     raise Refused(401, "unknown API key")
-                if limiter and (wait := limiter.wait(tenant)):
+                if wait:
                     # Told before the body is read: a client that is held back costs little.
                     reply = _reply(Problem("too many requests, try again shortly"), 429)
                     reply.headers["Retry-After"] = str(math.ceil(wait))

@@ -74,3 +74,7 @@ ALTER TABLE snapshots ADD COLUMN IF NOT EXISTS stored bigint NOT NULL DEFAULT 0;
 CREATE INDEX IF NOT EXISTS uploads_by_tenant ON uploads (tenant);
 
 CREATE TABLE IF NOT EXISTS garbage (object text PRIMARY KEY);
+
+-- How often each tenant has asked lately, counted here so that all service processes share it: the
+-- time at which the tenant would again have its whole burst. Losing it in a crash costs nothing.
+CREATE UNLOGGED TABLE IF NOT EXISTS buckets (tenant bigint PRIMARY KEY, full_at timestamptz NOT NULL);

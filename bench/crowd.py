@@ -2,11 +2,15 @@
 restored folder is compared with the one its client saved. Linux or macOS with Docker.
 
     docker compose up -d --wait && uv run python bench/crowd.py --out crowd.json
+
+One service process first; then the three behind nginx that compose.yaml describes, also held to a
+request rate, and with one of the three killed while the clients are saving.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import multiprocessing
@@ -21,6 +25,7 @@ import tempfile
 import time
 import traceback
 import uuid
+from collections.abc import Iterator
 from multiprocessing.synchronize import Barrier
 from pathlib import Path
 from typing import Any
@@ -34,6 +39,8 @@ from carryon.restore import restore
 from carryon.save import save
 
 ADDRESS = "http://127.0.0.1:58091"
+PROXY = "http://127.0.0.1:58090"
+KILL_AFTER = 0.5  # seconds after the clients start saving
 DATABASE = "postgresql://carryon:carryon-dev@127.0.0.1:55433/carryon"
 SERVICE = {
     "DATABASE_URL": DATABASE,
@@ -60,14 +67,21 @@ def digest(folder: Path) -> str:
     return whole.hexdigest()
 
 
-def client(number: int, tenant: int, key: str, root: Path, start: Barrier, out: Any) -> None:
-    told_to_wait = 0
+def client(
+    number: int, tenant: int, key: str, address: str, root: Path, start: Barrier, out: Any
+) -> None:
+    told_to_wait = repeated = 0
     send = httpx.Client.send
 
     def counted(self: httpx.Client, request: httpx.Request, **more: Any) -> httpx.Response:
-        nonlocal told_to_wait
-        reply = send(self, request, **more)
+        nonlocal told_to_wait, repeated
+        try:
+            reply = send(self, request, **more)
+        except httpx.TransportError:
+            repeated += 1
+            raise
         told_to_wait += reply.status_code == 429
+        repeated += reply.status_code in (500, 502, 503, 504)
         return reply
 
     httpx.Client.send = counted  # type: ignore[method-assign]
@@ -76,9 +90,11 @@ def client(number: int, tenant: int, key: str, root: Path, start: Barrier, out: 
         work = root / f"c{number}" / "work"
         write(work / "shared", f"tenant {tenant}", 60)  # the same for all clients of a tenant
         write(work / "own", f"client {number}", 60)
-        remote = HttpRemote(ADDRESS, key, f"client-{number}")
+        remote = HttpRemote(address, key, f"client-{number}")
         for turn in ("first", "second"):
             start.wait(600)
+            if number == 0 and turn == "first":
+                out.put({"saving": True})
             began = time.perf_counter()
             saved = save(work, remote, note=turn)
             said[turn] = time.perf_counter() - began
@@ -97,28 +113,67 @@ def client(number: int, tenant: int, key: str, root: Path, start: Barrier, out: 
     except Exception:
         said["error"] = traceback.format_exc()
         start.abort()
-    said["told_to_wait"] = told_to_wait
+    said["told_to_wait"], said["repeated"] = told_to_wait, repeated
     out.put(said)
 
 
-def round_of(clients: int, tenants: int, rate: float, root: Path) -> dict[str, object]:
-    env = os.environ | SERVICE | {"CARRYON_RATE": str(rate), "CARRYON_BOOTSTRAP_KEY": "crowd"}
-    log = (root / f"service-{rate:g}.log").open("w")
-    server = subprocess.Popen(
-        [sys.executable, "-m", "carryon.cli", "serve", "--port", ADDRESS.rsplit(":", 1)[1]],
-        env=env,
-        stdout=log,
-        stderr=log,
+def compose(*command: str, **env: str) -> str:
+    done = subprocess.run(
+        ["docker", "compose", "--profile", "many", *command],
+        env=os.environ | env,
+        capture_output=True,
+        text=True,
     )
+    if done.returncode:
+        sys.exit(f"docker compose {command[0]} failed: {done.stderr[-2000:]}")
+    return done.stdout
+
+
+@contextlib.contextmanager
+def one_process(rate: float, log: Path) -> Iterator[str]:
+    env = os.environ | SERVICE | {"CARRYON_RATE": str(rate), "CARRYON_BOOTSTRAP_KEY": "crowd"}
+    with log.open("w") as out:
+        server = subprocess.Popen(
+            [sys.executable, "-m", "carryon.cli", "serve", "--port", ADDRESS.rsplit(":", 1)[1]],
+            env=env,
+            stdout=out,
+            stderr=out,
+        )
+        try:
+            yield ADDRESS
+        finally:
+            server.terminate()
+            server.wait()
+
+
+@contextlib.contextmanager
+def behind_proxy(rate: float) -> Iterator[str]:
+    """The three processes and the proxy of compose.yaml, new ones for each round."""
+    env = {"CARRYON_RATE": str(rate), "CARRYON_BOOTSTRAP_KEY": "crowd"}
+    compose("up", "-d", "--build", "--wait", "--force-recreate", "service", "proxy", **env)
     try:
-        for _ in range(100):
-            try:
-                httpx.get(f"{ADDRESS}/healthz")
-                break
-            except httpx.TransportError:
-                time.sleep(0.2)
-        else:
-            sys.exit(f"the service did not come up; see {log.name}")
+        yield PROXY
+    finally:
+        compose("rm", "-sf", "proxy", "service")
+
+
+def answering(address: str) -> None:
+    for _ in range(150):
+        with contextlib.suppress(httpx.TransportError):
+            if httpx.get(f"{address}/healthz").is_success:
+                return
+        time.sleep(0.2)
+    sys.exit(f"nothing answers at {address}")
+
+
+def round_of(
+    clients: int, tenants: int, rate: float, root: Path, services: int = 1, kill: bool = False
+) -> dict[str, object]:
+    name = f"{services}-{rate:g}-{int(kill)}"
+    running = behind_proxy(rate) if services > 1 else one_process(rate, root / f"{name}.log")
+    killed = False
+    with running as address:
+        answering(address)
         keys = [uuid.uuid4().hex for _ in range(tenants)]  # new tenants: nothing is stored yet
         with ConnectionPool(DATABASE, min_size=1) as pool:
             for key in keys:
@@ -126,11 +181,11 @@ def round_of(clients: int, tenants: int, rate: float, root: Path) -> dict[str, o
         # Fork on Linux, so that 200 clients share the memory of their imports.
         fork = multiprocessing.get_context("fork" if sys.platform == "linux" else "spawn")
         start, out = fork.Barrier(clients), fork.Queue()
-        folder = root / f"rate-{rate:g}"
+        folder = root / name
         processes = [
             fork.Process(
                 target=client,
-                args=(n, n % tenants, keys[n % tenants], folder, start, out),
+                args=(n, n % tenants, keys[n % tenants], address, folder, start, out),
                 daemon=True,
             )
             for n in range(clients)
@@ -141,28 +196,40 @@ def round_of(clients: int, tenants: int, rate: float, root: Path) -> dict[str, o
         said: list[dict[str, Any]] = []
         while len(said) < clients:
             try:
-                said.append(out.get(timeout=10))
+                told = out.get(timeout=10)
             except queue.Empty:
                 if not any(p.is_alive() for p in processes) and out.empty():
                     break  # some died without a word
+                continue
+            if "client" in told:
+                said.append(told)
+            elif kill and not killed:  # the clients have just begun to save
+                time.sleep(KILL_AFTER)
+                victim = compose("ps", "-q", "service").split()[0]
+                subprocess.run(["docker", "kill", victim], check=True, capture_output=True)
+                killed = True
         for _ in range(clients - len(said)):
-            said.append({"error": "the client's process died", "told_to_wait": 0})
+            said.append({"error": "the client's process died", "told_to_wait": 0, "repeated": 0})
         took = time.perf_counter() - began
         for process in processes:
             process.join(60)
-    finally:
-        server.terminate()
-        server.wait()
+        if kill:
+            alive = len(compose("ps", "-q", "--status", "running", "service").split())
     errors = [s["error"] for s in said if "error" in s]
     found: dict[str, object] = {
         "clients": clients,
         "tenants": tenants,
+        "service_processes": services,
         "requests_a_second_per_tenant": rate,
         "failed": len(errors),
         "errors": errors[:5],
         "times_told_to_wait": sum(s["told_to_wait"] for s in said),
+        "requests_repeated": sum(s["repeated"] for s in said),
         "seconds_in_all": round(took, 1),
     }
+    if kill:
+        found["killed_one_while_saving"] = killed
+        found["processes_left"] = alive
     for what in ("first", "second", "restore"):
         times = sorted(float(s[what]) for s in said if what in s)
         if times:
@@ -178,11 +245,18 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--clients", type=int, default=200)
     parser.add_argument("--tenants", type=int, default=20)
-    parser.add_argument("--rates", type=float, nargs="+", default=[0, 5])
+    parser.add_argument("--rate", type=float, default=5, help="for the rate-limited round")
+    parser.add_argument("--only-one-process", action="store_true", help="skip the proxy rounds")
     parser.add_argument("--out", type=Path, default=Path("crowd.json"))
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as scratch:
-        rounds = [round_of(args.clients, args.tenants, rate, Path(scratch)) for rate in args.rates]
+        wanted: list[tuple[float, int, bool]] = [(0, 1, False), (args.rate, 1, False)]
+        if not args.only_one_process:
+            wanted += [(0, 3, False), (args.rate, 3, False), (0, 3, True)]
+        rounds = [
+            round_of(args.clients, args.tenants, rate, Path(scratch), services, kill)
+            for rate, services, kill in wanted
+        ]
     commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True)
     found = {
         "machine": {"system": platform.platform(), "processors": os.cpu_count()},
