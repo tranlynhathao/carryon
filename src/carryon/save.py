@@ -348,7 +348,7 @@ def save(
     *,
     ignore: frozenset[bytes] = frozenset(),
     note: str = "",
-    workers: int = 4,
+    workers: int = 8,
 ) -> Saved:
     """Save the workspace below `root`. Only new contents are read and sent, by `workers` uploads at
     a time. Between two uploads each of them asks the service a few small things: with several, the
