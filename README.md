@@ -94,6 +94,8 @@ uv run carryon restore @1 another/folder
 uv run carryon fork @1 attempt-a attempt-b
 ```
 
+What a tenant may store is limited by `CARRYON_QUOTA_BYTES` for all, or for one with `carryon quota BYTES` run where the service is (packs, manifests and uploads under way all count; the store refuses an upload that is not of the size asked for).
+
 An agent runtime calls `carryon save --note ... <folder>` from its end-of-turn hook, or uses Python:
 
 ```python
@@ -111,7 +113,7 @@ Tests: `uv run pytest`, with `CARRYON_SERVICES=1` to include those against Postg
 - Extended attributes, owners and set-id bits are not saved.
 - A snapshot is not one instant across files that are being written while it is taken.
 - Replacing a folder that holds files needs a file system that can swap two folders. `--in-place` does without, and then a killed restore has to be run again. A shell standing in a replaced folder has to `cd` into it again.
-- There is no quota per tenant and no rate limit, and the service has not been run under load from many clients.
+- There is no rate limit. Twenty clients saving at once are tested; larger loads are not. A tenant over its quota has to delete snapshots and wait for collection to get room back.
 
 ## Related work
 

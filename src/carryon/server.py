@@ -19,7 +19,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
 
-from .catalog import Catalog, UnknownObjectError
+from .catalog import Catalog, OverQuotaError, UnknownObjectError
 from .chunks import LARGEST, digest
 from .delta import Delta, StaleBaseError, apply, between
 from .packs import (
@@ -53,6 +53,8 @@ class Settings:
     max_bytes: int = MOST_BYTES
     """The most the files of one snapshot may hold."""
     max_entries: int = MOST_ENTRIES
+    quota_bytes: int = 0
+    """The most a tenant may store, unless it has a limit of its own; 0 for no limit."""
 
 
 class Refused(Exception):  # noqa: N818
@@ -71,7 +73,11 @@ class Store:
                 aws_access_key_id=settings.s3_access_key,
                 aws_secret_access_key=settings.s3_secret_key,
                 region_name="us-east-1",
-                config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
+                config=Config(
+                    signature_version="s3v4",
+                    s3={"addressing_style": "path"},
+                    max_pool_connections=40,  # as many as threads that serve requests
+                ),
             )
 
         self.s3 = client(settings.s3_endpoint)
@@ -88,12 +94,12 @@ class Store:
             ):
                 raise
 
-    def url(self, method: str, name: str) -> str:
-        return str(
-            self.signer.generate_presigned_url(
-                method, Params={"Bucket": self.bucket, "Key": name}, ExpiresIn=URL_LIFE
-            )
-        )
+    def url(self, method: str, name: str, size: int | None = None) -> str:
+        """A link to one object. With `size`, the store takes a body of that length only."""
+        params: dict[str, object] = {"Bucket": self.bucket, "Key": name}
+        if size is not None:
+            params["ContentLength"] = size
+        return str(self.signer.generate_presigned_url(method, Params=params, ExpiresIn=URL_LIFE))
 
     def size(self, name: str) -> int | None:
         try:
@@ -119,7 +125,7 @@ class Store:
 
 def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
     pool = ConnectionPool(settings.database, min_size=2, max_size=16, open=True)
-    catalog, store = Catalog(pool), Store(settings)
+    catalog, store = Catalog(pool, quota=settings.quota_bytes), Store(settings)
     catalog.migrate()
     store.create_bucket()
     if bootstrap_key:
@@ -141,6 +147,8 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
                 return _reply(e.problem, e.status)
             except TooLargeError as e:
                 return _reply(Problem(str(e)), 413)
+            except OverQuotaError as e:
+                return _reply(Problem(str(e)), 507)
             except MissingChunksError as e:
                 return _reply(Problem(str(e), sorted(e.chunks)), 409)
             except (UnsafeManifestError, CorruptError, msgspec.DecodeError) as e:
@@ -153,11 +161,16 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
         return catalog.missing(tenant, _ids(body))
 
     def start_uploads(tenant: int, _: Request, body: bytes) -> object:
-        count = msgspec.msgpack.decode(body, type=int)
-        if not 0 < count <= MOST_UPLOADS:
+        sizes = msgspec.msgpack.decode(body, type=list[int])
+        if not 0 < len(sizes) <= MOST_UPLOADS:
             raise Refused(422, f"ask for 1 to {MOST_UPLOADS} uploads")
-        names = catalog.start_uploads(tenant, count)
-        return [Upload(name, store.url("put_object", name)) for name in names]
+        if not all(0 < size <= LARGEST_PACK for size in sizes):
+            raise Refused(413, f"a pack may have {LARGEST_PACK} bytes")
+        names = catalog.start_uploads(tenant, sizes)
+        return [
+            Upload(name, store.url("put_object", name, size))
+            for name, size in zip(names, sizes, strict=True)
+        ]
 
     def add_pack(tenant: int, _: Request, body: bytes) -> object:
         pack = msgspec.msgpack.decode(body, type=NewPack)
@@ -212,10 +225,18 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
         # One tree after one parent is one snapshot, so a commit can be repeated.
         snapshot = digest("\0".join((workspace, parent, "")).encode() + raw).hex()[:32]
         name = f"{tenant}/manifests/{uuid.uuid4().hex}"
-        catalog.expect(tenant, name)
+        catalog.expect(tenant, name, len(body))
         store.write(name, body)
         catalog.commit(
-            tenant, workspace, snapshot, manifest, name, parent=parent, note=note, tree=tree
+            tenant,
+            workspace,
+            snapshot,
+            manifest,
+            name,
+            parent=parent,
+            note=note,
+            tree=tree,
+            stored=len(body),
         )
         return Committed(snapshot)
 

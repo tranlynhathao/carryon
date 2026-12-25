@@ -87,6 +87,12 @@ def _keygen(args: argparse.Namespace) -> None:
     print(secrets.token_hex(32))
 
 
+def _limit(text: str) -> str:
+    if text != "default" and not (text.isdecimal() and int(text) < 1 << 62):
+        raise argparse.ArgumentTypeError("a number of bytes, or 'default'")
+    return text
+
+
 def _ignored(args: argparse.Namespace) -> frozenset[bytes]:
     return frozenset(os.fsencode(n) for n in args.ignore)
 
@@ -185,6 +191,29 @@ def _collect(args: argparse.Namespace) -> None:
     print(f"{count} objects removed")
 
 
+def _quota(args: argparse.Namespace) -> None:
+    from psycopg_pool import ConnectionPool
+
+    from .catalog import Catalog
+
+    key = os.environ.get("CARRYON_KEY")
+    if not key:
+        sys.exit("carryon: set CARRYON_KEY to the API key of the tenant")
+    settings = _settings()
+    with ConnectionPool(settings.database, min_size=1) as pool:
+        catalog = Catalog(pool, quota=settings.quota_bytes)
+        catalog.migrate()
+        if args.bytes is not None:
+            catalog.add_tenant(key)
+        tenant = catalog.tenant(key)
+        if tenant is None:
+            sys.exit("carryon: no tenant has this key")
+        if args.bytes is not None:
+            catalog.set_quota(tenant, None if args.bytes == "default" else int(args.bytes))
+        used, quota = catalog.usage(tenant)
+    print(f"{_size(used)} of {_size(quota) if quota else 'no limit'}")
+
+
 def _settings() -> Settings:
     from .server import Settings  # the client works without the server's packages
 
@@ -201,6 +230,7 @@ def _settings() -> Settings:
         s3_secret_key=read("S3_SECRET_KEY"),
         bucket=read("S3_BUCKET", "carryon"),
         s3_public_endpoint=read("S3_PUBLIC_ENDPOINT", ""),
+        quota_bytes=int(read("CARRYON_QUOTA_BYTES", "0")),
     )
 
 
@@ -259,6 +289,13 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("into", nargs="+", metavar="workspace")
     c = command("rm", _delete, "Delete a snapshot", parents=[client])
     c.add_argument("snapshot")
+    c = command("quota", _quota, "Show or set what the tenant of CARRYON_KEY may store")
+    c.add_argument(
+        "bytes",
+        nargs="?",
+        type=_limit,
+        help="the new limit, 0 for none, or 'default'; a new key becomes a new tenant",
+    )
     command("keygen", _keygen, "Print a new secret for CARRYON_SECRET")
     c = command("serve", _serve, "Run the service")
     c.add_argument("--host", default="127.0.0.1")

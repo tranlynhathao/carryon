@@ -21,9 +21,22 @@ class UnknownObjectError(LookupError):
     """An upload that was not asked for, or is registered already."""
 
 
+class OverQuotaError(RuntimeError):
+    """A tenant has no room for more."""
+
+
+_USED = (
+    "SELECT (SELECT coalesce(sum(size), 0) FROM packs WHERE tenant = %(tenant)s)"
+    " + (SELECT coalesce(sum(size), 0) FROM uploads WHERE tenant = %(tenant)s)"
+    " + (SELECT coalesce(sum(stored), 0) FROM snapshots WHERE tenant = %(tenant)s)"
+)
+
+
 class Catalog:
-    def __init__(self, pool: ConnectionPool) -> None:
+    def __init__(self, pool: ConnectionPool, *, quota: int = 0) -> None:
         self.pool = pool
+        self.quota = quota
+        """Bytes a tenant may store unless its own limit says otherwise; 0 for no limit."""
 
     def migrate(self) -> None:
         with self.pool.connection() as db:
@@ -40,6 +53,22 @@ class Catalog:
         with self.pool.connection() as db:
             row = db.execute("SELECT id FROM tenants WHERE key_hash = %s", (_hash(key),)).fetchone()
         return row[0] if row else None
+
+    def set_quota(self, tenant: int, quota: int | None) -> None:
+        """Give a tenant a limit of its own, 0 for none; None goes back to the default."""
+        with self.pool.connection() as db:
+            db.execute("UPDATE tenants SET quota_bytes = %s WHERE id = %s", (quota, tenant))
+
+    def usage(self, tenant: int) -> tuple[int, int]:
+        """The bytes that count towards the tenant's limit, and the limit (0 for none)."""
+        with self.pool.connection() as db:
+            row = db.execute(
+                "SELECT coalesce(quota_bytes, %s) FROM tenants WHERE id = %s", (self.quota, tenant)
+            ).fetchone()
+            used = db.execute(_USED, {"tenant": tenant}).fetchone()
+        assert row
+        assert used
+        return int(used[0]), row[0]
 
     def missing(self, tenant: int, chunks: Collection[bytes]) -> set[bytes]:
         """Those of `chunks` that are not stored.
@@ -79,25 +108,46 @@ class Catalog:
             ).fetchone()
         return there is not None
 
-    def start_uploads(self, tenant: int, count: int) -> list[str]:
-        objects = [f"{tenant}/packs/{uuid.uuid4().hex}" for _ in range(count)]
-        with self.pool.connection() as db:
-            db.execute(
-                "INSERT INTO uploads (object, tenant) SELECT unnest(%s::text[]), %s",
-                (objects, tenant),
-            )
+    def start_uploads(self, tenant: int, sizes: list[int]) -> list[str]:
+        """Names for objects of these sizes, which count towards the quota from now on."""
+        objects = [f"{tenant}/packs/{uuid.uuid4().hex}" for _ in sizes]
+        self._reserve(tenant, objects, sizes)
         return objects
 
-    def expect(self, tenant: int, object_: str) -> None:
+    def expect(self, tenant: int, object_: str, size: int) -> None:
         """Note an object the server is about to write, so that it is removed if that fails."""
+        self._reserve(tenant, [object_], [size])
+
+    def _reserve(self, tenant: int, objects: list[str], sizes: list[int]) -> None:
         with self.pool.connection() as db:
-            db.execute("INSERT INTO uploads (object, tenant) VALUES (%s, %s)", (object_, tenant))
+            # The row is locked until this commits, so that two requests cannot both take the
+            # last room.
+            row = db.execute(
+                "SELECT coalesce(quota_bytes, %s) FROM tenants WHERE id = %s FOR NO KEY UPDATE",
+                (self.quota, tenant),
+            ).fetchone()
+            assert row
+            if quota := row[0]:
+                used = db.execute(_USED, {"tenant": tenant}).fetchone()
+                assert used
+                if used[0] + sum(sizes) > quota:
+                    raise OverQuotaError(
+                        f"quota exceeded: {used[0]} of {quota} bytes are taken and"
+                        f" {sum(sizes)} more are wanted"
+                    )
+            db.execute(
+                "INSERT INTO uploads (object, tenant, size)"
+                " SELECT object, %s, size FROM unnest(%s::text[], %s::bigint[])"
+                " AS new (object, size)",
+                (tenant, objects, sizes),
+            )
 
     def add_pack(self, tenant: int, pack: NewPack) -> None:
         """Make an uploaded pack known. Doing it twice changes nothing."""
         with self.pool.connection() as db:
             started = db.execute(
-                "DELETE FROM uploads WHERE object = %s AND tenant = %s", (pack.object, tenant)
+                "DELETE FROM uploads WHERE object = %s AND tenant = %s AND size = %s",
+                (pack.object, tenant, pack.size),
             )
             if not started.rowcount:
                 known = db.execute(
@@ -168,8 +218,9 @@ class Catalog:
         parent: str = "",
         note: str = "",
         tree: bytes = b"",
+        stored: int = 0,
     ) -> None:
-        """Add a snapshot. When it is there already, `object_` stays an upload nobody finished."""
+        """Add a snapshot. When it is there already, `object_` is garbage."""
         chunks = {chunk for file in manifest.files() for chunk in file.chunks}
         try:
             with self.pool.connection() as db:
@@ -186,8 +237,8 @@ class Catalog:
                 files = sum(1 for _ in manifest.files())
                 added = db.execute(
                     "INSERT INTO snapshots"
-                    " (tenant, id, workspace, object, files, bytes, parent, note, tree)"
-                    " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)"
+                    " (tenant, id, workspace, object, files, bytes, parent, note, tree, stored)"
+                    " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
                     " ON CONFLICT (tenant, id) DO NOTHING",
                     (
                         tenant,
@@ -199,10 +250,13 @@ class Catalog:
                         parent,
                         note,
                         tree,
+                        stored,
                     ),
                 )
-                if added.rowcount:
-                    db.execute("DELETE FROM uploads WHERE object = %s", (object_,))
+                db.execute("DELETE FROM uploads WHERE object = %s", (object_,))
+                if not added.rowcount:  # it was there already, so this object is not needed
+                    db.execute("INSERT INTO garbage VALUES (%s)", (object_,))
+                else:
                     db.execute(
                         "INSERT INTO snapshot_packs SELECT %s, %s, unnest(%s::bytea[])",
                         (tenant, snapshot, sorted({row[1] for row in rows})),

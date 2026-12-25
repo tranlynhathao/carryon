@@ -74,7 +74,8 @@ def test_saving_the_same_tree_twice_gives_one_snapshot(connect: Connect) -> None
 
 def test_an_upload_that_did_not_arrive_is_refused(connect: Connect) -> None:
     remote, body = connect(), pack(b"one")
-    upload = remote._ask("POST", "/v1/uploads", list[Upload], msgspec.msgpack.encode(1))[0]
+    sizes = msgspec.msgpack.encode([len(body.body)])
+    upload = remote._ask("POST", "/v1/uploads", list[Upload], sizes)[0]
     new = msgspec.msgpack.encode(NewPack(body.id, upload.object, len(body.body), body.places))
     with pytest.raises(ServiceError, match="not complete"):
         clients._send(remote._api, "POST", "/v1/packs", new)

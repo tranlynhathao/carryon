@@ -62,4 +62,11 @@ CREATE TABLE IF NOT EXISTS snapshot_packs (
 );
 CREATE INDEX IF NOT EXISTS snapshot_packs_by_pack ON snapshot_packs (tenant, pack);
 
+-- What a tenant may store (NULL: the server's default, 0: no limit), and the bytes that count
+-- towards it: packs, uploads that may still arrive, and manifests.
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS quota_bytes bigint;
+ALTER TABLE uploads ADD COLUMN IF NOT EXISTS size bigint NOT NULL DEFAULT 0;
+ALTER TABLE snapshots ADD COLUMN IF NOT EXISTS stored bigint NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS uploads_by_tenant ON uploads (tenant);
+
 CREATE TABLE IF NOT EXISTS garbage (object text PRIMARY KEY);

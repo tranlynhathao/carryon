@@ -26,6 +26,10 @@ class ServiceError(RuntimeError):
     """The service or the store refused a request."""
 
 
+class QuotaExceededError(ServiceError):
+    """The tenant may not store more. Delete snapshots and collect garbage to make room."""
+
+
 class HttpRemote:
     def __init__(self, url: str, key: str, workspace: str, *, connections: int = 32) -> None:
         limits = httpx.Limits(max_connections=connections, max_keepalive_connections=connections)
@@ -53,7 +57,8 @@ class HttpRemote:
         return self._ask("POST", f"/v1/snapshots/{quote(snapshot, safe='')}/renew", bool)
 
     def upload(self, pack: Pack) -> None:
-        upload = self._ask("POST", "/v1/uploads", list[Upload], msgspec.msgpack.encode(1))[0]
+        sizes = msgspec.msgpack.encode([len(pack.body)])
+        upload = self._ask("POST", "/v1/uploads", list[Upload], sizes)[0]
         _send(self._store, "PUT", upload.url, pack.body)
         new = NewPack(pack.id, upload.object, len(pack.body), pack.places)
         _send(self._api, "POST", "/v1/packs", msgspec.msgpack.encode(new))
@@ -142,4 +147,6 @@ def _error(reply: httpx.Response) -> Exception:
         return ServiceError(f"{reply.request.url.host} answered {reply.status_code}")
     if problem.missing:
         return MissingChunksError(problem.missing)
+    if reply.status_code == 507:
+        return QuotaExceededError(problem.message)
     return ServiceError(problem.message)
