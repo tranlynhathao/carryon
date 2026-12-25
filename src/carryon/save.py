@@ -175,9 +175,10 @@ def save(
     *,
     ignore: frozenset[bytes] = frozenset(),
     note: str = "",
-    workers: int = 4,
+    workers: int = 2,
 ) -> Saved:
-    """Save the workspace below `root`. Only new contents are read and sent.
+    """Save the workspace below `root`. Only new contents are read and sent, by `workers` uploads at
+    a time: more of them help on a link with a long way to go, and each holds some 30 MB.
 
     The snapshot follows the one the folder was last saved as or restored from. When nothing has
     changed since, that one is returned and `note` is dropped.
