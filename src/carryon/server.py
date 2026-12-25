@@ -202,6 +202,8 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
         return Located(places, {p: store.url("get_object", o) for p, o in objects.items()})
 
     def commit(tenant: int, request: Request, body: bytes) -> object:
+        import sys, time
+        marks = [time.time()]
         raw = decompress(body, LARGEST_MANIFEST)
         parent = request.query_params.get("parent", "")[:64]
         if request.query_params.get("delta"):
@@ -214,7 +216,9 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
             except StaleBaseError as e:
                 raise Refused(412, str(e)) from None
             body = compress(raw)  # snapshots are stored whole
+        marks.append(time.time())
         manifest = Manifest.decode(raw)
+        marks.append(time.time())
         manifest.limit(entries=settings.max_entries, size=settings.max_bytes)
         workspace = request.path_params["workspace"]
         note = request.query_params.get("note", "")[:LONGEST_NOTE]
@@ -227,6 +231,7 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
         name = f"{tenant}/manifests/{uuid.uuid4().hex}"
         catalog.expect(tenant, name, len(body))
         store.write(name, body)
+        marks.append(time.time())
         catalog.commit(
             tenant,
             workspace,
@@ -238,6 +243,9 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
             tree=tree,
             stored=len(body),
         )
+        marks.append(time.time())
+        took = [round(b - a, 3) for a, b in zip(marks, marks[1:])]
+        print("COMMIT body", len(body), "raw", len(raw), "decompress, decode, store, catalog", took, file=sys.stderr, flush=True)
         return Committed(snapshot)
 
     def manifest(tenant: int, request: Request, _: bytes) -> object:

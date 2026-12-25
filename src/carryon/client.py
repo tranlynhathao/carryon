@@ -137,11 +137,11 @@ def _send(
         try:
             content = iter([body]) if body else b""  # an iterator lets go of the body once sent
             request = client.build_request(method, url, content=content, headers=sized)
-            began = time.perf_counter()
+            began = time.time()
             reply = client.send(request, stream=True)
             if trace := os.environ.get("CARRYON_TRACE"):
                 with open(trace, "a") as log:
-                    took = time.perf_counter() - began
+                    took = time.time() - began
                     path = request.url.path.split("/")[1:3]
                     print(f"{began:.3f} {took:.3f} {method} {'/'.join(path)} {len(body)} {reply.status_code}", file=log)
             try:
