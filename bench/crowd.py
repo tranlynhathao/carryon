@@ -138,7 +138,7 @@ def round_of(clients: int, tenants: int, rate: float, root: Path) -> dict[str, o
         began = time.perf_counter()
         for process in processes:
             process.start()
-        said = []
+        said: list[dict[str, Any]] = []
         while len(said) < clients:
             try:
                 said.append(out.get(timeout=10))
@@ -178,7 +178,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--clients", type=int, default=200)
     parser.add_argument("--tenants", type=int, default=20)
-    parser.add_argument("--rates", type=float, nargs="+", default=[0, 25])
+    parser.add_argument("--rates", type=float, nargs="+", default=[0, 5])
     parser.add_argument("--out", type=Path, default=Path("crowd.json"))
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as scratch:
