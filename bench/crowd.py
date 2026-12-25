@@ -38,8 +38,9 @@ from carryon.catalog import Catalog
 from carryon.restore import restore
 from carryon.save import save
 
-ADDRESS = "http://127.0.0.1:58091"
-PROXY = "http://127.0.0.1:58090"
+# Below the ports Linux gives to outgoing connections: one of 200 clients may hold any of those.
+ADDRESS = "http://127.0.0.1:18091"
+PROXY = "http://127.0.0.1:18090"
 DATABASE = "postgresql://carryon:carryon-dev@127.0.0.1:55433/carryon"
 SERVICE = {
     "DATABASE_URL": DATABASE,
@@ -146,12 +147,13 @@ def one_process(rate: float, log: Path) -> Iterator[str]:
 @contextlib.contextmanager
 def behind_proxy(rate: float) -> Iterator[str]:
     """The three processes and the proxy of compose.yaml, new ones for each round."""
-    env = {"CARRYON_RATE": str(rate), "CARRYON_BOOTSTRAP_KEY": "crowd"}
+    port = PROXY.rsplit(":", 1)[1]
+    env = {"CARRYON_RATE": str(rate), "CARRYON_BOOTSTRAP_KEY": "crowd", "CARRYON_PORT": port}
     compose("up", "-d", "--build", "--wait", "--force-recreate", "service", "proxy", **env)
     try:
         yield PROXY
     finally:
-        compose("rm", "-sf", "proxy", "service")
+        compose("rm", "-sf", "proxy", "service", CARRYON_PORT=port)
 
 
 def stored_packs(pool: ConnectionPool, keys: list[str]) -> int:
