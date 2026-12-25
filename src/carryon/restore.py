@@ -20,7 +20,7 @@ from . import packs
 from .chunks import read_chunks
 from .index import TICK, Index, forget, keep_manifest, kept_manifest, one_at_a_time
 from .remote import Place, Remote
-from .tree import MOST_BYTES, MOST_ENTRIES, Entry, Found, Manifest, scan
+from .tree import MOST_BYTES, MOST_ENTRIES, Entry, Found, Manifest, Stamp, scan
 
 GAP = 64 << 10  # unwanted bytes worth reading over to save a request
 RANGE = 8 << 20  # the most one request asks for
@@ -314,7 +314,12 @@ def _remember(
     time.sleep(2 * TICK / 1e9)
     taken_ns = time.time_ns()
     chunks = {e.path: e.chunks for e in manifest.files()}
-    stamps = {f.entry.path: f.stamp for f in scan(root, ignore) if f.entry.kind == "file"}
+    if native is not None:  # the paths are known: only their stamps are wanted
+        paths = list(chunks)
+        looked = native.stamps(os.fsencode(root), paths, THREADS)
+        stamps = {p: Stamp(*s) for p, s in zip(paths, looked, strict=True) if s}
+    else:
+        stamps = {f.entry.path: f.stamp for f in scan(root, ignore) if f.entry.kind == "file"}
     files = {p: (s, chunks[p]) for p, s in stamps.items() if p in chunks}
     Index(snapshot, taken_ns, files).store(root)
     keep_manifest(root, snapshot, raw)

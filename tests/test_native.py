@@ -8,7 +8,7 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from carryon.chunks import LARGEST, SMALLEST, cut, cut_python, read_chunks, read_small
-from carryon.tree import Stamp
+from carryon.tree import Stamp, walk
 
 pytest.importorskip("carryon_native", reason="the Rust extension is not installed")
 
@@ -97,3 +97,15 @@ def test_a_tree_is_linked_and_removed_by_several_threads(tmp_path: Path) -> None
     with pytest.raises(OSError, match="link"):
         carryon_native.remove_tree(os.fsencode(tmp_path / "alias"), 3)
     assert (new / "b" / "three").exists()
+
+
+def test_stamps_are_those_of_a_walk(tmp_path: Path) -> None:
+    carryon_native = pytest.importorskip("carryon_native")
+    (tmp_path / "folder").mkdir()
+    (tmp_path / "folder" / "file").write_text("x")
+    (tmp_path / "link").symlink_to("folder/file")
+    paths = [b"folder/file", b"folder", b"link", b"nothing"]
+    found = carryon_native.stamps(os.fsencode(tmp_path), paths, 3)
+    walked = {f.entry.path: f.stamp for f in walk(tmp_path)}
+    assert Stamp(*found[0]) == walked[b"folder/file"]
+    assert found[1:] == [None, None, None]

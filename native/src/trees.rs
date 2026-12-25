@@ -108,3 +108,42 @@ pub fn remove_tree(py: Python<'_>, root: PyBackedBytes, threads: usize) -> PyRes
     let root = Path::new(OsStr::from_bytes(&root));
     Ok(py.allow_threads(|| remove(root, threads))?)
 }
+
+/// Size, modification time, change time and inode.
+type Stamp = (u64, i64, i64, u64);
+
+/// The stamp of each path under `base` that is a regular file, in the order asked.
+#[pyfunction]
+pub fn stamps(
+    py: Python<'_>,
+    base: PyBackedBytes,
+    paths: Vec<PyBackedBytes>,
+    threads: usize,
+) -> Vec<Option<Stamp>> {
+    let base = Path::new(OsStr::from_bytes(&base));
+    let stamp = |path: &PyBackedBytes| {
+        let found = fs::symlink_metadata(base.join(OsStr::from_bytes(path))).ok()?;
+        let nanos = |s: i64, ns: i64| s.saturating_mul(1_000_000_000).saturating_add(ns);
+        found.is_file().then(|| {
+            (
+                found.len(),
+                nanos(found.mtime(), found.mtime_nsec()),
+                nanos(found.ctime(), found.ctime_nsec()),
+                found.ino(),
+            )
+        })
+    };
+    let size = paths.len().div_ceil(threads.max(1)).max(1);
+    py.allow_threads(|| {
+        std::thread::scope(|scope| {
+            let parts: Vec<_> = paths
+                .chunks(size)
+                .map(|part| scope.spawn(move || part.iter().map(stamp).collect::<Vec<_>>()))
+                .collect();
+            parts
+                .into_iter()
+                .flat_map(|part| part.join().expect("looking"))
+                .collect()
+        })
+    })
+}

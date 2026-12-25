@@ -276,5 +276,6 @@ fn carryon_native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     }
     module.add_function(wrap_pyfunction!(trees::link_files, module)?)?;
     module.add_function(wrap_pyfunction!(trees::remove_tree, module)?)?;
+    module.add_function(wrap_pyfunction!(trees::stamps, module)?)?;
     module.add_class::<Ids>()
 }
