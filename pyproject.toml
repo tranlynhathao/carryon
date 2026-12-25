@@ -18,6 +18,9 @@ crypto = [
 mcp = [
     "mcp>=1.20",
 ]
+mount = [
+    "mfusepy>=3.0; sys_platform == 'linux'",
+]
 
 [project.scripts]
 carryon = "carryon.cli:main"
@@ -47,7 +50,7 @@ strict = true
 files = ["src", "tests"]
 
 [[tool.mypy.overrides]]
-module = ["boto3.*", "botocore.*", "carryon_native"]
+module = ["boto3.*", "botocore.*", "carryon_native", "mfusepy"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

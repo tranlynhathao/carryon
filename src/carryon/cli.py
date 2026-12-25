@@ -150,6 +150,27 @@ def _hook(args: argparse.Namespace) -> None:
     print(_folder(args, folder).save(note), file=sys.stderr)
 
 
+def _mount(args: argparse.Namespace) -> None:
+    try:
+        from .mount import mount
+    except (ImportError, OSError):  # OSError: libfuse is not there
+        sys.exit("carryon: mount needs Linux, libfuse and the 'mount' extra")
+    start = time.perf_counter()
+    remote = _remote(args)
+
+    def ready(files: int, size: int) -> None:
+        _note(f"{files} files, {_size(size)} at {args.folder}", start)
+
+    mount(
+        args.folder,
+        remote,
+        _turn(remote, args.snapshot),
+        cache=args.cache,
+        fill=not args.no_fill,
+        ready=ready,
+    )
+
+
 def _log(args: argparse.Namespace) -> None:
     snapshots = _service(args).snapshots()[::-1]
     turns = {s.id: f"@{n}" for n, s in enumerate(snapshots, 1)}
@@ -304,6 +325,18 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument(
         "--max-bytes", type=int, default=MOST_BYTES, help="refuse a snapshot that holds more"
     )
+    c = command(
+        "mount",
+        _mount,
+        "Show a snapshot as a folder that fetches each file when it is read",
+        parents=[client],
+    )
+    c.add_argument("snapshot")
+    c.add_argument("folder", type=Path)
+    c.add_argument(
+        "--cache", type=Path, help="where the files are kept, by default beside the folder"
+    )
+    c.add_argument("--no-fill", action="store_true", help="fetch nothing before it is asked for")
     command("log", _log, "List a workspace's snapshots", parents=[client])
     c = command("diff", _diff, "List what differs between two snapshots", parents=[client])
     c.add_argument("old")

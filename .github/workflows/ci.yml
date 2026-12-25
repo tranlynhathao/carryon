@@ -31,6 +31,8 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: uv sync --locked --all-extras
+      - if: runner.os == 'Linux' # for carryon mount
+        run: sudo apt-get update -qq && sudo apt-get install -qq fuse3
       # macOS runners have no Docker: the tests against real services run on Linux.
       - if: runner.os == 'Linux'
         run: |
