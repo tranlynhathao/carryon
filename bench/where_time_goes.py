@@ -27,7 +27,8 @@ def main() -> None:
     }
     one = b.Bench(root, False)
     one.make()
-    for turn, senders in enumerate((2, 2, 4, 2, 4)):
+    b.shape("200mbit")
+    for turn, senders in enumerate((2, 4, 1, 2, 4, 8)):
         key = f"trace-{turn}"
         server = subprocess.Popen(
             ["carryon", "serve", "--host", b.HOST, "--port", "58090"],
@@ -54,6 +55,14 @@ def main() -> None:
         for kind, times in sorted(kinds.items()):
             times.sort()
             print(f"   {kind:32} n {len(times):4} sum {sum(times):7.2f} median {times[len(times) // 2]:.3f} max {times[-1]:.3f}")
+        # When the link carried nothing: the time no upload was under way.
+        busy, end = 0.0, 0.0
+        puts = sorted((float(r[0]), float(r[0]) + float(r[1]), int(r[4])) for r in requests if r[2] == "PUT")
+        for began, done_at, _ in puts:
+            busy += max(0.0, done_at - max(began, end))
+            end = max(end, done_at)
+        total = sum(size for _, _, size in puts)
+        print(f"   uploads under way {busy:.1f} s of {end - puts[0][0]:.1f} s, {total * 8 / busy / 1e6:.0f} Mbit/s while under way")
         server.terminate()
         server.wait()
 
