@@ -192,7 +192,8 @@ def test_a_client_held_back_waits_and_gets_through(
 
     def noted(self: httpx.Client, request: httpx.Request, **more: object) -> httpx.Response:
         reply = real(self, request, **more)  # type: ignore[arg-type]
-        answers.append(reply.status_code)
+        if str(request.url).startswith(address):  # the store's requests are not limited
+            answers.append(reply.status_code)
         return reply
 
     monkeypatch.setattr(httpx.Client, "send", noted)
@@ -203,7 +204,7 @@ def test_a_client_held_back_waits_and_gets_through(
     assert picture(tmp_path / "back") == picture(root)
     assert answers.count(429) > 0
     let_through = sum(status != 429 for status in answers)
-    assert took >= (let_through - 2 - 6) / 5  # the store's own requests are not limited
+    assert took >= (let_through - 2) / 5 - 0.05  # two at once, then five a second
 
     monkeypatch.setattr("carryon.client.PATIENCE", 0.0)
 
