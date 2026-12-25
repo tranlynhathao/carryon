@@ -102,6 +102,8 @@ In another terminal, with `export CARRYON_KEY=dev-key`: `uv run carryon save pat
 
 `docker compose --profile many up -d --build --wait` runs three service processes behind nginx instead. Tests: `uv run pytest`, with `CARRYON_SERVICES=1` to include those against Postgres and the object store.
 
+To operate it: `carryon check [--data]` names the snapshots that can no longer be restored and counts what nothing needs; `/metrics` answers Prometheus when `CARRYON_METRICS_KEY` is set; each request is one log line under its `X-Request-Id`. To back up, dump the database first and copy the bucket after, with no `gc` in between; bring both back and run `carryon check`.
+
 ## What it cannot do
 
 - Extended attributes, owners and set-id bits are not saved.
