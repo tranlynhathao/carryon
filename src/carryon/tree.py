@@ -66,7 +66,7 @@ class Manifest(msgspec.Struct, array_like=True, frozen=True):
         return (e for e in self.entries if e.kind == "file")
 
 
-def encode(entries: Iterable[Entry], count: int) -> bytes:
+def encode(entries: Iterable[Entry | msgspec.Raw], count: int) -> bytes:
     """`Manifest(tuple(entries)).encode()` of `count` entries, not all of them there at once."""
     out = bytearray(b"\x92")  # a manifest is an array of two: its entries and its format
     if count < 16:

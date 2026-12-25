@@ -235,6 +235,7 @@ class Catalog:
                 rows = db.execute(
                     f"SELECT c.id, c.pack, c.size FROM {STORED}",
                     {"tenant": tenant, "ids": list(chunks)},
+                    binary=True,  # or every one of 100,000 ids is written out and read as hex
                 ).fetchall()
                 if lost := chunks - {row[0] for row in rows}:
                     raise MissingChunksError(lost)
