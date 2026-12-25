@@ -99,12 +99,20 @@ def render(runs: list[dict[str, object]], sources: list[str]) -> str:
     def totals() -> str:
         mine = [r for r in rows if r["link"] == "local"]
         stored = ["stored after the five saves"]
-        memory = ["most memory of a client"]
         for tool in TOOLS:
-            of_tool = [r for r in mine if r["tool"] == tool]
-            stored.append(size(sum(float(r.get("stored", 0)) for r in of_tool)))
-            memory.append(f"{max(float(r['peak_rss_mb']) for r in of_tool):.0f} MB")
-        return table(["", *TOOLS], [stored, memory])
+            stored.append(size(sum(float(r.get("stored", 0)) for r in mine if r["tool"] == tool)))
+        lines = [stored]
+        for label, wanted in (
+            ("first save", lambda r: r["op"] == "save" and r["step"] == "first"),
+            ("later saves", lambda r: r["op"] == "save" and r["step"] != "first"),
+            ("restores", lambda r: r["op"] != "save"),
+        ):
+            line = [f"most memory of a client: {label}"]
+            for tool in TOOLS:
+                of_tool = [float(r["peak_rss_mb"]) for r in rows if r["tool"] == tool and wanted(r)]
+                line.append(f"{max(of_tool):.0f} MB")
+            lines.append(line)
+        return table(["", *TOOLS], lines)
 
     first = one("local", "carryon", "first", "save")
     assert first is not None

@@ -4,9 +4,28 @@
 
 AI agents work in machines that are thrown away. carryon saves the files of an agent's workspace after each turn and restores them on another machine, sending only what changed.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/demo-dark.gif">
+  <img alt="A recorded session: machine A saves three turns into the store and is then lost; machine B restores the folder byte for byte and carries on, and its first turn sends 6.3 kB." src="docs/demo-light.gif" width="960">
+</picture>
+
+## Try it in a minute
+
+With Docker and [uv](https://docs.astral.sh/uv/):
+
+```sh
+git clone https://github.com/tranlynhathao/carryon && cd carryon
+docker compose up -d --wait   # Postgres and SeaweedFS, on the loopback interface only
+demo/try.sh                   # save, lose the folder, restore it elsewhere, carry on
+```
+
+It runs the story above against the real service and checks every byte; `docker compose down` stops the services. [`demo/index.html`](demo/index.html), opened from a clone, is the picture step by step and needs nothing.
+
+## How it works
+
 ![A save and a restore: the client asks the service which chunks are missing, sends only new packs straight to the object store through signed URLs, then commits the snapshot; a restore builds the new tree beside the folder and swaps it in.](docs/diagrams/architecture.svg)
 
-Files are cut into chunks where their content says so (in Rust, with a Python version that defines the result), chunks are packed and compressed, and a small service keeps snapshots in Postgres. Packs go straight between the client and an S3 store.
+Files are cut into chunks where their content says so (in Rust, with a Python version that defines the result), each file is read once while new chunks are packed, compressed and uploaded, and a small service keeps snapshots in Postgres. Packs go straight between the client and an S3 store.
 
 ## What it does
 
@@ -19,50 +38,59 @@ Files are cut into chunks where their content says so (in Rust, with a Python ve
 
 ## Measured
 
-In short: when a turn changes little, a save is quicker than restic's and sends less. carryon is slower at the first save and uses close to three times the memory, and its restores over an earlier state are slower, partly because it builds a whole new tree so that a killed restore does no harm.
+In short, against restic:
+
+- **Saves** with the store close by are quicker on every turn and send less.
+- **Restores** take about as long, although carryon builds a whole new tree so that a killed restore does no harm. `restore --in-place` changes files where they are, as restic does, and is quicker on every turn measured.
+- **Behind on a slow link.** Over 200 Mbit/s the first save takes 2 s longer (32 s against 30 s) and the save after installing packages 1 s longer, although carryon sends less. Of the 32 s, the uploads and the requests between them take 30 and the commit of the snapshot 1.4.
+- **Behind on memory in later saves**, about 370 MB against 180 MB: the client holds the index of the old tree and the manifests of the old and the new one, to send only their difference. A first save and a restore stay below restic.
 
 <!-- bench -->
 
-The Linux kernel tree at v6.11 with its `.git`: 85,823 files, 1847 MB. Turns: five files edited, five Python packages installed into the tree, checkout of v6.12, nothing. Measured on a GitHub runner (4 processors, 17 GB, restic 0.17.3, commit `be9a329`); raw data in [`bench/results/linux-kernel.json`](bench/results/linux-kernel.json). One run each, so differences of a few tenths of a second mean nothing.
+The Linux kernel tree at v6.11 with its `.git`: 85,823 files, 1847 MB. Turns: five files edited, five Python packages installed into the tree, checkout of v6.12, nothing. Measured on a GitHub runner (4 processors, 17 GB, restic 0.17.3, commit `7a29066`). Each number is the median of 3 runs, each on a runner of its own with all tools in one job; raw data of the runs: [1](bench/results/linux-kernel-1.json), [2](bench/results/linux-kernel-2.json), [3](bench/results/linux-kernel-3.json).
 
 **Client to store over the runner's own loopback:**
 
 | save: time, bytes sent | carryon | restic | tar+zstd |
 | --- | ---: | ---: | ---: |
-| first save | 24.0 s, 625 MB | 13.4 s, 681 MB | 6.3 s, 594 MB |
-| 5 files edited | 2.3 s, 27 kB | 3.1 s, 88 kB | 6.1 s, 593 MB |
-| dependencies installed | 5.0 s, 50.7 MB | 4.6 s, 57.2 MB | 6.7 s, 639 MB |
-| branch switched | 6.6 s, 83.2 MB | 5.5 s, 95.4 MB | 6.9 s, 641 MB |
-| nothing changed | 2.1 s, 1 kB | 3.7 s, 13 kB | 6.7 s, 641 MB |
+| first save | 12.3 s, 624 MB | 13.3 s, 680 MB | 6.2 s, 592 MB |
+| 5 files edited | 2.3 s, 27 kB | 2.7 s, 88 kB | 6.0 s, 592 MB |
+| dependencies installed | 3.6 s, 50.7 MB | 4.2 s, 57.2 MB | 6.4 s, 639 MB |
+| branch switched | 4.2 s, 81.8 MB | 5.3 s, 95.4 MB | 6.5 s, 640 MB |
+| nothing changed | 1.7 s, 1 kB | 3.1 s, 13 kB | 6.3 s, 640 MB |
 
-| restore: time | carryon | restic | tar+zstd |
-| --- | ---: | ---: | ---: |
-| over the state before: 5 files edited | 7.3 s | 5.6 s |  |
-| over the state before: dependencies installed | 9.1 s | 7.5 s |  |
-| over the state before: branch switched | 11.9 s | 7.6 s |  |
-| on a machine that has nothing | 17.4 s | 13.0 s | 9.9 s |
+| restore: time | carryon | carryon --in-place | restic | tar+zstd |
+| --- | ---: | ---: | ---: | ---: |
+| over the state before: 5 files edited | 4.2 s | 2.3 s | 4.2 s |  |
+| over the state before: dependencies installed | 5.5 s | 3.2 s | 5.3 s |  |
+| over the state before: branch switched | 8.3 s | 5.4 s | 7.6 s |  |
+| on a machine that has nothing | 9.3 s |  | 10.0 s | 8.3 s |
 
 **The same over a link limited to 200 Mbit/s with 10 ms round trip:**
 
 | save: time, bytes sent | carryon | restic | tar+zstd |
 | --- | ---: | ---: | ---: |
-| first save | 41.9 s, 630 MB | 29.6 s, 682 MB | 29.2 s, 603 MB |
-| 5 files edited | 2.4 s, 27 kB | 3.4 s, 90 kB | 29.2 s, 603 MB |
-| dependencies installed | 6.6 s, 51.2 MB | 5.2 s, 57.3 MB | 31.9 s, 650 MB |
-| branch switched | 9.0 s, 82.8 MB | 6.9 s, 95.7 MB | 31.7 s, 651 MB |
-| nothing changed | 2.0 s, 1 kB | 3.9 s, 13 kB | 31.7 s, 651 MB |
+| first save | 31.6 s, 626 MB | 29.5 s, 681 MB | 28.7 s, 603 MB |
+| 5 files edited | 2.5 s, 27 kB | 2.9 s, 89 kB | 29.1 s, 602 MB |
+| dependencies installed | 5.4 s, 51.0 MB | 4.6 s, 57.3 MB | 31.0 s, 649 MB |
+| branch switched | 6.7 s, 82.3 MB | 6.6 s, 95.7 MB | 31.2 s, 650 MB |
+| nothing changed | 1.9 s, 1 kB | 3.3 s, 13 kB | 31.1 s, 650 MB |
 
-| restore: time | carryon | restic | tar+zstd |
-| --- | ---: | ---: | ---: |
-| over the state before: 5 files edited | 7.3 s | 6.1 s |  |
-| over the state before: dependencies installed | 10.4 s | 9.7 s |  |
-| over the state before: branch switched | 13.9 s | 10.9 s |  |
-| on a machine that has nothing | 35.1 s | 41.6 s | 34.1 s |
+| restore: time | carryon | carryon --in-place | restic | tar+zstd |
+| --- | ---: | ---: | ---: | ---: |
+| over the state before: 5 files edited | 4.2 s | 2.4 s | 4.4 s |  |
+| over the state before: dependencies installed | 7.0 s | 4.9 s | 7.7 s |  |
+| over the state before: branch switched | 10.6 s | 8.1 s | 11.1 s |  |
+| on a machine that has nothing | 34.2 s |  | 39.1 s | 33.9 s |
 
 |  | carryon | restic | tar+zstd |
 | --- | ---: | ---: | ---: |
-| stored after the five saves | 755 MB | 826 MB | 3097 MB |
-| most memory of a client | 836 MB | 303 MB | 133 MB |
+| stored after the five saves | 754 MB | 826 MB | 3096 MB |
+| most memory of a client: first save | 271 MB | 308 MB | 83 MB |
+| most memory of a client: later saves | 370 MB | 182 MB | 83 MB |
+| most memory of a client: restores | 291 MB | 306 MB | 118 MB |
+
+`restic restore` changes files where they are, and so does `carryon restore --in-place`. Without it carryon builds the new tree beside the folder and swaps the two, so that a restore which is killed leaves the old tree or the new one.
 
 `tar | zstd` uploads the whole tree every time and can only restore into an empty folder, so it has no restore over an earlier state.
 
@@ -72,7 +100,7 @@ To repeat it: run the `benchmark` workflow, or on Linux with Docker, restic and 
 
 ## Run it
 
-Needs [uv](https://docs.astral.sh/uv/), Docker and a Rust toolchain.
+For the full client, with cutting in Rust and encryption, add a Rust toolchain.
 
 ```sh
 docker compose up -d --wait   # Postgres and SeaweedFS, on the loopback interface only
@@ -106,7 +134,7 @@ with workspace.turn("fix the parser"):  # saves when the block ends, also on err
     agent.run()
 ```
 
-Tests: `uv run pytest`, with `CARRYON_SERVICES=1` to include those against Postgres and the object store. `demo/index.html` opens in a browser without a server: a recorded session, turn by turn, showing which chunks each save had to send.
+Tests: `uv run pytest`, with `CARRYON_SERVICES=1` to include those against Postgres and the object store.
 
 ## What it cannot do
 
