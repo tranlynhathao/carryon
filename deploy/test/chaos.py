@@ -90,7 +90,7 @@ def start_agent() -> tuple[str, str, tuple[int, int]]:
     manifest = (HERE.parent / "agent-pod.yaml").read_text()
     manifest = re.sub(r"ghcr\.io/tranlynhathao/carryon:\S+", "carryon:test", manifest)
     fake = 'image: python:3.13-slim\n          command: [python3, -u, -c, "$(AGENT)"]'
-    env = "            - { name: CLAUDE_CONFIG_DIR, value: /home/agent/.claude }\n"
+    env = "            - { name: CODEX_HOME, value: /home/agent/.codex }\n"
     if manifest.count("image: your-agent-image") != 1 or manifest.count(env) != 2:
         sys.exit("agent-pod.yaml is not what this test expects")
     manifest = manifest.replace("image: your-agent-image", fake)

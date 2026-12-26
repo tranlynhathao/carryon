@@ -1,0 +1,63 @@
+name: sandbox
+
+# The same agent in a Sandbox of kubernetes-sigs/agent-sandbox, kept by carryon or on a volume.
+on:
+  push:
+    branches: ["**"] # not tags: a release measures nothing
+    paths: ["deploy/agent-sandbox.yaml", "deploy/test/sandbox.py", "deploy/test/agent.py", ".github/workflows/sandbox.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kind:
+    strategy:
+      fail-fast: false
+      matrix:
+        keep: [carryon, pvc-local, pvc-nfs]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t carryon:test .
+      - run: |
+          kind create cluster --name carryon --config deploy/test/kind.yaml --wait 120s
+          kind load docker-image carryon:test --name carryon
+          curl -sSfL -o sandbox.yaml https://github.com/kubernetes-sigs/agent-sandbox/releases/download/v1.0.15/sandbox.yaml
+          echo "6a53e333b2215da7e80ae64e540b19186ce4fe077faa49588964b36742aa48ac  sandbox.yaml" | sha256sum -c -
+          kubectl apply -f sandbox.yaml
+          kubectl -n agent-sandbox-system wait --for=condition=Available deploy --all --timeout=300s
+          kubectl create configmap agent --from-file=agent.py=deploy/test/agent.py
+      - name: The service from the chart, on the control plane
+        if: matrix.keep == 'carryon'
+        run: |
+          helm install carryon deploy/chart --set dev.enabled=true --set image=carryon --set tag=test \
+            --set-json 'nodeSelector={"kubernetes.io/hostname":"carryon-control-plane"}' \
+            --set-json 'tolerations=[{"key":"node-role.kubernetes.io/control-plane","operator":"Exists"}]'
+          kubectl wait --for=condition=Available deploy --all --timeout=300s
+          kubectl create secret generic agent --from-literal=CARRYON_KEY=dev-key \
+            --from-literal=CARRYON_SECRET="$(openssl rand -hex 32)"
+      - name: An NFS server beside the cluster
+        if: matrix.keep == 'pvc-nfs'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq nfs-kernel-server
+          sudo mkdir -p /srv/nfs/work /srv/nfs/home && sudo chown -R 1000:1000 /srv/nfs
+          echo "/srv/nfs *(rw,sync,no_subtree_check,insecure,no_root_squash)" | sudo tee -a /etc/exports
+          sudo exportfs -ra && sudo systemctl restart nfs-kernel-server
+          for node in $(kind get nodes --name carryon); do
+            docker exec "$node" sh -c 'apt-get update -qq && apt-get install -y -qq nfs-common >/dev/null'
+          done
+          host=$(docker network inspect kind -f '{{range .IPAM.Config}}{{println .Gateway}}{{end}}' | grep -m1 -E '^[0-9]+\.')
+          echo "NFS_SERVER=$host" >> "$GITHUB_ENV"
+      - run: python3 deploy/test/sandbox.py --keep ${{ matrix.keep }} --nfs-server "${NFS_SERVER:-}" --out sandbox-${{ matrix.keep }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sandbox-${{ matrix.keep }}
+          path: sandbox-${{ matrix.keep }}.json
+      - if: failure()
+        run: |
+          kubectl get pods,nodes,pvc,pv,sandbox -o wide
+          kubectl describe pod agent
+          for c in take sidecar agent; do echo "== $c"; kubectl logs agent -c $c --tail=60 || true; done
+          kubectl -n agent-sandbox-system logs deploy/agent-sandbox-controller --tail=80 || true

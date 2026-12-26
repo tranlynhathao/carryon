@@ -23,7 +23,9 @@ remembered = len(transcript.read_text().splitlines()) if transcript.exists() els
 steps = WORK / "steps"
 steps.mkdir(parents=True, exist_ok=True)
 done = len(list(steps.glob("*.txt")))
-print(f"RESUMED done={done} remembered={remembered}", flush=True)
+half = steps / f".{done + 1}.part"  # the turn that was cut off, if the disk kept it
+pieces = len(half.read_text().splitlines()) if half.exists() else 0
+print(f"RESUMED done={done} remembered={remembered} half={pieces}", flush=True)
 for n in range(300):  # something for a restore to do
     data = WORK / "data" / f"{n:03}.txt"
     if not data.exists():
