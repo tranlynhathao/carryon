@@ -20,6 +20,18 @@
 ## A pod or its node lost in the middle of a turn
 
 <!-- kubernetes -->
+
+`deploy/test/chaos.py` on a kind cluster on a GitHub runner (Kubernetes v1.37.0, one control plane and two workers): the service from the chart, and the pod of `deploy/agent-pod.yaml` with a stand-in for the agent that does 40 turns of 6 s. It is taken away 8 times, at random moments of a turn. [Raw data](results/kubernetes.json), one run.
+
+| how the pod is taken | times | finished turns lost | until the successor goes on |
+| --- | ---: | ---: | ---: |
+| `kubectl delete pod` | 2 | 0 | 2 to 3 s |
+| `kubectl delete pod --force --grace-period=0` | 2 | 0 | 2 to 2 s |
+| the node's container killed (`docker kill`) | 2 | 0 | 55 to 60 s |
+| the node silent, and back once another has taken over | 2 | 0 | 62 to 62 s |
+
+In the end: all 40 steps and 300 files as written. Of the 2 silent pods that came back, the service refused 2 (2 requests answered 423 Locked). A lost node takes Kubernetes about a minute to notice and give up; a deleted pod is replaced in seconds.
+
 <!-- /kubernetes -->
 
 ## Saving and restoring, against restic and tar | zstd
