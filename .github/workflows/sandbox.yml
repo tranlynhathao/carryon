@@ -27,7 +27,12 @@ jobs:
           curl -sSfL -o sandbox.yaml https://github.com/kubernetes-sigs/agent-sandbox/releases/download/v1.0.15/sandbox.yaml
           echo "6a53e333b2215da7e80ae64e540b19186ce4fe077faa49588964b36742aa48ac  sandbox.yaml" | sha256sum -c -
           kubectl apply -f sandbox.yaml
-          kubectl -n agent-sandbox-system wait --for=condition=Available deploy --all --timeout=300s
+          # On the control plane, or killing a worker may take the controller with the agent.
+          kubectl -n agent-sandbox-system patch deploy agent-sandbox-controller --patch '{"spec":{"template":{"spec":{
+            "nodeSelector":{"kubernetes.io/hostname":"carryon-control-plane"},
+            "tolerations":[{"key":"node-role.kubernetes.io/control-plane","operator":"Exists"}]}}}}'
+          kubectl -n agent-sandbox-system rollout status deploy agent-sandbox-controller --timeout=300s
+          kubectl -n agent-sandbox-system get pods -o wide
           kubectl create configmap agent --from-file=agent.py=deploy/test/agent.py
       - name: The service from the chart, on the control plane
         if: matrix.keep == 'carryon'
