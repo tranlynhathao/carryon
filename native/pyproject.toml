@@ -1,6 +1,6 @@
 [project]
 name = "carryon-native"
-version = "0.1.0"
+version = "0.2.0"
 description = "carryon's chunk boundaries, in Rust"
 requires-python = ">=3.12"
 license = "Apache-2.0"
