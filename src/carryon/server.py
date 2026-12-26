@@ -26,7 +26,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
 
-from .catalog import Catalog, OverQuotaError, UnknownObjectError
+from .catalog import Catalog, LeasedError, OverQuotaError, UnknownObjectError
 from .chunks import LARGEST, digest
 from .delta import Delta, StaleBaseError, apply, between
 from .packs import (
@@ -46,6 +46,8 @@ LARGEST_MANIFEST = 512 << 20  # once decompressed
 URL_LIFE = 3600  # seconds
 MOST_UPLOADS = 1000
 LONGEST_NOTE = 500
+LONGEST_HOLDER = 200
+LONGEST_LEASE = 3600  # seconds
 REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
 BUCKETS = (0.005, 0.02, 0.1, 0.5, 2.0, 10.0)  # seconds, of the request histogram
 log = logging.getLogger("carryon")
@@ -236,6 +238,8 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
                 return _reply(Problem(str(e)), 413)
             except OverQuotaError as e:
                 return _reply(Problem(str(e)), 507)
+            except LeasedError as e:
+                return _reply(Problem(str(e)), 423)
             except MissingChunksError as e:
                 return _reply(Problem(str(e), sorted(e.chunks)), 409)
             except (UnsafeManifestError, CorruptError, msgspec.DecodeError) as e:
@@ -328,6 +332,7 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
         manifest.limit(entries=settings.max_entries, size=settings.max_bytes)
         workspace = request.path_params["workspace"]
         note = request.query_params.get("note", "")[:LONGEST_NOTE]
+        fence = _number(request, "fence")
         tree = digest(raw)
         # Nothing changed since the snapshot this one follows: that one is the answer.
         if parent and catalog.tree(tenant, workspace, parent) == tree:
@@ -350,8 +355,20 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
             note=note,
             tree=tree,
             stored=len(body),
+            fence=fence,
         )
         return Committed(snapshot)
+
+    def take_lease(tenant: int, request: Request, _: bytes) -> object:
+        holder, seconds = _holder(request), _number(request, "seconds") or 0
+        if not 0 < seconds <= LONGEST_LEASE:
+            raise Refused(422, f"a lease lasts 1 to {LONGEST_LEASE} seconds")
+        workspace = request.path_params["workspace"]
+        return catalog.lease(tenant, workspace, holder, seconds, _number(request, "token"))
+
+    def release_lease(tenant: int, request: Request, _: bytes) -> object:
+        catalog.release(tenant, request.path_params["workspace"], _holder(request))
+        return None
 
     def manifest(tenant: int, request: Request, _: bytes) -> object:
         name = catalog.manifest(tenant, request.path_params["snapshot"])
@@ -399,6 +416,8 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
             Route("/v1/packs", handler(add_pack), methods=["POST"]),
             Route("/v1/workspaces/{workspace}/snapshots", handler(commit), methods=["POST"]),
             Route("/v1/workspaces/{workspace}/snapshots", handler(snapshots), methods=["GET"]),
+            Route("/v1/workspaces/{workspace}/lease", handler(take_lease), methods=["POST"]),
+            Route("/v1/workspaces/{workspace}/lease", handler(release_lease), methods=["DELETE"]),
             Route("/v1/snapshots/{snapshot}", handler(manifest), methods=["GET"]),
             Route("/v1/snapshots/{snapshot}/renew", handler(renew), methods=["POST"]),
             Route("/v1/snapshots/{snapshot}/since/{base}", handler(since), methods=["GET"]),
@@ -419,6 +438,22 @@ def collect_garbage(catalog: Catalog, store: Store, older_than: timedelta) -> in
         catalog.removed(objects)
         count += len(objects)
     return count
+
+
+def _number(request: Request, name: str) -> int | None:
+    said = request.query_params.get(name)
+    if said is None:
+        return None
+    if not said.isdecimal() or len(said) > 18:
+        raise Refused(422, f"{name} is a number")
+    return int(said)
+
+
+def _holder(request: Request) -> str:
+    holder = request.query_params.get("holder", "")
+    if not 0 < len(holder) <= LONGEST_HOLDER:
+        raise Refused(422, f"a holder has a name of 1 to {LONGEST_HOLDER} letters")
+    return holder
 
 
 def _ids(body: bytes) -> set[bytes]:

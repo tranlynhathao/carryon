@@ -22,6 +22,7 @@ from .remote import Remote
 from .restore import restore
 from .save import save
 from .sealed import Sealed
+from .wire import CONVERSATIONS
 
 Agent = Literal["claude", "codex"]
 
@@ -61,7 +62,7 @@ class Resumed(msgspec.Struct):
 
 def workspace_for(workspace: str) -> str:
     """Where the conversations of a workspace are kept."""
-    return f"{workspace}~conversation"
+    return workspace + CONVERSATIONS
 
 
 def sessions(agent: Agent) -> Path:

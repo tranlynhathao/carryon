@@ -1,0 +1,41 @@
+name: kubernetes
+
+on:
+  push:
+    branches: ["**"] # not tags: a release measures nothing
+    paths: ["deploy/**", "src/carryon/pod.py", "Dockerfile", ".github/workflows/kubernetes.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kind:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t carryon:test .
+      - run: |
+          kind create cluster --name carryon --config deploy/test/kind.yaml --wait 120s
+          kind load docker-image carryon:test --name carryon
+      - name: The service from the chart, on the control plane
+        run: |
+          helm install carryon deploy/chart --set dev.enabled=true --set image=carryon --set tag=test \
+            --set-json 'nodeSelector={"kubernetes.io/hostname":"carryon-control-plane"}' \
+            --set-json 'tolerations=[{"key":"node-role.kubernetes.io/control-plane","operator":"Exists"}]'
+          kubectl wait --for=condition=Available deploy --all --timeout=300s
+          kubectl create secret generic agent --from-literal=CARRYON_KEY=dev-key \
+            --from-literal=CARRYON_SECRET="$(openssl rand -hex 32)"
+          kubectl create configmap agent --from-file=agent.py=deploy/test/agent.py
+      - run: python3 deploy/test/chaos.py --out kubernetes.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kubernetes
+          path: kubernetes.json
+      - if: failure()
+        run: |
+          kubectl get pods,nodes -o wide
+          kubectl describe pods -l app=agent
+          for c in take sidecar agent; do echo "== $c"; kubectl logs -l app=agent -c $c --tail=80 || true; done
+          echo "== service"; kubectl logs -l app=carryon --tail=200 || true

@@ -8,14 +8,15 @@ from collections.abc import Collection
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from importlib import resources
+from typing import Any
 
-from psycopg import errors
+from psycopg import Connection, errors
 from psycopg_pool import ConnectionPool
 
 from .packs import CorruptError
 from .remote import MissingChunksError, Place
 from .tree import Manifest
-from .wire import NewPack, SnapshotInfo
+from .wire import CONVERSATIONS, NewPack, SnapshotInfo
 
 
 class UnknownObjectError(LookupError):
@@ -24,6 +25,10 @@ class UnknownObjectError(LookupError):
 
 class OverQuotaError(RuntimeError):
     """A tenant has no room for more."""
+
+
+class LeasedError(RuntimeError):
+    """The workspace is another's to write."""
 
 
 class NewerSchemaError(RuntimeError):
@@ -322,12 +327,14 @@ class Catalog:
         note: str = "",
         tree: bytes = b"",
         stored: int = 0,
+        fence: int | None = None,
     ) -> None:
         """Add a snapshot whose files are in `packs`, as `check` says. When it is there already,
-        `object_` is garbage."""
+        `object_` is garbage. `fence` is the token of the writer's lease, if it has one."""
         files = sum(1 for _ in manifest.files())
         try:
             with self.pool.connection() as db:
+                _may_write(db, tenant, workspace, fence)
                 added = db.execute(
                     "INSERT INTO snapshots"
                     " (tenant, id, workspace, object, files, bytes, parent, note, tree, stored)"
@@ -357,6 +364,58 @@ class Catalog:
         except errors.ForeignKeyViolation as e:  # a pack was collected at the same moment
             chunks = {chunk for file in manifest.files() for chunk in file.chunks}
             raise MissingChunksError(chunks) from e
+
+    def lease(
+        self, tenant: int, workspace: str, holder: str, seconds: float, token: int | None = None
+    ) -> int:
+        """Take a workspace for `seconds`, or renew it under `token`; the token of the lease.
+
+        A lease that has run out is anyone's. Each new holder gets a higher token. To renew, the
+        token has to be the one that was given: whoever lost the lease in between is not to go on
+        as if nothing had happened.
+        """
+        said = {
+            "tenant": tenant,
+            "workspace": workspace,
+            "holder": holder,
+            "for": timedelta(seconds=seconds),
+            "token": token,
+        }
+        with self.pool.connection() as db:
+            if token is None:
+                row = db.execute(
+                    "INSERT INTO leases AS l (tenant, workspace, holder, token, expires_at)"
+                    " VALUES (%(tenant)s, %(workspace)s, %(holder)s, 1, now() + %(for)s)"
+                    " ON CONFLICT (tenant, workspace) DO UPDATE SET holder = excluded.holder,"
+                    "  token = l.token + (l.holder <> excluded.holder)::int,"
+                    "  expires_at = excluded.expires_at"
+                    " WHERE l.holder = excluded.holder OR l.expires_at <= now()"
+                    " RETURNING token",
+                    said,
+                ).fetchone()
+            else:
+                row = db.execute(
+                    "UPDATE leases SET expires_at = now() + %(for)s WHERE tenant = %(tenant)s"
+                    " AND workspace = %(workspace)s AND holder = %(holder)s AND token = %(token)s"
+                    " RETURNING token",
+                    said,
+                ).fetchone()
+            if row:
+                return int(row[0])
+            other = db.execute(
+                "SELECT holder FROM leases WHERE tenant = %(tenant)s AND workspace = %(workspace)s",
+                said,
+            ).fetchone()
+        raise LeasedError(f"{workspace} is held by {other[0] if other else 'no one any more'}")
+
+    def release(self, tenant: int, workspace: str, holder: str) -> None:
+        """Give a lease up before it runs out."""
+        with self.pool.connection() as db:
+            db.execute(
+                "UPDATE leases SET expires_at = now()"
+                " WHERE tenant = %s AND workspace = %s AND holder = %s",
+                (tenant, workspace, holder),
+            )
 
     def manifest(self, tenant: int, snapshot: str) -> str | None:
         with self.pool.connection() as db:
@@ -473,6 +532,26 @@ class Catalog:
     def removed(self, objects: list[str]) -> None:
         with self.pool.connection() as db:
             db.execute("DELETE FROM garbage WHERE object = ANY(%s)", (objects,))
+
+
+def _may_write(
+    db: Connection[tuple[Any, ...]], tenant: int, workspace: str, fence: int | None
+) -> None:
+    """Refuse a commit that a lease rules out. The row stays locked until the commit is done, so
+    that no one takes the workspace in between. A folder's conversations are under its lease."""
+    base = workspace.removesuffix(CONVERSATIONS)
+    row = db.execute(
+        "SELECT holder, token, expires_at > now() FROM leases"
+        " WHERE tenant = %s AND workspace = %s FOR SHARE",
+        (tenant, base),
+    ).fetchone()
+    if row is None:
+        return
+    holder, token, held = row
+    if fence is not None and fence != token:
+        raise LeasedError(f"{base} was taken over, by {holder}: this writer's lease is gone")
+    if fence is None and held:
+        raise LeasedError(f"{base} is held by {holder}")
 
 
 def _hash(key: str) -> bytes:

@@ -67,7 +67,12 @@ def _service(args: argparse.Namespace) -> HttpRemote:
     key = os.environ.get("CARRYON_KEY")
     if not key:
         sys.exit("carryon: set CARRYON_KEY to your API key")
-    return HttpRemote(args.server, key, args.workspace)
+    remote = HttpRemote(args.server, key, args.workspace)
+    if held := os.environ.get("CARRYON_FENCE_FILE"):  # written by `carryon sidecar` in a pod
+        from .pod import read_token
+
+        remote.fence = read_token(Path(held))
+    return remote
 
 
 def _remote(args: argparse.Namespace) -> Remote:
@@ -189,11 +194,30 @@ def _resume(args: argparse.Namespace) -> None:
     def connect(workspace: str) -> Remote:
         return _remote(argparse.Namespace(server=args.server, workspace=workspace))
 
+    if args.holder:
+        _take(args, name)
     remote = connect(name)
     turns = remote.snapshots()
     if not turns:
-        sys.exit(f"carryon: nothing is saved in the workspace {name!r}: see --workspace")
-    done = restore(folder, remote, turns[0].id, overwrite=args.overwrite, ignore=_ignored(args))
+        if not args.or_new:
+            sys.exit(f"carryon: nothing is saved in the workspace {name!r}: see --workspace")
+        folder.mkdir(parents=True, exist_ok=True)
+        print(f"nothing is saved in {name!r} yet: {folder} starts empty", file=sys.stderr)
+        return
+    if args.holder:
+        from .pod import is_empty
+
+        if not is_empty(folder):  # this pod was here before: what it holds is the newer
+            print(f"{folder} holds files already, and keeps them", file=sys.stderr)
+            return
+    done = restore(
+        folder,
+        remote,
+        turns[0].id,
+        overwrite=args.overwrite or bool(args.holder),
+        in_place=os.path.ismount(folder),
+        ignore=_ignored(args),
+    )
     _note(f"{done.files} files, {done.written} written, {_size(done.fetched)} fetched", start)
     if not os.environ.get("CARRYON_SECRET"):
         print("no conversation: it is only saved with CARRYON_SECRET", file=sys.stderr)
@@ -217,6 +241,43 @@ def _resume(args: argparse.Namespace) -> None:
     if talk.folder != str(folder):
         print(f"the agent worked in {talk.folder}; it is {folder} now", file=sys.stderr)
     print(f"cd {shlex.quote(str(folder))} && {shlex.join(back.command)}")
+
+
+def _take(args: argparse.Namespace, workspace: str) -> None:
+    """Hold the workspace before anything of it is read, so that no one writes to it after."""
+    from . import pod
+
+    if not args.fence_file:
+        sys.exit("carryon: --holder needs --fence-file")
+    _log_to_stderr()
+    service = _service(argparse.Namespace(server=args.server, workspace=workspace))
+    pod.write_token(args.fence_file, pod.take(service, args.holder, args.lease_seconds))
+    os.environ["CARRYON_FENCE_FILE"] = str(args.fence_file)
+
+
+def _sidecar(args: argparse.Namespace) -> None:
+    from . import pod
+
+    _log_to_stderr()
+    folder = args.folder.resolve()
+    args.workspace_given = args.workspace_given or workspace_of(folder)
+    os.environ["CARRYON_FENCE_FILE"] = str(args.fence_file)  # for every commit below
+    service = _service(argparse.Namespace(server=args.server, workspace=args.workspace_given))
+
+    def save(payload: str) -> None:
+        known = _folder(args, folder)
+        _, note = after_turn(payload)
+        snapshot, words = known.saved(note)
+        print(words, file=sys.stderr)
+        if args.conversation and payload:
+            try:
+                _keep_conversation(args, payload, known, snapshot, "" if note == "turn" else note)
+            except SystemExit as e:  # said why; the files are saved, the next turn tries again
+                print(e, file=sys.stderr)
+
+    sys.exit(
+        pod.sidecar(service, args.holder, args.lease_seconds, args.fence_file, args.turns, save)
+    )
 
 
 def _mount(args: argparse.Namespace) -> None:
@@ -282,15 +343,19 @@ def _delete(args: argparse.Namespace) -> None:
         remote.forget(snapshot)
 
 
+def _log_to_stderr() -> None:
+    shown = logging.StreamHandler()
+    shown.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    logging.getLogger("carryon").addHandler(shown)
+    logging.getLogger("carryon").setLevel(logging.INFO)
+
+
 def _serve(args: argparse.Namespace) -> None:
     import uvicorn
 
     from .server import create_app
 
-    shown = logging.StreamHandler()
-    shown.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
-    logging.getLogger("carryon").addHandler(shown)
-    logging.getLogger("carryon").setLevel(logging.INFO)
+    _log_to_stderr()
     app = create_app(_settings(), bootstrap_key=os.environ.get("CARRYON_BOOTSTRAP_KEY", ""))
     uvicorn.run(app, host=args.host, port=args.port, access_log=False)
 
@@ -430,6 +495,28 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument(
         "--overwrite", action="store_true", help="change and delete what the folder holds"
     )
+    c.add_argument(
+        "--or-new", action="store_true", help="start empty if nothing is saved yet, not fail"
+    )
+    c.add_argument(
+        "--holder", help="take the workspace first, under this name, as a pod's first container"
+    )
+    c.add_argument("--fence-file", type=Path, help="where the lease's token is noted")
+    c.add_argument("--lease-seconds", type=int, default=30)
+    c = command(
+        "sidecar",
+        _sidecar,
+        "Save a pod's workspace after every turn and before it stops, under a lease",
+        parents=[agent],
+    )
+    c.add_argument("folder", type=Path)
+    c.add_argument("--holder", required=True, help="a name of this pod alone")
+    c.add_argument(
+        "--turns", type=Path, required=True, help="the file the agent's hook writes after a turn"
+    )
+    c.add_argument("--fence-file", type=Path, required=True)
+    c.add_argument("--lease-seconds", type=int, default=30)
+    c.add_argument("--conversation", action="store_true", help="also save the transcript, sealed")
     c = command("restore", _restore, "Make a folder equal to a snapshot", parents=[client])
     c.add_argument("snapshot")
     c.add_argument("folder", type=Path)

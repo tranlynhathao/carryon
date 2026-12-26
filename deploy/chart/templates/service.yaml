@@ -1,0 +1,62 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  selector:
+    app: {{ .Release.Name }}
+  ports:
+    - port: {{ .Values.port }}
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      app: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Release.Name }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: carryon
+          image: "{{ .Values.image }}:{{ .Values.tag | default .Chart.AppVersion }}"
+          args: [serve, --host, "0.0.0.0", --port, "{{ .Values.port }}"]
+          ports:
+            - name: http
+              containerPort: {{ .Values.port }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.existingSecret | default (printf "%s-dev" .Release.Name) }}
+          env:
+            - name: S3_ENDPOINT
+              value: {{ if .Values.dev.enabled }}"http://{{ .Release.Name }}-s3:8333"{{ else }}{{ required "s3.endpoint is needed" .Values.s3.endpoint | quote }}{{ end }}
+            - name: S3_PUBLIC_ENDPOINT
+              value: {{ .Values.s3.publicEndpoint | quote }}
+            - name: S3_BUCKET
+              value: {{ .Values.s3.bucket | quote }}
+            - name: CARRYON_QUOTA_BYTES
+              value: {{ .Values.quotaBytes | int64 | quote }}
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+{{- if not (or .Values.dev.enabled .Values.existingSecret) }}
+{{- fail "set existingSecret, or dev.enabled to try it out" }}
+{{- end }}

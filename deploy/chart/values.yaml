@@ -1,0 +1,25 @@
+image: ghcr.io/tranlynhathao/carryon
+tag: "" # the chart's appVersion
+replicas: 2
+port: 8080
+
+# A Secret with DATABASE_URL, S3_ACCESS_KEY, S3_SECRET_KEY and CARRYON_BOOTSTRAP_KEY, the first
+# API key. Needed unless dev.enabled.
+existingSecret: ""
+
+# The store as the service reaches it, and as clients do, if that differs.
+s3:
+  endpoint: ""
+  publicEndpoint: ""
+  bucket: carryon
+
+quotaBytes: 0 # what a tenant may store, 0 for no limit
+
+# One Postgres and one SeaweedFS beside the service, with credentials everyone knows, for trying
+# it out: what they hold goes with their pods.
+dev:
+  enabled: false
+  apiKey: dev-key
+
+nodeSelector: {}
+tolerations: []

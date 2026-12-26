@@ -31,6 +31,10 @@ class QuotaExceededError(ServiceError):
     """The tenant may not store more. Delete snapshots and collect garbage to make room."""
 
 
+class LeasedError(ServiceError):
+    """The workspace is another's to write."""
+
+
 class RateLimitedError(ServiceError):
     """The service went on saying that the tenant asks too often."""
 
@@ -47,6 +51,8 @@ class HttpRemote:
         )
         self._store = httpx.Client(limits=limits, timeout=timeout)  # never sees the key
         self.workspace = workspace
+        self.fence: int | None = None
+        """The token of the lease this writer holds: a commit is refused once another has it."""
         self._workspace = quote(workspace, safe="")
         self._urls: dict[bytes, str] = {}
         self._chunk_of: dict[bytes, bytes] = {}
@@ -72,6 +78,8 @@ class HttpRemote:
     def commit(self, manifest: bytes, parent: str = "", note: str = "", base: bytes = b"") -> str:
         path = f"/v1/workspaces/{self._workspace}/snapshots"
         said = {"parent": parent, "note": note}
+        if self.fence is not None:
+            said["fence"] = str(self.fence)
         if parent and base:
             packed = compress(msgspec.msgpack.encode(between(base, manifest)))
             with contextlib.suppress(ServiceError):  # the service no longer has the base
@@ -80,6 +88,15 @@ class HttpRemote:
         return self._ask(
             "POST", f"{path}?{urlencode(said)}", Committed, compress(manifest)
         ).snapshot
+
+    def lease(self, holder: str, seconds: int, token: int | None = None) -> int:
+        """Take the workspace for `seconds`, or renew it under `token`; the lease's token."""
+        said = {"holder": holder, "seconds": seconds} | ({"token": token} if token else {})
+        return self._ask("POST", f"/v1/workspaces/{self._workspace}/lease?{urlencode(said)}", int)
+
+    def release(self, holder: str) -> None:
+        said = urlencode({"holder": holder})
+        _send(self._api, "DELETE", f"/v1/workspaces/{self._workspace}/lease?{said}")
 
     def manifest(self, snapshot: str, base: tuple[str, bytes] = ("", b"")) -> bytes:
         path = f"/v1/snapshots/{quote(snapshot, safe='')}"
@@ -201,6 +218,8 @@ def _error(reply: httpx.Response) -> Exception:
         return MissingChunksError(problem.missing)
     if reply.status_code == 429:
         return RateLimitedError(problem.message)
+    if reply.status_code == 423:
+        return LeasedError(problem.message)
     if reply.status_code == 507:
         return QuotaExceededError(problem.message)
     if reply.status_code >= 500 and (number := reply.headers.get("x-request-id")):

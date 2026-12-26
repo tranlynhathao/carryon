@@ -4,9 +4,9 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
 COPY pyproject.toml uv.lock README.md LICENSE ./
 # The lock names the optional extension; the service does not build or use it.
 COPY native/pyproject.toml native/
-RUN uv sync --locked --no-dev --extra server --no-install-project
+RUN uv sync --locked --no-dev --extra server --extra crypto --no-install-project
 COPY src src
-RUN uv sync --locked --no-dev --extra server --no-editable
+RUN uv sync --locked --no-dev --extra server --extra crypto --no-editable
 
 FROM python:3.13-slim-trixie
 COPY --from=build /app/.venv /app/.venv

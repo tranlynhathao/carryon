@@ -44,6 +44,10 @@ class SnapshotInfo(msgspec.Struct):
     note: str = ""
 
 
+CONVERSATIONS = "~conversation"
+"""What the name of the workspace of a folder's conversations ends in."""
+
+
 def snapshot_id(workspace: str, parent: str, manifest: bytes) -> str:
     """The id the service gives a snapshot. A client that holds the manifest can tell whether what
     it got under an id is what was saved under it."""

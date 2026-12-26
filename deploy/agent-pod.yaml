@@ -1,0 +1,69 @@
+# An agent in a pod that may be thrown away at any moment. Put your agent's image in the last
+# container, and give it the Stop hook that tells the sidecar a turn has ended:
+#
+#   "command": "cat > /run/carryon/turn.new && mv /run/carryon/turn.new /run/carryon/turn.json"
+#
+# The Secret `agent` holds CARRYON_KEY and CARRYON_SECRET (`carryon keygen`).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: agent
+  template:
+    metadata:
+      labels:
+        app: agent
+    spec:
+      terminationGracePeriodSeconds: 60
+      # A node that stops answering is given up after 10 s, not after 5 minutes.
+      tolerations:
+        - { key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 10 }
+        - { key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: 10 }
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      volumes:
+        - { name: work, emptyDir: {} }
+        - { name: home, emptyDir: {} }
+        - { name: run, emptyDir: {} }
+      initContainers:
+        - name: take # waits for the workspace, then restores it and the conversation
+          image: ghcr.io/tranlynhathao/carryon:0.2.0
+          args:
+            [resume, /work/project, --or-new, --holder, $(POD), --fence-file, /run/carryon/fence]
+          env: &carryon
+            - { name: POD, valueFrom: { fieldRef: { fieldPath: metadata.uid } } }
+            - { name: CARRYON_SERVER, value: "http://carryon:8080" }
+            - { name: CARRYON_WORKSPACE, value: project }
+            - { name: CARRYON_KEY, valueFrom: { secretKeyRef: { name: agent, key: CARRYON_KEY } } }
+            - { name: CARRYON_SECRET, valueFrom: { secretKeyRef: { name: agent, key: CARRYON_SECRET } } }
+            - { name: HOME, value: /home/agent }
+            - { name: CLAUDE_CONFIG_DIR, value: /home/agent/.claude }
+            - { name: XDG_STATE_HOME, value: /home/agent/.state }
+          volumeMounts: &volumes
+            - { name: work, mountPath: /work }
+            - { name: home, mountPath: /home/agent }
+            - { name: run, mountPath: /run/carryon }
+        - name: sidecar # saves after every turn and before the pod goes
+          image: ghcr.io/tranlynhathao/carryon:0.2.0
+          restartPolicy: Always # starts before the agent and stops after it
+          args:
+            [sidecar, /work/project, --holder, $(POD), --fence-file, /run/carryon/fence,
+             --turns, /run/carryon/turn.json, --conversation]
+          env: *carryon
+          volumeMounts: *volumes
+      containers:
+        - name: agent
+          image: your-agent-image
+          workingDir: /work/project
+          env:
+            - { name: HOME, value: /home/agent }
+            - { name: CLAUDE_CONFIG_DIR, value: /home/agent/.claude }
+          volumeMounts: *volumes
