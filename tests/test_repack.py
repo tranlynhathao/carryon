@@ -89,8 +89,9 @@ def test_a_pack_half_needed_is_written_again(scene: Scene) -> None:
 
 
 def test_the_old_object_stays_for_those_who_are_reading_it(scene: Scene) -> None:
+    collect_garbage(scene.catalog, scene.store, NOW)  # what only the deleted snapshot held
     old = {name for _, _, name, _ in scene.catalog.every_pack()}
-    repack(scene.catalog, scene.store, NOW, timedelta(hours=1), 0.8)
+    assert repack(scene.catalog, scene.store, NOW, timedelta(hours=1), 0.8).packs
     collect_garbage(scene.catalog, scene.store, NOW)
     assert all(scene.store.size(name) is not None for name in old)
     assert check(scene.catalog, scene.store).orphans == 0
