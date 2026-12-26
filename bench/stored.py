@@ -99,7 +99,8 @@ def main() -> None:
             from carryon.retention import prune
 
             prune(service, remote, args.keep)
-            subprocess.run(["carryon", "gc", "--older-than", "0"], check=True, stdout=sys.stderr)
+            gc = ["carryon", "gc", "--older-than", "0", "--keep-moved", "0"]
+            subprocess.run(gc, check=True, stdout=sys.stderr)
             record |= {"keep": args.keep, "held_after_prune": held()}
         print(json.dumps(record))
 

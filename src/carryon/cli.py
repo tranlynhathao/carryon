@@ -396,11 +396,22 @@ def _collect(args: argparse.Namespace) -> None:
     from psycopg_pool import ConnectionPool
 
     from .catalog import Catalog
+    from .repack import repack
     from .server import Store, collect_garbage
 
     settings = _settings()
+    older = timedelta(hours=args.older_than)
     with ConnectionPool(settings.database, min_size=1) as pool:
-        count = collect_garbage(Catalog(pool), Store(settings), timedelta(hours=args.older_than))
+        catalog, store = Catalog(pool), Store(settings)
+        count = collect_garbage(catalog, store, older)
+        if args.repack_below > 0:
+            keep = timedelta(hours=args.keep_moved)
+            done = repack(catalog, store, older, keep, args.repack_below / 100)
+            print(
+                f"{done.packs} packs written again as {done.into},"
+                f" {done.before - done.after} bytes fewer; {done.left} left for another time"
+            )
+            count += collect_garbage(catalog, store, older)
     print(f"{count} objects removed")
 
 
@@ -610,6 +621,20 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--port", type=int, default=8080)
     c = command("gc", _collect, "Remove stored data that no snapshot needs")
     c.add_argument("--older-than", type=float, default=24, metavar="HOURS")
+    c.add_argument(
+        "--repack-below",
+        type=float,
+        default=80,
+        metavar="PERCENT",
+        help="write a pack again when less of it than this is needed; 0 for never",
+    )
+    c.add_argument(
+        "--keep-moved",
+        type=float,
+        default=24,
+        metavar="HOURS",
+        help="how long a pack written again stays, for restores and mounts that are reading it",
+    )
     c = command("check", _check, "Find snapshots that lost data, and data that nothing needs")
     c.add_argument("--data", action="store_true", help="read every pack and verify its hashes")
     return parser
