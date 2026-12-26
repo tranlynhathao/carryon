@@ -57,7 +57,7 @@ def main() -> None:
     passed = 0
     for seed in range(args.runs):
         job = Job(seed)
-        with tempfile.TemporaryDirectory() as scratch:
+        with tempfile.TemporaryDirectory(dir=os.environ.get("RUNNER_TEMP")) as scratch:
             home, folder = Path(scratch) / "home", Path(scratch) / "work"
             home.mkdir()
             folder.mkdir()

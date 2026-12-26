@@ -7,12 +7,22 @@ web_search = "disabled"
 approval_policy = "never"
 sandbox_mode = "danger-full-access" # the pod is the sandbox
 project_doc_max_bytes = 0
+# Only the instructions above and what the user says reach the model: a small one has no room for more.
+include_permissions_instructions = false
+include_apps_instructions = false
+include_collaboration_mode_instructions = false
+include_environment_context = false
 
 [features]
 multi_agent = false
 apps = false
 view_image = false
+goals = false
+skills = false
 unified_exec = false
+
+[skills]
+include_instructions = false
 
 [model_providers.llama]
 name = "llama.cpp"
