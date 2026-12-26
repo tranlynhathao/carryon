@@ -136,6 +136,14 @@ def last_done() -> int:
     return max((int(n) for n in re.findall(r"^DONE (\d+)", said(), re.M)), default=0)
 
 
+def look_around(why: str) -> None:
+    """What the cluster says when an agent does not come back, for the log."""
+    print(f"--- {why}")
+    print(kubectl("get", "pods,nodes", "-o", "wide", check=False))
+    print(kubectl("describe", "pod", "agent", check=False)[-2500:])
+    print(said()[-600:], flush=True)
+
+
 def lose(how: str, uid: str, node: str, done: int, draw: random.Random):  # type: ignore[no-untyped-def]
     until(f"turn {done + 1}", lambda: True if last_done() > done else None)
     time.sleep(draw.uniform(1, 5))  # in the next turn
@@ -153,12 +161,14 @@ def lose(how: str, uid: str, node: str, done: int, draw: random.Random):  # type
     new = until("it alone", lambda: started(uid), ALONE)
     if new is None and how == "node":
         helped = "the pod removed by force"
+        look_around("nothing came back by itself")
         kubectl(
             "delete", "pod", "agent", "--grace-period=0", "--force", "--wait=false", check=False
         )
         new = until("it once the pod is gone", lambda: started(uid), ALONE)
     if new is None and how == "node":
         helped = "the node brought back"
+        look_around("still nothing with the old pod gone")
         run("docker", "start", node)
         new = until("it on the node that came back", lambda: started(uid))
     assert new, f"the agent did not come back after its {how} was killed"
@@ -166,18 +176,20 @@ def lose(how: str, uid: str, node: str, done: int, draw: random.Random):  # type
     if how == "node":
         run("docker", "start", node)
         kubectl("wait", "--for=condition=Ready", f"node/{node}", f"--timeout={LIMIT}s")
-    uid, node, restored, half = new
+    uid, record_node, restored, half = new
     record = {
         "lost": how,
+        "node": node,
         "needed": helped,
         "seconds_to_go_on": seconds,
         "turns_done_before": before,
         "turns_lost": max(0, before - restored),
         "pieces_of_the_turn_in_progress": int(written.strip() or 0),
         "of_them_still_there": half,
+        "came_back_on": record_node,
     }
     print(json.dumps(record), flush=True)
-    return record, uid, node, restored
+    return record, uid, record_node, restored
 
 
 def three_back(keep: str) -> dict[str, object]:
