@@ -263,9 +263,12 @@ def render_kubernetes(runs: list[dict[str, object]], sources: list[str]) -> str:
     for how, label in ways.items():
         of = [k for k in kills if k["how"] == how]
         seconds = [float(k["seconds_to_go_on"]) for k in of]
-        spent = f"{min(seconds):.0f} to {max(seconds):.0f} s"
+        least, most = f"{min(seconds):.0f}", f"{max(seconds):.0f}"
+        spent = f"{most} s" if least == most else f"{least} to {most} s"
         lines.append([label, str(len(of)), f"{sum(int(k['turns_lost']) for k in of)}", spent])
     back = [int(k["refused_once_it_was_back"]) for k in kills if "refused_once_it_was_back" in k]
+    refused = sum(1 for n in back if n)
+    who = "each" if refused == len(back) else f"only {refused}"
     head = ["how the pod is taken", "times", "finished turns lost", "until the successor goes on"]
     return "\n\n".join(
         [
@@ -276,9 +279,8 @@ def render_kubernetes(runs: list[dict[str, object]], sources: list[str]) -> str:
             f"of a turn. [Raw data]({source}), one run.",
             table(head, lines),
             f"In the end: {run['contents']}. Of the {len(back)} silent pods that came back, the "
-            f"service refused {sum(1 for n in back if n)} ({sum(back)} requests answered 423 "
-            "Locked). A lost node takes Kubernetes about a minute to notice and give up; a "
-            "deleted pod is replaced in seconds.",
+            f"service refused {who} (423 Locked). A lost node takes Kubernetes about a minute to "
+            "give up, which is nearly all of its row.",
         ]
     )
 

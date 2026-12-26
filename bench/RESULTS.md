@@ -26,11 +26,11 @@
 | how the pod is taken | times | finished turns lost | until the successor goes on |
 | --- | ---: | ---: | ---: |
 | `kubectl delete pod` | 2 | 0 | 2 to 3 s |
-| `kubectl delete pod --force --grace-period=0` | 2 | 0 | 2 to 2 s |
+| `kubectl delete pod --force --grace-period=0` | 2 | 0 | 2 s |
 | the node's container killed (`docker kill`) | 2 | 0 | 55 to 60 s |
-| the node silent, and back once another has taken over | 2 | 0 | 62 to 62 s |
+| the node silent, and back once another has taken over | 2 | 0 | 62 s |
 
-In the end: all 40 steps and 300 files as written. Of the 2 silent pods that came back, the service refused 2 (2 requests answered 423 Locked). A lost node takes Kubernetes about a minute to notice and give up; a deleted pod is replaced in seconds.
+In the end: all 40 steps and 300 files as written. Of the 2 silent pods that came back, the service refused each (423 Locked). A lost node takes Kubernetes about a minute to give up, which is nearly all of its row.
 
 <!-- /kubernetes -->
 
