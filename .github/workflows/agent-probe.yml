@@ -3,7 +3,7 @@ name: agent-probe
 on:
   push:
     branches: [agent-kind]
-    paths: [".github/workflows/agent-probe.yml"]
+    paths: [".github/workflows/agent-probe.yml", "deploy/test/**"]
 
 permissions:
   contents: read
