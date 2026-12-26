@@ -7,6 +7,7 @@ import ctypes
 import logging
 import os
 import secrets
+import shlex
 import sys
 import time
 from datetime import timedelta
@@ -148,8 +149,74 @@ def _mcp(args: argparse.Namespace) -> None:
 
 def _hook(args: argparse.Namespace) -> None:
     """Never exits with 2, which would make the agent go on with its turn."""
-    folder, note = after_turn(sys.stdin.read())
-    print(_folder(args, folder).save(note), file=sys.stderr)
+    payload = sys.stdin.read()
+    folder, note = after_turn(payload)
+    known = _folder(args, folder)
+    snapshot, words = known.saved(note)
+    print(words, file=sys.stderr)
+    if args.conversation:
+        _keep_conversation(args, payload, known, snapshot, "" if note == "turn" else note)
+
+
+def _keep_conversation(
+    args: argparse.Namespace, payload: str, known: Folder, snapshot: str, message: str
+) -> None:
+    """After the files, so that they are saved whatever becomes of the conversation."""
+    if not os.environ.get("CARRYON_SECRET"):
+        sys.exit("carryon: the conversation is not saved: it needs CARRYON_SECRET")
+    try:
+        from . import conversation
+    except ImportError:
+        sys.exit("carryon: encryption needs the 'crypto' extra")
+    name = args.workspace_given or workspace_of(known.folder)
+    remote = _remote(
+        argparse.Namespace(server=args.server, workspace=conversation.workspace_for(name))
+    )
+    try:
+        talk, path = conversation.current(payload, known.folder)
+        data = conversation.settled(path, message)
+        conversation.keep(talk, data, snapshot, remote)
+    except (conversation.ConversationError, OSError) as e:
+        sys.exit(f"carryon: the conversation is not saved: {e}")
+    print(f"with the conversation: {_size(len(data))}", file=sys.stderr)
+
+
+def _resume(args: argparse.Namespace) -> None:
+    start = time.perf_counter()
+    folder = args.folder.resolve()
+    name = args.workspace_given or workspace_of(folder)
+
+    def connect(workspace: str) -> Remote:
+        return _remote(argparse.Namespace(server=args.server, workspace=workspace))
+
+    remote = connect(name)
+    turns = remote.snapshots()
+    if not turns:
+        sys.exit(f"carryon: nothing is saved in the workspace {name!r}: see --workspace")
+    done = restore(folder, remote, turns[0].id, overwrite=args.overwrite, ignore=_ignored(args))
+    _note(f"{done.files} files, {done.written} written, {_size(done.fetched)} fetched", start)
+    if not os.environ.get("CARRYON_SECRET"):
+        print("no conversation: it is only saved with CARRYON_SECRET", file=sys.stderr)
+        return
+
+    from . import conversation
+
+    try:
+        found = conversation.latest(connect(conversation.workspace_for(name)))
+        if not found:
+            print("no conversation was saved: see `carryon hook --conversation`", file=sys.stderr)
+            return
+        talk, data = found
+        back = conversation.put_back(talk, data, folder)
+    except (conversation.ConversationError, OSError) as e:
+        sys.exit(f"carryon: the files are restored, the conversation is not: {e}")
+    kept = " (what is here goes further, and stays)" if back.kept_local else ""
+    print(f"the conversation is at {back.transcript}{kept}", file=sys.stderr)
+    if talk.turn != turns[0].id:
+        print("the files are from after the conversation's last saved turn", file=sys.stderr)
+    if talk.folder != str(folder):
+        print(f"the agent worked in {talk.folder}; it is {folder} now", file=sys.stderr)
+    print(f"cd {shlex.quote(str(folder))} && {shlex.join(back.command)}")
 
 
 def _mount(args: argparse.Namespace) -> None:
@@ -345,8 +412,23 @@ def _parser() -> argparse.ArgumentParser:
     agent.add_argument("--ignore", action="append", default=[], metavar="NAME", help="repeatable")
     c = command("mcp", _mcp, "Offer a folder's turns to an agent over MCP", parents=[agent])
     c.add_argument("folder", type=Path, nargs="?", default=Path())
-    command(
+    c = command(
         "hook", _hook, "Save after a turn, as a Stop hook of Claude Code or Codex", parents=[agent]
+    )
+    c.add_argument(
+        "--conversation",
+        action="store_true",
+        help="also save this session's transcript, sealed: needs CARRYON_SECRET",
+    )
+    c = command(
+        "resume",
+        _resume,
+        "Restore a folder's newest turn and the agent's conversation with it",
+        parents=[agent],
+    )
+    c.add_argument("folder", type=Path, nargs="?", default=Path())
+    c.add_argument(
+        "--overwrite", action="store_true", help="change and delete what the folder holds"
     )
     c = command("restore", _restore, "Make a folder equal to a snapshot", parents=[client])
     c.add_argument("snapshot")

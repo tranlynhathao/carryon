@@ -42,6 +42,14 @@ cat examples/codex-config.toml >> ~/.codex/config.toml
 
 The hook saves the project after every turn, with the first line of the agent's answer as the note. The agent gets five tools: `log`, `diff`, `save`, `restore` and `fork`. Merge by hand where a file exists already, and add `.carryon*` to `.gitignore`.
 
+**The conversation comes along** if the hook is `carryon hook --conversation` and `CARRYON_SECRET` holds a key from `carryon keygen`. On the next machine, with the same variables:
+
+```sh
+carryon resume project        # the newest files; prints `claude --resume …` or `codex resume …`
+```
+
+It takes the transcript of that one session and nothing else from the agent's folders, and only ever stores it encrypted, since a transcript holds whatever the agent read.
+
 ## Start before it is all there
 
 On Linux, a snapshot can be mounted instead of restored:

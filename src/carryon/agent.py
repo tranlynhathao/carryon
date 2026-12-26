@@ -39,8 +39,14 @@ class Folder:
 
     def save(self, note: str = "") -> str:
         """Save the folder as it is now. `note` says what was done since the last save."""
+        return self.saved(note)[1]
+
+    def saved(self, note: str = "") -> tuple[str, str]:
+        """Save, and give the snapshot's id along with the words for it."""
         done = save(self.folder, self.remote, ignore=self.ignore, note=note)
-        return f"saved as {self._name(done.snapshot)}: {done.files} files, {done.read} of them read"
+        name = self._name(done.snapshot)
+        words = f"saved as {name}: {done.files} files, {done.read} of them read"
+        return done.snapshot, words
 
     def log(self) -> str:
         """The saved turns of this folder, the oldest first: number, id, time, size and note."""
