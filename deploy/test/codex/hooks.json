@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cat > /run/carryon/turn.new && mv /run/carryon/turn.new /run/carryon/turn.json"
+          }
+        ]
+      }
+    ]
+  }
+}

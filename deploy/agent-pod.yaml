@@ -46,6 +46,7 @@ spec:
             - { name: CARRYON_SECRET, valueFrom: { secretKeyRef: { name: agent, key: CARRYON_SECRET } } }
             - { name: HOME, value: /home/agent }
             - { name: CLAUDE_CONFIG_DIR, value: /home/agent/.claude }
+            - { name: CODEX_HOME, value: /home/agent/.codex }
             - { name: XDG_STATE_HOME, value: /home/agent/.state }
           volumeMounts: &volumes
             - { name: work, mountPath: /work }
@@ -66,4 +67,5 @@ spec:
           env:
             - { name: HOME, value: /home/agent }
             - { name: CLAUDE_CONFIG_DIR, value: /home/agent/.claude }
+            - { name: CODEX_HOME, value: /home/agent/.codex }
           volumeMounts: *volumes

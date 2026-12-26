@@ -1,0 +1,42 @@
+name: agent
+
+# A real agent with an open model, its pod or node killed mid-turn. No key, no account.
+on:
+  push:
+    branches: [agent-kind]
+    paths: ["deploy/test/**", "deploy/agent-pod.yaml", ".github/workflows/agent.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SIZE: 4B
+  RUNS: 5
+
+jobs:
+  kind:
+    strategy:
+      fail-fast: false
+      matrix:
+        way: [carryon, files, told-again, nothing]
+        how: [pod, node]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - run: deploy/test/agent-cluster.sh "$SIZE" "$RUNNER_TEMP/agent"
+      - run: >
+          python3 deploy/test/agent_chaos.py --way ${{ matrix.way }} --how ${{ matrix.how }}
+          --runs "$RUNS" --out agent-${{ matrix.way }}-${{ matrix.how }}.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-${{ matrix.way }}-${{ matrix.how }}
+          path: agent-*.json
+      - if: failure()
+        run: |
+          kubectl get pods,nodes -o wide
+          kubectl describe pods -l app=agent
+          for c in take sidecar agent; do echo "== $c"; kubectl logs -l app=agent -c $c --tail=80 || true; done
+          echo "== model"; grep -vE "^slot|^srv +log_server" "$RUNNER_TEMP/agent/model.log" | tail -60
