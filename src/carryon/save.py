@@ -103,6 +103,10 @@ class _Tree:
 
     def fill(self) -> bytes:
         """The manifest, now that every file has been read; `index` is complete after it."""
+        if not self.gaps:  # nothing was read: copy the manifest once, not twice
+            unchanged = b"".join((header(self.entries), self.manifest, bytes((END,))))
+            self.manifest, self.contents = bytearray(), {}
+            return unchanged
         decode = msgspec.msgpack.Decoder(Entry).decode
         manifest, index = header(self.entries), bytearray()
         old_manifest, old_index = memoryview(self.manifest), memoryview(self.index)
@@ -396,6 +400,8 @@ def save(
                 # The manifest is made while the last packs are on their way.
                 manifest = tree.fill()
                 previous = kept_manifest(root, parent) if parent else b""
+                if previous == manifest:
+                    previous = manifest  # one of the two is enough
                 uploads.finish()
             except _ChangedError:
                 continue
