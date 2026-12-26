@@ -1,5 +1,22 @@
 # Measurements
 
+## Going on after the machine is lost
+
+<!-- handover -->
+
+`bench/handover.py`: an agent is told a job of four steps once, does two, and its folder and transcript are moved away; a successor does the other two. The checks ask for what only the job's wording says. The names and numbers in the job are drawn anew for each run, and Codex ran with a sandbox that reads only the system and its project. The second machine is another folder of the same Mac. One run of each, so the differences in tokens and time are not to be read closely; a step is what the agent itself counts, a turn of Claude Code or an item of Codex.
+
+| agent | the successor gets | checks | steps | input tokens | output tokens | time |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [2.1.358 (Claude Code)](results/handover-claude.json) | files and conversation (`carryon resume`) | 6 of 6 | 7 | 185k | 3,323 | 60 s |
+|  | files only, same words | 0 of 6 | 10 | 203k | 2,935 | 38 s |
+|  | files only, the job told again | 6 of 6 | 13 | 204k | 4,060 | 77 s |
+| [codex-cli 0.179.0](results/handover-codex.json) | files and conversation (`carryon resume`) | 6 of 6 | 8 | 182k | 1,131 | 211 s |
+|  | files only, same words | 0 of 6 | 14 | 223k | 718 | 74 s |
+|  | files only, the job told again | 6 of 6 | 11 | 197k | 1,125 | 73 s |
+
+<!-- /handover -->
+
 ## Saving and restoring, against restic and tar | zstd
 
 <!-- bench -->

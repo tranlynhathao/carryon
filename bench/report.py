@@ -1,7 +1,8 @@
-"""Writes the tables of RESULTS.md from the raw results of bench.py and mounted.py.
+"""Writes the tables of RESULTS.md from the raw results of the benchmarks.
 
 python bench/report.py bench/results/linux-kernel-*.json
 python bench/report.py bench/results/mounted-*.json
+python bench/report.py bench/results/handover-*.json
 
 Each file is one run; every number shown is the median of the runs.
 """
@@ -213,11 +214,48 @@ def render_projects(runs: list[dict[str, object]], sources: list[str]) -> str:
     )
 
 
+def render_handover(runs: list[dict[str, object]], sources: list[str]) -> str:
+    arms = {
+        "resumed": "files and conversation (`carryon resume`)",
+        "files": "files only, same words",
+        "retold": "files only, the job told again",
+    }
+    lines = []
+    for run, source in zip(runs, sources, strict=True):
+        after: dict[str, dict[str, object]] = run["after"]  # type: ignore[assignment]
+        for arm, label in arms.items():
+            calls: list[Row] = after[arm]["calls"]  # type: ignore[assignment]
+            done: dict[str, bool] = after[arm]["checks"]  # type: ignore[assignment]
+
+            def total(name: str, calls: list[Row] = calls) -> float:
+                return sum(float(c[name]) for c in calls)
+
+            agent = f"[{run['agent']}]({source})" if arm == "resumed" else ""
+            cells = [agent, label, f"{sum(done.values())} of {len(done)}", f"{total('steps'):.0f}"]
+            cells += [f"{total('input_tokens') / 1000:.0f}k", f"{total('output_tokens'):,.0f}"]
+            lines.append([*cells, f"{total('seconds'):.0f} s"])
+    head = ["agent", "the successor gets", "checks", "steps", "input tokens", "output tokens"]
+    return "\n\n".join(
+        [
+            "`bench/handover.py`: an agent is told a job of four steps once, does two, and its "
+            "folder and transcript are moved away; a successor does the other two. The checks ask "
+            "for what only the job's wording says. The names and numbers in the job are drawn anew "
+            "for each run, and Codex ran with a sandbox that reads only the system and its "
+            "project. The second machine is another folder of the same Mac. One run of each, so "
+            "the differences in tokens and time are not to be read closely; a step is what the "
+            "agent itself counts, a turn of Claude Code or an item of Codex.",
+            table([*head, "time"], lines),
+        ]
+    )
+
+
 def main() -> None:
     sources = [Path(name) for name in sys.argv[1:]]
     runs = [json.loads(source.read_text()) for source in sources]
     here = [source.resolve().relative_to(RESULTS.parent.resolve()).as_posix() for source in sources]
-    if "project" in runs[0]:
+    if "agent" in runs[0]:
+        (start, end), how = ("<!-- handover -->", "<!-- /handover -->"), render_handover
+    elif "project" in runs[0]:
         (start, end), how = ("<!-- projects -->", "<!-- /projects -->"), render_projects
     elif "how" in runs[0]["rows"][0]:  # type: ignore[index]
         (start, end), how = ("<!-- mount -->", "<!-- /mount -->"), render_mounted

@@ -48,7 +48,7 @@ The hook saves the project after every turn, with the first line of the agent's 
 carryon resume project        # the newest files; prints `claude --resume …` or `codex resume …`
 ```
 
-It takes the transcript of that one session and nothing else from the agent's folders, and only ever stores it encrypted, since a transcript holds whatever the agent read.
+It takes the transcript of that one session and nothing else from the agent's folders, and only ever stores it encrypted, since a transcript holds whatever the agent read. In [a real run with each agent](bench/RESULTS.md#going-on-after-the-machine-is-lost), the resumed one finished a half-done job that it was told once; with the files alone it could not.
 
 ## Start before it is all there
 
@@ -117,7 +117,7 @@ In another terminal, with `export CARRYON_KEY=dev-key`: `uv run carryon save pat
 - Replacing a folder that holds files needs a file system that can swap two folders. `--in-place` does without, and then a killed restore has to be run again. A shell standing in a replaced folder has to `cd` into it again.
 - A tenant over its quota has to delete snapshots and wait for collection to get room back.
 - `mount` needs Linux, FUSE and the Rust extension.
-- The hook has been run in a real Claude Code session; under Codex it is tested with the documented input only.
+- A conversation is carried as the one transcript file: outputs that an agent keeps beside it are not, and an agent resumed in another folder still remembers the old paths.
 
 ## Related work
 
