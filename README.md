@@ -75,7 +75,7 @@ Files are cut into chunks where their content says so (in Rust, with a Python ve
 
 ## What it does
 
-- **Turns:** every save has a parent and a note; `log`, `diff`, `restore @3`, and `fork` into workspaces that share their chunks. `carryon prune --keep-last 50 --keep-daily 14` removes older turns, but not those you `carryon pin`; `carryon gc` on the service then frees their room.
+- **Turns:** every save has a parent and a note; `log`, `diff`, `restore @3`, and `fork` into workspaces that share their chunks. `carryon prune --keep-last 50 --keep-daily 14` removes older turns, but not those you `carryon pin`; `carryon gc` on the service frees their room.
 - **The same files back:** links, modes, times, empty folders, sparse files and names that are not text, checked by property tests on random trees.
 - **All or nothing:** a restore builds the new tree beside the folder and swaps it in; killed half-way, it leaves the old tree or the new one.
 - **Untrusted workspaces:** a snapshot cannot write outside its folder, sizes are bounded, chunks are checked against their BLAKE3 hash, and nothing is deduplicated between tenants. Each tenant has limits on storage and on requests a second (`CARRYON_QUOTA_BYTES`, `CARRYON_RATE`).
@@ -114,7 +114,7 @@ In another terminal, with `export CARRYON_KEY=dev-key`: `uv run carryon save pat
 
 - Extended attributes, owners and set-id bits are not saved, and a snapshot is not one instant across files that are being written.
 - Replacing a folder that holds files needs a file system that can swap two folders. `--in-place` does without, and then a killed restore has to be run again. A shell standing in a replaced folder has to `cd` into it again.
-- A tenant over its quota has to prune and wait for collection to get room back. A pack stays while one of its chunks is needed.
+- A tenant over quota must prune and `gc`. Encrypted packs shrink less, and a day-old mount may need remounting after `gc`.
 - A 0.1.0 client cannot read what 0.2.0 saves encrypted: upgrade the service first, then every client.
 - `mount` needs Linux, FUSE and the Rust extension.
 - A conversation is carried as the one transcript file: outputs that an agent keeps beside it are not, and an agent resumed in another folder still remembers the old paths.

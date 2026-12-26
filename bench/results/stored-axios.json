@@ -6,96 +6,112 @@
       "tag": "v1.7.9",
       "turns": 30,
       "sealed": false,
-      "sent": 7714447,
+      "sent": 7771170,
       "held": {
-        "packs": 7714447,
-        "manifests": 502471,
-        "database": 245760
-      },
-      "code": "before",
-      "commit": "fad119f"
-    },
-    {
-      "repository": "https://github.com/axios/axios",
-      "tag": "v1.7.9",
-      "turns": 30,
-      "sealed": true,
-      "sent": 7763314,
-      "held": {
-        "packs": 8272188,
-        "manifests": 326305,
-        "database": 278528
-      },
-      "code": "before",
-      "commit": "fad119f"
-    },
-    {
-      "repository": "https://github.com/axios/axios",
-      "tag": "v1.7.9",
-      "turns": 30,
-      "sealed": false,
-      "sent": 7714893,
-      "held": {
-        "packs": 7714893,
-        "manifests": 48564,
+        "packs": 7771170,
+        "manifests": 48325,
         "database": 262144
       },
+      "gc_seconds": 0.3,
       "keep": 5,
       "held_after_prune": {
-        "packs": 6766084,
-        "manifests": 27231,
+        "packs": 6822285,
+        "manifests": 27105,
         "database": 155648
       },
-      "code": "after",
-      "commit": "e08c1bb"
+      "code": "before",
+      "commit": "c369509"
     },
     {
       "repository": "https://github.com/axios/axios",
       "tag": "v1.7.9",
       "turns": 30,
       "sealed": true,
-      "sent": 7763853,
+      "sent": 7771999,
       "held": {
-        "packs": 8077309,
-        "manifests": 135813,
-        "database": 311296
+        "packs": 8056276,
+        "manifests": 147037,
+        "database": 303104
       },
+      "gc_seconds": 0.4,
       "keep": 5,
       "held_after_prune": {
-        "packs": 6909221,
-        "manifests": 37520,
-        "database": 155648
+        "packs": 6888662,
+        "manifests": 40590,
+        "database": 180224
+      },
+      "code": "before",
+      "commit": "c369509"
+    },
+    {
+      "repository": "https://github.com/axios/axios",
+      "tag": "v1.7.9",
+      "turns": 30,
+      "sealed": false,
+      "sent": 7771398,
+      "held": {
+        "packs": 7771398,
+        "manifests": 48451,
+        "database": 270336
+      },
+      "gc_seconds": 0.4,
+      "keep": 5,
+      "held_after_prune": {
+        "packs": 6674007,
+        "manifests": 27111,
+        "database": 139264
       },
       "code": "after",
-      "commit": "e08c1bb"
+      "commit": "3771748"
+    },
+    {
+      "repository": "https://github.com/axios/axios",
+      "tag": "v1.7.9",
+      "turns": 30,
+      "sealed": true,
+      "sent": 7771291,
+      "held": {
+        "packs": 8178692,
+        "manifests": 137144,
+        "database": 303104
+      },
+      "gc_seconds": 0.4,
+      "keep": 5,
+      "held_after_prune": {
+        "packs": 6892688,
+        "manifests": 36760,
+        "database": 147456
+      },
+      "code": "after",
+      "commit": "3771748"
     },
     {
       "repository": "https://github.com/axios/axios",
       "tag": "v1.7.9",
       "turns": 4,
       "sealed": false,
-      "sent": 6171716,
+      "sent": 6227855,
       "held": {
-        "packs": 6171716,
-        "manifests": 20859,
-        "database": 180224
-      },
-      "code": "after",
-      "commit": "e08c1bb"
-    },
-    {
-      "repository": "https://github.com/axios/axios",
-      "tag": "v1.7.9",
-      "turns": 4,
-      "sealed": true,
-      "sent": 6171633,
-      "held": {
-        "packs": 6242003,
-        "manifests": 37144,
+        "packs": 6227855,
+        "manifests": 20842,
         "database": 188416
       },
       "code": "after",
-      "commit": "e08c1bb"
+      "commit": "3771748"
+    },
+    {
+      "repository": "https://github.com/axios/axios",
+      "tag": "v1.7.9",
+      "turns": 4,
+      "sealed": true,
+      "sent": 6227840,
+      "held": {
+        "packs": 6295119,
+        "manifests": 36980,
+        "database": 196608
+      },
+      "code": "after",
+      "commit": "3771748"
     }
   ]
 }

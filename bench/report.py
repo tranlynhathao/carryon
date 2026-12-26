@@ -287,10 +287,12 @@ def render_kubernetes(runs: list[dict[str, object]], sources: list[str]) -> str:
 
 
 def render_stored(runs: list[dict[str, object]], sources: list[str]) -> str:
-    def size(x: dict[str, object], field: str = "held") -> float:
+    def size(x: dict[str, object], field: str) -> float:
         return sum(float(v) for v in x[field].values()) / 1e6  # type: ignore[attr-defined]
 
-    lines, more = [], []
+    lines = []
+    over: dict[tuple[str, bool], list[float]] = {}
+    took: list[float] = []
     for run, source in zip(runs, sources, strict=True):
         of = {
             (x["code"], x["sealed"], x["turns"]): x
@@ -298,23 +300,34 @@ def render_stored(runs: list[dict[str, object]], sources: list[str]) -> str:
         }
         cells = [f"[{run['stored_project']}]({source})"]
         for sealed in (False, True):
-            cells += [f"{size(of[code, sealed, 30]):.1f}" for code in ("before", "after")]
-        kept, fresh = size(of["after", True, 30], "held_after_prune"), size(of["after", True, 4])
-        more.append(100 * (kept / fresh - 1))
-        lines.append([*cells, f"{kept:.1f}", f"{fresh:.1f}"])
-    head = ["project", "before", "after", "encrypted: before", "after"]
-    head += ["encrypted, pruned to 5", "those 5 saved afresh"]
+            fresh = size(of["after", sealed, 4], "held")
+            for code in ("before", "after"):
+                kept = size(of[code, sealed, 30], "held_after_prune")
+                over.setdefault((code, sealed), []).append(100 * (kept / fresh - 1))
+                cells.append(f"{kept:.1f}")
+            cells.append(f"{fresh:.1f}")
+            took.append(float(of["after", sealed, 30]["gc_seconds"]))
+        lines.append(cells)
+    head = ["project", "0.2.0", "repacked", "saved afresh"]
+    head += ["encrypted: 0.2.0", "repacked", "saved afresh"]
     commit = next(x["commit"] for x in runs[0]["runs"] if x["code"] == "before")  # type: ignore
+
+    def span(code: str, sealed: bool) -> str:
+        found = over[code, sealed]
+        return f"{max(min(found), 0):.0f} to {max(found):.0f} %"
+
     return "\n\n".join(
         [
             "`bench/stored.py` on a GitHub runner: 30 commits of each project saved as 30 turns "
-            "after a first save, without builds. MB of objects and of the database, after "
-            f"`VACUUM FULL`. Before is commit `{commit}`, which kept every manifest whole. "
-            "Pruned: `carryon prune --keep-last 5`, then `carryon gc`.",
+            "after a first save, without builds, then `carryon prune --keep-last 5` and "
+            "`carryon gc`. MB of objects and of the database, after `VACUUM FULL`. 0.2.0 is "
+            f"commit `{commit}`, whose `gc` leaves packs as they are. Saved afresh: those five "
+            "states alone, as a store that never held the others.",
             table(head, lines),
-            f"Pruning leaves {min(more):.0f} to {max(more):.0f} % more than saving those five "
-            "turns alone would have: a pack stays while one of its chunks is needed, and nothing "
-            "repacks.",
+            f"Left over a fresh store: {span('before', False)} with 0.2.0, {span('after', False)} "
+            f"repacked; encrypted {span('before', True)} and {span('after', True)}. The service "
+            "cannot open what a client encrypted, so of such a pack it can only leave out whole "
+            f"frames. `gc` took at most {max(took):.1f} s here.",
         ]
     )
 

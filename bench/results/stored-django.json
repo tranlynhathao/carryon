@@ -6,96 +6,112 @@
       "tag": "5.1.4",
       "turns": 30,
       "sealed": false,
-      "sent": 32894039,
+      "sent": 33052618,
       "held": {
-        "packs": 32894039,
-        "manifests": 10228564,
-        "database": 1474560
+        "packs": 33052618,
+        "manifests": 372642,
+        "database": 1490944
       },
-      "code": "before",
-      "commit": "fad119f"
-    },
-    {
-      "repository": "https://github.com/django/django",
-      "tag": "5.1.4",
-      "turns": 30,
-      "sealed": true,
-      "sent": 32902240,
-      "held": {
-        "packs": 43148631,
-        "manifests": 6453798,
-        "database": 1507328
-      },
-      "code": "before",
-      "commit": "fad119f"
-    },
-    {
-      "repository": "https://github.com/django/django",
-      "tag": "5.1.4",
-      "turns": 30,
-      "sealed": false,
-      "sent": 32908899,
-      "held": {
-        "packs": 32908899,
-        "manifests": 371805,
-        "database": 1507328
-      },
+      "gc_seconds": 0.4,
       "keep": 5,
       "held_after_prune": {
-        "packs": 31669639,
-        "manifests": 342585,
-        "database": 1409024
+        "packs": 31827694,
+        "manifests": 342654,
+        "database": 1359872
       },
-      "code": "after",
-      "commit": "e08c1bb"
+      "code": "before",
+      "commit": "c369509"
     },
     {
       "repository": "https://github.com/django/django",
       "tag": "5.1.4",
       "turns": 30,
       "sealed": true,
-      "sent": 32903441,
+      "sent": 32504472,
       "held": {
-        "packs": 33757413,
-        "manifests": 535740,
+        "packs": 33468431,
+        "manifests": 582181,
         "database": 1589248
       },
+      "gc_seconds": 0.4,
       "keep": 5,
       "held_after_prune": {
-        "packs": 32286863,
-        "manifests": 323488,
-        "database": 1392640
+        "packs": 31876389,
+        "manifests": 338052,
+        "database": 1417216
       },
-      "code": "after",
-      "commit": "e08c1bb"
+      "code": "before",
+      "commit": "c369509"
     },
     {
       "repository": "https://github.com/django/django",
       "tag": "5.1.4",
-      "turns": 4,
+      "turns": 30,
       "sealed": false,
-      "sent": 26743965,
+      "sent": 32600464,
       "held": {
-        "packs": 26743965,
-        "manifests": 333087,
+        "packs": 32600464,
+        "manifests": 372738,
+        "database": 1507328
+      },
+      "gc_seconds": 0.7,
+      "keep": 5,
+      "held_after_prune": {
+        "packs": 27260856,
+        "manifests": 342679,
+        "database": 1376256
+      },
+      "code": "after",
+      "commit": "3771748"
+    },
+    {
+      "repository": "https://github.com/django/django",
+      "tag": "5.1.4",
+      "turns": 30,
+      "sealed": true,
+      "sent": 32289969,
+      "held": {
+        "packs": 33241585,
+        "manifests": 546486,
+        "database": 1605632
+      },
+      "gc_seconds": 0.8,
+      "keep": 5,
+      "held_after_prune": {
+        "packs": 27362192,
+        "manifests": 326266,
         "database": 1351680
       },
       "code": "after",
-      "commit": "e08c1bb"
+      "commit": "3771748"
+    },
+    {
+      "repository": "https://github.com/django/django",
+      "tag": "5.1.4",
+      "turns": 4,
+      "sealed": false,
+      "sent": 26880437,
+      "held": {
+        "packs": 26880437,
+        "manifests": 332941,
+        "database": 1359872
+      },
+      "code": "after",
+      "commit": "3771748"
     },
     {
       "repository": "https://github.com/django/django",
       "tag": "5.1.4",
       "turns": 4,
       "sealed": true,
-      "sent": 26881232,
+      "sent": 26880649,
       "held": {
-        "packs": 27318856,
-        "manifests": 245876,
-        "database": 1368064
+        "packs": 27351905,
+        "manifests": 244819,
+        "database": 1458176
       },
       "code": "after",
-      "commit": "e08c1bb"
+      "commit": "3771748"
     }
   ]
 }
