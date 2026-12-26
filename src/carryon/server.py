@@ -26,7 +26,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
 
-from .catalog import Catalog, LeasedError, OverQuotaError, UnknownObjectError
+from .catalog import BaseGoneError, Catalog, LeasedError, OverQuotaError, UnknownObjectError
 from .chunks import LARGEST, digest
 from .delta import Delta, StaleBaseError, apply, between
 from .packs import (
@@ -319,10 +319,10 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
         raw = decompress(body, LARGEST_MANIFEST)
         parent = request.query_params.get("parent", "")[:64]
         if request.query_params.get("delta"):
-            name = catalog.manifest(tenant, parent)
-            if name is None:
+            stored = catalog.manifest(tenant, parent)
+            if stored is None:
                 raise Refused(412, "the base is gone")
-            base = decompress(store.read(name), LARGEST_MANIFEST)
+            base = whole(store, *stored)
             try:
                 raw = apply(base, msgspec.msgpack.decode(raw, type=Delta))
             except StaleBaseError as e:
@@ -342,21 +342,29 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
         name = f"{tenant}/manifests/{uuid.uuid4().hex}"
         # The chunks are looked up while the manifest is being stored.
         checking = beside.submit(catalog.check, tenant, manifest)
-        catalog.expect(tenant, name, len(body))
-        store.write(name, body)
-        catalog.commit(
-            tenant,
-            workspace,
-            snapshot,
-            manifest,
-            name,
-            checking.result(),
-            parent=parent,
-            note=note,
-            tree=tree,
-            stored=len(body),
-            fence=fence,
-        )
+        of = catalog.base_of(tenant, parent) if parent else ""
+        smaller = _difference(store, of, raw, len(body)) if of else None
+        catalog.expect(tenant, name, len(smaller or body))
+        for kept, on in [(smaller, of), (body, "")] if smaller else [(body, "")]:
+            store.write(name, kept)
+            try:
+                catalog.commit(
+                    tenant,
+                    workspace,
+                    snapshot,
+                    manifest,
+                    name,
+                    checking.result(),
+                    parent=parent,
+                    note=note,
+                    tree=tree,
+                    stored=len(kept),
+                    fence=fence,
+                    base=on,
+                )
+                break
+            except BaseGoneError:  # deleted this moment: store it whole
+                continue
         return Committed(snapshot)
 
     def take_lease(tenant: int, request: Request, _: bytes) -> object:
@@ -371,17 +379,24 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
         return None
 
     def manifest(tenant: int, request: Request, _: bytes) -> object:
-        name = catalog.manifest(tenant, request.path_params["snapshot"])
-        if name is None:
+        stored = catalog.manifest(tenant, request.path_params["snapshot"])
+        if stored is None:
             raise Refused(404, "no such snapshot")
-        return store.read(name)
+        name, base = stored
+        return compress(whole(store, name, base)) if base else store.read(name)
 
     def since(tenant: int, request: Request, _: bytes) -> object:
-        names = [catalog.manifest(tenant, request.path_params[p]) for p in ("base", "snapshot")]
-        if not all(names):
+        found = [catalog.manifest(tenant, request.path_params[p]) for p in ("base", "snapshot")]
+        if not all(found):
             raise Refused(404, "no such snapshot")
-        base, whole = (decompress(store.read(str(n)), LARGEST_MANIFEST) for n in names)
-        return compress(msgspec.msgpack.encode(between(base, whole)))
+        old, new = (whole(store, *stored) for stored in found if stored)
+        return compress(msgspec.msgpack.encode(between(old, new)))
+
+    def pin(tenant: int, request: Request, _: bytes) -> object:
+        pinned = request.method == "PUT"
+        if not catalog.pin(tenant, request.path_params["snapshot"], pinned):
+            raise Refused(404, "no such snapshot")
+        return None
 
     def renew(tenant: int, request: Request, _: bytes) -> object:
         return catalog.renew(tenant, request.path_params["snapshot"])
@@ -420,6 +435,7 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
             Route("/v1/workspaces/{workspace}/lease", handler(release_lease), methods=["DELETE"]),
             Route("/v1/snapshots/{snapshot}", handler(manifest), methods=["GET"]),
             Route("/v1/snapshots/{snapshot}/renew", handler(renew), methods=["POST"]),
+            Route("/v1/snapshots/{snapshot}/pin", handler(pin), methods=["PUT", "DELETE"]),
             Route("/v1/snapshots/{snapshot}/since/{base}", handler(since), methods=["GET"]),
             Route("/v1/snapshots/{snapshot}", handler(delete), methods=["DELETE"]),
             Route("/healthz", healthy, methods=["GET"]),
@@ -428,6 +444,31 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
     )
     app.state.catalog, app.state.store = catalog, store
     return app
+
+
+def whole(store: Store, name: str, base: str) -> bytes:
+    """A manifest as it was committed, however it is stored."""
+    data = decompress(store.read(name), LARGEST_MANIFEST)
+    if not base:
+        return data
+    old = decompress(store.read(base), LARGEST_MANIFEST)
+    return apply(old, msgspec.msgpack.decode(data, type=Delta))
+
+
+def _difference(store: Store, base: str, raw: bytes, full: int) -> bytes | None:
+    """`raw` told as what differs from the manifest `base`, if that is worth it: under a quarter
+    of the `full` bytes it takes whole. Each new whole one brings the differences down again."""
+    packed = store.find(base)
+    if packed is None:
+        return None
+    old = decompress(packed, LARGEST_MANIFEST)
+    delta = between(old, raw)
+    try:
+        apply(old, delta)  # that it gives `raw` back, byte for byte
+    except StaleBaseError:  # entries out of order: nothing to build on
+        return None
+    smaller = compress(msgspec.msgpack.encode(delta))
+    return smaller if 4 * len(smaller) < full else None
 
 
 def collect_garbage(catalog: Catalog, store: Store, older_than: timedelta) -> int:

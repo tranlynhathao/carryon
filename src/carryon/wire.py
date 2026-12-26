@@ -42,6 +42,7 @@ class SnapshotInfo(msgspec.Struct):
     created_at: float
     parent: str = ""
     note: str = ""
+    pinned: bool = False
 
 
 CONVERSATIONS = "~conversation"

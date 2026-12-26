@@ -27,6 +27,7 @@ class _Encoded(msgspec.Struct, array_like=True):
     """A manifest whose entries are left as the bytes they are."""
 
     entries: list[msgspec.Raw]
+    format: int = 1
 
 
 def between(base: bytes, manifest: bytes) -> Delta:
@@ -69,7 +70,8 @@ def apply(base: bytes, delta: Delta) -> bytes:
     removed = set(delta.removed)
     changed = sorted(delta.changed, key=lambda e: e.path, reverse=True)  # the next one last
     entries: list[msgspec.Raw | Entry] = []
-    for raw in msgspec.msgpack.decode(base, type=_Encoded).entries:
+    whole = msgspec.msgpack.decode(base, type=_Encoded)
+    for raw in whole.entries:
         path = path_of(raw).path
         while changed and changed[-1].path < path:
             entries.append(changed.pop())
@@ -78,7 +80,7 @@ def apply(base: bytes, delta: Delta) -> bytes:
         elif path not in removed:
             entries.append(raw)
     entries += reversed(changed)
-    manifest = encode(entries, len(entries))
+    manifest = encode(entries, len(entries), whole.format)
     if digest(manifest) != delta.tree:
         raise StaleBaseError("the difference does not apply to this base")
     return manifest

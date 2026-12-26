@@ -81,13 +81,13 @@ def header(count: int) -> bytearray:
 END = 1  # the format
 
 
-def encode(entries: Iterable[Entry | msgspec.Raw], count: int) -> bytes:
+def encode(entries: Iterable[Entry | msgspec.Raw], count: int, format: int = END) -> bytes:
     """`Manifest(tuple(entries)).encode()` of `count` entries, not all of them there at once."""
     out = header(count)
     encoder = msgspec.msgpack.Encoder()
     for entry in entries:
         encoder.encode_into(entry, out, -1)
-    out.append(END)
+    out.append(format)
     return bytes(out)
 
 

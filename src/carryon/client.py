@@ -111,6 +111,11 @@ class HttpRemote:
     def snapshots(self) -> list[SnapshotInfo]:
         return self._ask("GET", f"/v1/workspaces/{self._workspace}/snapshots", list[SnapshotInfo])
 
+    def pin(self, snapshot: str, pinned: bool = True) -> None:
+        """Have retention leave a snapshot alone, or no longer."""
+        method = "PUT" if pinned else "DELETE"
+        _send(self._api, method, f"/v1/snapshots/{quote(snapshot, safe='')}/pin")
+
     def delete(self, snapshot: str) -> None:
         _send(self._api, "DELETE", f"/v1/snapshots/{quote(snapshot, safe='')}")
 

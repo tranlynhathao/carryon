@@ -1,8 +1,10 @@
 """Encryption on the client: the store keeps what it cannot read.
 
 Wraps any Remote. Frames and manifests are sealed with AES-GCM and chunks are known to the store by
-a keyed hash, so that it cannot test a guess about their contents. What it still sees: the notes of
-snapshots, how many chunks there are, their sizes, and which of them two snapshots share.
+a keyed hash, so that it cannot test a guess about their contents. A manifest is cut where its
+content says so and each part sealed on its own, so that a turn uploads the parts it changed.
+What the store still sees: the notes of snapshots, how many chunks and parts there are, their sizes,
+and which of them two snapshots share.
 
 The nonce of a message is a keyed hash of the message, so that sealing is repeatable. It tells the
 store only that two messages are equal.
@@ -14,6 +16,9 @@ another or taken from another workspace does not fit. The client also remembers 
 of each workspace: none of those may disappear or change places, and what was added since has to
 hang together down to one of them. A client with no memory of a workspace cannot tell that snapshots
 are being kept from it or listed out of order.
+
+Snapshots that are pruned are first named in a new one, sealed like the rest: their absence is then
+no fault. Only a holder of the secret can name them so.
 """
 
 from __future__ import annotations
@@ -30,7 +35,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from . import packs
-from .chunks import LARGEST, digest
+from .chunks import cut, digest, mask_for
 from .client import ServiceError
 from .remote import MissingChunksError, Pack, Place, Remote
 from .tree import Entry, Manifest
@@ -38,6 +43,9 @@ from .wire import SnapshotInfo, snapshot_id
 
 NONCE = 12
 FORMAT: Literal[3] = 3
+PART = (2 << 10, 64 << 10, mask_for(8 << 10))  # smallest, largest and average part of a manifest
+PRUNED = "carryon: older turns removed"  # the note of a snapshot that names what was pruned
+SHORT = 8  # bytes of an id that name it there
 
 
 class TamperedError(packs.CorruptError):
@@ -56,6 +64,7 @@ class Head(msgspec.Struct, array_like=True):
     previous: str  # the newest of the workspace when it was made
     number: int  # one more than that one's
     manifest: bytes  # digest
+    dropped: bytes = b""  # the ids of all that was pruned, `SHORT` bytes of each
 
 
 class Sealed:
@@ -118,38 +127,66 @@ class Sealed:
             )
         )
 
-    def commit(self, manifest: bytes, parent: str = "", note: str = "", base: bytes = b"") -> str:
+    def commit(
+        self,
+        manifest: bytes,
+        parent: str = "",
+        note: str = "",
+        base: bytes = b"",
+        dropped: bytes = b"",
+    ) -> str:
         """The store gets the chunks it has to keep, and the manifest as more chunks of them."""
         before = None
         if parent:
             with contextlib.suppress(ServiceError, KeyError):  # deleted since it was made
                 before = self._head(parent)
-        if before and (before.workspace, before.manifest) == (self.workspace, digest(manifest)):
+        same = before and (before.workspace, before.manifest) == (self.workspace, digest(manifest))
+        if same and not dropped:
             return parent  # nothing has changed since
         listed = self.snapshots()
         previous = listed[0].id if listed else ""
         number = self._seen.get(previous) or 0
         if previous and not number and (newest := self._head(previous)):
             number = newest.number
-        head = Head(self.workspace, parent, previous, number + 1, digest(manifest))
+        head = Head(self.workspace, parent, previous, number + 1, digest(manifest), dropped)
         sealed_head = self._seal(msgspec.msgpack.encode(head))
         chunks = {c for f in Manifest.decode(manifest).files() for c in f.chunks}
         hidden = self._hide(chunks)
-        blob = self._seal(packs.compress(manifest))
-        pieces = [blob[at : at + LARGEST] for at in range(0, len(blob), LARGEST)]
+        pieces, at = [], 0
+        for end in cut(manifest, *PART):
+            pieces.append(self._seal(packs.compress(manifest[at:end])))
+            at = end
         pieces.append(sealed_head)
         ids = [digest(piece) for piece in pieces]
-        if absent := self.inner.missing(ids):
-            self.inner.upload(
-                packs.build((i, p) for i, p in zip(ids, pieces, strict=True) if i in absent)
-            )
+        fresh = dict(zip(ids, pieces, strict=True))
+        if absent := self.inner.missing(fresh.keys()):
+            self.inner.upload(packs.build((i, p) for i, p in fresh.items() if i in absent))
         try:
-            size = sum(p.size for p in self.inner.locate(hidden.keys()).values())
+            places = self.inner.locate(hidden.keys())
+            # Listed by their first byte, so that the list of one turn differs little from the
+            # last, and the service can keep it as that difference.
+            # Some eight to a group: a turn then changes few of the groups.
+            bits = min((len(hidden) // 8).bit_length(), 16)
+            groups: dict[int, list[bytes]] = {}
+            for chunk in sorted(hidden):
+                groups.setdefault(int.from_bytes(chunk[:2]) >> (16 - bits), []).append(chunk)
+            listed_chunks = [
+                Entry(
+                    b"chunks-%04x" % first,
+                    "file",
+                    0o600,
+                    0,
+                    sum(places[c].size for c in group if c in places),
+                    tuple(group),
+                )
+                for first, group in groups.items()
+            ]
+            sizes = [len(piece) for piece in pieces[:-1]]
             outer = Manifest(
                 (
-                    Entry(b"chunks", "file", 0o600, 0, size, tuple(sorted(hidden))),
+                    *listed_chunks,
                     Entry(b"head", "file", 0o600, 0, len(sealed_head), (ids[-1],)),
-                    Entry(b"manifest", "file", 0o600, 0, len(blob), tuple(ids[:-1])),
+                    Entry(b"parts", "file", 0o600, 0, sum(sizes), tuple(ids[:-1])),
                 ),
                 format=FORMAT,
             ).encode()
@@ -163,12 +200,33 @@ class Sealed:
         self._write()
         return snapshot
 
+    def drop(self, snapshots: Collection[str]) -> str:
+        """Name snapshots that are about to be deleted, in a snapshot that repeats the newest."""
+        listed = self.snapshots()
+        newest = listed[0].id
+        dropped = self._dropped(listed)
+        dropped.update(bytes.fromhex(s)[:SHORT] for s in snapshots)
+        return self.commit(self.manifest(newest), newest, PRUNED, dropped=b"".join(sorted(dropped)))
+
+    def _dropped(self, listed: list[SnapshotInfo]) -> set[bytes]:
+        """What the listed snapshots that say so have named as pruned."""
+        dropped: set[bytes] = set()
+        known = {s.id: s for s in listed}
+        for one in (s.id for s in listed if s.note == PRUNED):
+            if head := self._checked(one, known):
+                ids = head.dropped
+                dropped.update(ids[at : at + SHORT] for at in range(0, len(ids), SHORT))
+        return dropped
+
     def manifest(self, snapshot: str, base: tuple[str, bytes] = ("", b"")) -> bytes:
         head, outer = self._read(snapshot)
         if snapshot in self._listed and head.workspace != self.workspace:
             raise TamperedError(f"snapshot {snapshot[:12]} is listed where it was not saved")
-        blob = self._pieces(outer.entries[-1].chunks)
-        manifest = packs.decompress(self._open(blob), 1 << 30)
+        last = outer.entries[-1]
+        pieces = self._pieces(last.chunks)
+        # Until 0.2.0 the manifest was sealed whole, and cut into chunks afterwards.
+        sealed = pieces if last.path == b"parts" else [b"".join(pieces)]
+        manifest = b"".join(packs.decompress(self._open(s), 1 << 30) for s in sealed)
         if digest(manifest) != head.manifest:
             raise TamperedError(f"snapshot {snapshot[:12]} holds another tree than it was made of")
         return manifest
@@ -179,16 +237,19 @@ class Sealed:
         known = {s.id: s for s in listed}
         oldest_first = [s.id for s in reversed(listed)]
         kept = [i for i in oldest_first if i in self._seen]
-        if len(kept) < len(self._seen):
-            gone = next(i for i in self._seen if i not in known)
-            raise TamperedError(self._doubt(f"snapshot {gone[:12]}, seen before, is gone"))
-        if kept != list(self._seen):
+        gone = [i for i in self._seen if i not in known]
+        pruned = self._dropped(listed) if gone else set[bytes]()
+        for one in gone:
+            if bytes.fromhex(one)[:SHORT] not in pruned:
+                raise TamperedError(self._doubt(f"snapshot {one[:12]}, seen before, is gone"))
+        if kept != [i for i in self._seen if i in known]:
             raise TamperedError(self._doubt("snapshots have changed places"))
-        numbers = dict(self._seen)
+        numbers = {i: n for i, n in self._seen.items() if i in known}
         # Without a memory only the newest is looked at. With one, everything new has to open and
         # to follow on the one it says was newest before it.
-        sealed = any(numbers.values())
-        for one in [s.id for s in listed if s.id not in numbers] if numbers else oldest_first[-1:]:
+        sealed = any(self._seen.values())
+        new = [s.id for s in listed if s.id not in numbers]
+        for one in new if self._seen else oldest_first[-1:]:
             head = self._checked(one, known)
             if not head:
                 if sealed:
@@ -199,6 +260,9 @@ class Sealed:
             if not self._seen or not head.previous:
                 continue
             if head.previous not in known:
+                pruned = pruned or self._dropped(listed)
+                if bytes.fromhex(head.previous)[:SHORT] in pruned:
+                    continue
                 raise TamperedError(self._doubt(f"the chain below {one[:12]} is cut"))
             below = numbers.get(head.previous)
             if not below and (before := self._checked(head.previous, known)):
@@ -237,19 +301,24 @@ class Sealed:
         outer = Manifest.decode(raw)
         if outer.format != FORMAT:
             raise UnsealedError("this snapshot is not encrypted, or was made before 0.1.0")
-        head = msgspec.msgpack.decode(self._open(self._pieces(outer.entries[1].chunks)), type=Head)
+        entry = next((e for e in outer.entries if e.path == b"head"), None)
+        if not entry:
+            raise UnsealedError("this snapshot is not encrypted, or was made before 0.1.0")
+        head = msgspec.msgpack.decode(self._open(b"".join(self._pieces(entry.chunks))), type=Head)
         if snapshot != snapshot_id(head.workspace, head.parent, raw):
             raise TamperedError(f"what came for snapshot {snapshot[:12]} was not saved under it")
         self._heads[snapshot] = head
         return head, outer
 
-    def _pieces(self, ids: tuple[bytes, ...]) -> bytes:
-        places = self.inner.locate(set(ids))
+    def _pieces(self, ids: tuple[bytes, ...]) -> list[bytes]:
+        """The chunks of these ids, each frame that holds some of them fetched once."""
+        frames: dict[tuple[bytes, int, int], dict[bytes, Place]] = {}
+        for chunk, p in self.inner.locate(set(ids)).items():
+            frames.setdefault((p.pack, p.start, p.length), {})[chunk] = p
         pieces: dict[bytes, bytes] = {}
-        for chunk, p in places.items():
-            frame = self.inner.fetch(p.pack, p.start, p.length)
-            pieces.update(packs.unpack(frame, {chunk: p}))
-        return b"".join(pieces[i] for i in ids)
+        for where, chunks in frames.items():
+            pieces.update(packs.unpack(self.inner.fetch(*where), chunks))
+        return [pieces[i] for i in ids]
 
     def _write(self) -> None:
         if not self._note:

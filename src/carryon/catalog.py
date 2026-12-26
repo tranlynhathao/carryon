@@ -31,6 +31,10 @@ class LeasedError(RuntimeError):
     """The workspace is another's to write."""
 
 
+class BaseGoneError(LookupError):
+    """The manifest a difference was taken from was removed meanwhile."""
+
+
 class NewerSchemaError(RuntimeError):
     """The database was changed by a later carryon, which this one does not know."""
 
@@ -39,6 +43,7 @@ _USED = (
     "SELECT (SELECT coalesce(sum(size), 0) FROM packs WHERE tenant = %(tenant)s)"
     " + (SELECT coalesce(sum(size), 0) FROM uploads WHERE tenant = %(tenant)s)"
     " + (SELECT coalesce(sum(stored), 0) FROM snapshots WHERE tenant = %(tenant)s)"
+    " + (SELECT coalesce(sum(stored), 0) FROM keyframes WHERE tenant = %(tenant)s)"
 )
 
 
@@ -328,17 +333,21 @@ class Catalog:
         tree: bytes = b"",
         stored: int = 0,
         fence: int | None = None,
+        base: str = "",
     ) -> None:
         """Add a snapshot whose files are in `packs`, as `check` says. When it is there already,
-        `object_` is garbage. `fence` is the token of the writer's lease, if it has one."""
+        `object_` is garbage. `fence` is the token of the writer's lease, if it has one, and `base`
+        the whole manifest that `object_` tells the difference from, if it does."""
         files = sum(1 for _ in manifest.files())
         try:
             with self.pool.connection() as db:
                 _may_write(db, tenant, workspace, fence)
+                if base:
+                    _keep_base(db, tenant, base)
                 added = db.execute(
-                    "INSERT INTO snapshots"
-                    " (tenant, id, workspace, object, files, bytes, parent, note, tree, stored)"
-                    " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
+                    "INSERT INTO snapshots (tenant, id, workspace, object, files, bytes, parent,"
+                    " note, tree, stored, base)"
+                    " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
                     " ON CONFLICT (tenant, id) DO NOTHING",
                     (
                         tenant,
@@ -351,6 +360,7 @@ class Catalog:
                         note,
                         tree,
                         stored,
+                        base,
                     ),
                 )
                 db.execute("DELETE FROM uploads WHERE object = %s", (object_,))
@@ -417,32 +427,72 @@ class Catalog:
                 (tenant, workspace, holder),
             )
 
-    def manifest(self, tenant: int, snapshot: str) -> str | None:
+    def manifest(self, tenant: int, snapshot: str) -> tuple[str, str] | None:
+        """The object of a snapshot's manifest, and the one it differs from, if any."""
         with self.pool.connection() as db:
             row = db.execute(
-                "SELECT object FROM snapshots WHERE tenant = %s AND id = %s", (tenant, snapshot)
+                "SELECT object, base FROM snapshots WHERE tenant = %s AND id = %s",
+                (tenant, snapshot),
             ).fetchone()
-        return row[0] if row else None
+        return (row[0], row[1]) if row else None
 
     def snapshots(self, tenant: int, workspace: str) -> list[SnapshotInfo]:
         with self.pool.connection() as db:
             rows = db.execute(
-                "SELECT id, files, bytes, extract(epoch FROM created_at)::float8, parent, note"
-                " FROM snapshots"
+                "SELECT id, files, bytes, extract(epoch FROM created_at)::float8, parent, note,"
+                " pinned FROM snapshots"
                 " WHERE tenant = %s AND workspace = %s ORDER BY created_at DESC LIMIT 1000",
                 (tenant, workspace),
             )
             return [SnapshotInfo(*row) for row in rows]
 
+    def pin(self, tenant: int, snapshot: str, pinned: bool) -> bool:
+        with self.pool.connection() as db:
+            return bool(
+                db.execute(
+                    "UPDATE snapshots SET pinned = %s WHERE tenant = %s AND id = %s",
+                    (pinned, tenant, snapshot),
+                ).rowcount
+            )
+
     def delete(self, tenant: int, snapshot: str) -> bool:
+        """Remove a snapshot. A whole manifest that others differ from stays for them, and goes
+        with the last of them."""
         with self.pool.connection() as db:
             row = db.execute(
-                "DELETE FROM snapshots WHERE tenant = %s AND id = %s RETURNING object",
+                "SELECT object, base, stored FROM snapshots WHERE tenant = %s AND id = %s"
+                " FOR UPDATE",
                 (tenant, snapshot),
             ).fetchone()
-            if row:
-                db.execute("INSERT INTO garbage VALUES (%s)", row)
-        return row is not None
+            if not row:
+                return False
+            object_, base, stored = row
+            # One at a time among all who build on the same manifest, so that the last one sees
+            # that it is the last.
+            db.execute("SELECT pg_advisory_xact_lock(7262, hashtext(%s))", (base or object_,))
+            db.execute("DELETE FROM snapshots WHERE tenant = %s AND id = %s", (tenant, snapshot))
+            built = "SELECT 1 FROM snapshots WHERE base = %s LIMIT 1"
+            if not base and db.execute(built, (object_,)).fetchone():
+                db.execute("INSERT INTO keyframes VALUES (%s, %s, %s)", (object_, tenant, stored))
+                return True
+            db.execute("INSERT INTO garbage VALUES (%s)", (object_,))
+            if base and not db.execute(built, (base,)).fetchone():
+                db.execute(
+                    "WITH last AS (DELETE FROM keyframes WHERE object = %s RETURNING object)"
+                    " INSERT INTO garbage SELECT object FROM last",
+                    (base,),
+                )
+        return True
+
+    def base_of(self, tenant: int, snapshot: str) -> str:
+        """The whole manifest to tell what follows `snapshot` as a difference from."""
+        with self.pool.connection() as db:
+            row = db.execute(
+                "SELECT CASE base WHEN '' THEN object ELSE base END FROM snapshots"
+                " WHERE tenant = %s AND id = %s",
+                (tenant, snapshot),
+            ).fetchone()
+        return row[0] if row else ""
 
     def collect(self, older_than: timedelta) -> list[str]:
         """Forget packs that no snapshot needs and uploads nobody finished.
@@ -479,11 +529,11 @@ class Catalog:
         assert row
         return dict(zip((*tables, "pack_bytes"), row, strict=True))
 
-    def every_snapshot(self) -> list[tuple[int, str, str, str, str]]:
-        """Tenant, id, workspace, parent and manifest object of every snapshot."""
+    def every_snapshot(self) -> list[tuple[int, str, str, str, str, str]]:
+        """Tenant, id, workspace, parent, manifest object and base of every snapshot."""
         with self.pool.connection() as db:
             return db.execute(
-                "SELECT tenant, id, workspace, parent, object FROM snapshots ORDER BY 1, 3, 2"
+                "SELECT tenant, id, workspace, parent, object, base FROM snapshots ORDER BY 1, 3, 2"
             ).fetchall()
 
     def every_pack(self) -> list[tuple[int, bytes, str, int]]:
@@ -514,7 +564,7 @@ class Catalog:
         with self.pool.connection() as db:
             kept = db.execute(
                 "SELECT object FROM packs UNION ALL SELECT object FROM snapshots"
-                " UNION ALL SELECT object FROM uploads"
+                " UNION ALL SELECT object FROM uploads UNION ALL SELECT object FROM keyframes"
             )
             objects = {row[0] for row in kept}
             return objects, {row[0] for row in db.execute("SELECT object FROM garbage")}
@@ -532,6 +582,17 @@ class Catalog:
     def removed(self, objects: list[str]) -> None:
         with self.pool.connection() as db:
             db.execute("DELETE FROM garbage WHERE object = ANY(%s)", (objects,))
+
+
+def _keep_base(db: Connection[tuple[Any, ...]], tenant: int, base: str) -> None:
+    """Make sure that `base` is still there, and stays until this transaction is done."""
+    db.execute("SELECT pg_advisory_xact_lock_shared(7262, hashtext(%s))", (base,))
+    if not db.execute(
+        "SELECT 1 FROM snapshots WHERE object = %(base)s AND tenant = %(tenant)s"
+        " UNION ALL SELECT 1 FROM keyframes WHERE object = %(base)s AND tenant = %(tenant)s",
+        {"base": base, "tenant": tenant},
+    ).fetchone():
+        raise BaseGoneError(base)
 
 
 def _may_write(

@@ -21,7 +21,14 @@ BLOCK = 256 << 10  # hashed at a time, so that the arrays stay in the processor'
 
 # Every client must cut at the same places, so the table is part of the format.
 TABLE = blake3(b"carryon gear table 1").digest(1024)  # 256 little-endian numbers
-MASK = (AVERAGE - 1) << (32 - AVERAGE.bit_length() + 1)
+
+
+def mask_for(average: int) -> int:
+    """The bits of the hash that are all zero once in `average` bytes, a power of two."""
+    return (average - 1) << (32 - average.bit_length() + 1)
+
+
+MASK = mask_for(AVERAGE)
 
 
 @cache
@@ -51,31 +58,36 @@ def gear_hashes(data: bytes | memoryview) -> np.ndarray:
     return hashes
 
 
-def _candidates(data: memoryview) -> Iterator[int]:
+def _candidates(data: memoryview, mask: int) -> Iterator[int]:
     import numpy as np
 
     for start in range(0, len(data), BLOCK):
         overlap = min(start, WINDOW - 1)
         hashes = gear_hashes(data[start - overlap : start + BLOCK])[overlap:]
-        yield from (np.flatnonzero(hashes & np.uint32(MASK) == 0) + start + 1).tolist()
+        yield from (np.flatnonzero(hashes & np.uint32(mask) == 0) + start + 1).tolist()
 
 
-def cut_python(data: bytes | memoryview) -> list[int]:
+def cut_python(
+    data: bytes | memoryview,
+    smallest: int = SMALLEST,
+    largest: int = LARGEST,
+    mask: int = MASK,
+) -> list[int]:
     """The ends of the chunks of `data`. Data up to the smallest size is one chunk.
 
     This is the definition; the extension in native/ does the same, several times faster.
     """
     size, start, ends = len(data), 0, []
-    candidates = _candidates(memoryview(data)) if size > SMALLEST else iter(())
+    candidates = _candidates(memoryview(data), mask) if size > smallest else iter(())
     for end in candidates:
-        while end - start > LARGEST:
-            start += LARGEST
+        while end - start > largest:
+            start += largest
             ends.append(start)
-        if end - start >= SMALLEST and end < size:
+        if end - start >= smallest and end < size:
             start = end
             ends.append(start)
-    while size - start > LARGEST:
-        start += LARGEST
+    while size - start > largest:
+        start += largest
         ends.append(start)
     return [*ends, size] if size else []
 
@@ -85,14 +97,18 @@ try:
 except ImportError:  # the extension is optional
     NATIVE_READS = False
 
-    def cut(data: bytes | memoryview) -> list[int]:
-        return cut_python(data)
+    cut = cut_python
 
 else:
     NATIVE_READS = hasattr(carryon_native, "read_files")
 
-    def cut(data: bytes | memoryview) -> list[int]:
-        ends: list[int] = carryon_native.cut(bytes(data), TABLE, SMALLEST, LARGEST, MASK)
+    def cut(
+        data: bytes | memoryview,
+        smallest: int = SMALLEST,
+        largest: int = LARGEST,
+        mask: int = MASK,
+    ) -> list[int]:
+        ends: list[int] = carryon_native.cut(bytes(data), TABLE, smallest, largest, mask)
         return ends
 
 

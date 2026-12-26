@@ -102,6 +102,12 @@ def _limit(text: str) -> str:
     return text
 
 
+def _positive(text: str) -> int:
+    if not text.isdecimal() or not int(text):
+        raise argparse.ArgumentTypeError("a number from 1 up")
+    return int(text)
+
+
 def _ignored(args: argparse.Namespace) -> frozenset[bytes]:
     return frozenset(os.fsencode(n) for n in args.ignore)
 
@@ -315,7 +321,8 @@ def _log(args: argparse.Namespace) -> None:
         )
         parent = turns.get(s.parent, s.parent[:8])
         after = f"after {parent}" if parent else ""
-        print(f"{turns[s.id]:>5}  {s.id}  {when}  {holds}  {after:<10}  {s.note}".rstrip())
+        note = f"{s.note} (pinned)" if s.pinned else s.note
+        print(f"{turns[s.id]:>5}  {s.id}  {when}  {holds}  {after:<10}  {note}".rstrip())
 
 
 def _diff(args: argparse.Namespace) -> None:
@@ -341,6 +348,31 @@ def _delete(args: argparse.Namespace) -> None:
 
         assert isinstance(remote, Sealed)
         remote.forget(snapshot)
+
+
+def _prune(args: argparse.Namespace) -> None:
+    from . import conversation
+    from .retention import prune
+
+    total = 0
+    # A folder's conversations are kept by the same rule as its files.
+    for name in (args.workspace, conversation.workspace_for(args.workspace)):
+        of = argparse.Namespace(server=args.server, workspace=name)
+        if name != args.workspace and not os.environ.get("CARRYON_SECRET"):
+            continue  # there are conversations only with a secret
+        gone = prune(
+            _service(of), _remote(of), args.keep_last, args.keep_daily, dry_run=args.dry_run
+        )
+        total += len(gone)
+        for snapshot in gone:
+            print(f"{'would remove' if args.dry_run else 'removed'} {snapshot} of {name}")
+    if total and not args.dry_run:
+        print("`carryon gc`, on the service, frees what nothing needs any more", file=sys.stderr)
+
+
+def _pin(args: argparse.Namespace) -> None:
+    service, remote = _service(args), _remote(args)
+    service.pin(_turn(remote, args.snapshot), not args.undo)
 
 
 def _log_to_stderr() -> None:
@@ -554,6 +586,17 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("into", nargs="+", metavar="workspace")
     c = command("rm", _delete, "Delete a snapshot", parents=[client])
     c.add_argument("snapshot")
+    c = command("prune", _prune, "Delete old snapshots by a rule", parents=[client])
+    c.add_argument(
+        "--keep-last", type=_positive, required=True, metavar="N", help="the newest N turns"
+    )
+    c.add_argument(
+        "--keep-daily", type=int, default=0, metavar="D", help="and the last of each of D days"
+    )
+    c.add_argument("--dry-run", action="store_true", help="only say what would go")
+    c = command("pin", _pin, "Have prune keep a snapshot", parents=[client])
+    c.add_argument("snapshot")
+    c.add_argument("--undo", action="store_true", help="no longer keep it")
     c = command("quota", _quota, "Show or set what the tenant of CARRYON_KEY may store")
     c.add_argument(
         "bytes",

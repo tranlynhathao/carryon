@@ -8,7 +8,7 @@ from . import packs
 from .catalog import Catalog
 from .chunks import digest
 from .remote import MissingChunksError, Place
-from .server import LARGEST_MANIFEST, Store
+from .server import Store, whole
 from .tree import Manifest
 from .wire import snapshot_id
 
@@ -35,9 +35,9 @@ def check(catalog: Catalog, store: Store, *, data: bool = False) -> Found:
         problem = _pack(catalog, store, found, tenant, pack, name, size, data=data)
         if problem and any(row[2] == name for row in catalog.every_pack()):  # not collected since
             found.damaged.append(f"tenant {tenant}, pack {pack.hex()[:12]}: {problem}")
-    for tenant, snapshot, workspace, parent, name in catalog.every_snapshot():
+    for tenant, snapshot, workspace, parent, name, base in catalog.every_snapshot():
         found.snapshots += 1
-        problem = _snapshot(catalog, store, tenant, snapshot, workspace, parent, name)
+        problem = _snapshot(catalog, store, tenant, snapshot, workspace, parent, name, base)
         if problem and catalog.manifest(tenant, snapshot):  # not deleted meanwhile
             found.damaged.append(
                 f"tenant {tenant}, snapshot {snapshot[:12]} of {workspace}: {problem}"
@@ -58,13 +58,13 @@ def _snapshot(
     workspace: str,
     parent: str,
     name: str,
+    base: str,
 ) -> str:
     """What is wrong with a snapshot, if anything."""
-    packed = store.find(name)
-    if packed is None:
+    if any(store.size(needed) is None for needed in (name, base) if needed):
         return "its manifest is gone"
     try:
-        raw = packs.decompress(packed, LARGEST_MANIFEST)
+        raw = whole(store, name, base)
         if snapshot_id(workspace, parent, raw) != snapshot:
             return "its manifest is not the one that was saved"
         needed = catalog.check(tenant, Manifest.decode(raw))

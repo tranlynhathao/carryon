@@ -1,3 +1,4 @@
+import msgspec
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -25,3 +26,11 @@ def test_a_difference_does_not_apply_to_another_base() -> None:
     delta = between(manifest({b"a": 1}), manifest({b"a": 1, b"b": 1}))
     with pytest.raises(StaleBaseError):
         apply(manifest({b"a": 2}), delta)
+
+
+def test_a_difference_keeps_the_format_of_the_manifest() -> None:
+    old, new = (
+        msgspec.structs.replace(Manifest.decode(manifest(files)), format=3).encode()
+        for files in ({b"a": 1}, {b"a": 2})
+    )
+    assert apply(old, between(old, new)) == new
