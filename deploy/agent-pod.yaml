@@ -35,7 +35,7 @@ spec:
         - { name: run, emptyDir: {} }
       initContainers:
         - name: take # waits for the workspace, then restores it and the conversation
-          image: ghcr.io/tranlynhathao/carryon:0.2.0
+          image: ghcr.io/tranlynhathao/carryon:0.3.0
           args:
             [resume, /work/project, --or-new, --holder, $(POD), --fence-file, /run/carryon/fence]
           env: &carryon
@@ -53,7 +53,7 @@ spec:
             - { name: home, mountPath: /home/agent }
             - { name: run, mountPath: /run/carryon }
         - name: sidecar # saves after every turn and before the pod goes
-          image: ghcr.io/tranlynhathao/carryon:0.2.0
+          image: ghcr.io/tranlynhathao/carryon:0.3.0
           restartPolicy: Always # starts before the agent and stops after it
           args:
             [sidecar, /work/project, --holder, $(POD), --fence-file, /run/carryon/fence,

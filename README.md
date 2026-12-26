@@ -26,7 +26,7 @@ Above: one run of [this test](bench/RESULTS.md#a-real-agent-with-an-open-model-i
 With the service running, install the client where the agent works and copy two files into its project:
 
 ```sh
-uv tool install "carryon[mcp,native,crypto] @ https://github.com/tranlynhathao/carryon/releases/download/v0.2.0/carryon-0.2.0-py3-none-any.whl"
+uv tool install "carryon[mcp,native,crypto] @ https://github.com/tranlynhathao/carryon/releases/download/v0.3.0/carryon-0.3.0-py3-none-any.whl"
 export CARRYON_KEY=dev-key CARRYON_SERVER=http://localhost:58090
 
 mkdir -p your-project/.claude your-project/.codex ~/.codex
@@ -56,7 +56,7 @@ On Linux, a snapshot can be mounted instead of restored:
 
 ```sh
 sudo apt-get install fuse3     # fusermount3
-uv tool install "carryon[native,crypto] @ https://github.com/tranlynhathao/carryon/releases/download/v0.2.0/carryon-0.2.0-py3-none-any.whl"
+uv tool install "carryon[native,crypto] @ https://github.com/tranlynhathao/carryon/releases/download/v0.3.0/carryon-0.3.0-py3-none-any.whl"
 
 carryon mount @-1 work         # stays until `fusermount3 -u work`; the rest in another terminal
 git -C work -c core.checkStat=minimal -c core.trustctime=false status
