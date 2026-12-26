@@ -1,0 +1,121 @@
+{
+ "keep": "pvc-local",
+ "kubernetes": "v1.37.0",
+ "agent_sandbox": "v1.0.15",
+ "seconds_to_first_start": 9.7,
+ "losses": [
+  {
+   "lost": "pod",
+   "node": "carryon-worker2",
+   "needed": "nothing",
+   "seconds_to_go_on": 1.3,
+   "turns_done_before": 1,
+   "turns_lost": 0,
+   "pieces_of_the_turn_in_progress": 2,
+   "of_them_still_there": 2,
+   "came_back_on": "carryon-worker2"
+  },
+  {
+   "lost": "pod",
+   "node": "carryon-worker2",
+   "needed": "nothing",
+   "seconds_to_go_on": 1.9,
+   "turns_done_before": 2,
+   "turns_lost": 0,
+   "pieces_of_the_turn_in_progress": 6,
+   "of_them_still_there": 6,
+   "came_back_on": "carryon-worker2"
+  },
+  {
+   "lost": "pod",
+   "node": "carryon-worker2",
+   "needed": "nothing",
+   "seconds_to_go_on": 1.9,
+   "turns_done_before": 3,
+   "turns_lost": 0,
+   "pieces_of_the_turn_in_progress": 6,
+   "of_them_still_there": 6,
+   "came_back_on": "carryon-worker2"
+  },
+  {
+   "lost": "pod",
+   "node": "carryon-worker2",
+   "needed": "nothing",
+   "seconds_to_go_on": 1.9,
+   "turns_done_before": 4,
+   "turns_lost": 0,
+   "pieces_of_the_turn_in_progress": 3,
+   "of_them_still_there": 3,
+   "came_back_on": "carryon-worker2"
+  },
+  {
+   "lost": "pod",
+   "node": "carryon-worker2",
+   "needed": "nothing",
+   "seconds_to_go_on": 0.7,
+   "turns_done_before": 5,
+   "turns_lost": 0,
+   "pieces_of_the_turn_in_progress": 4,
+   "of_them_still_there": 4,
+   "came_back_on": "carryon-worker2"
+  },
+  {
+   "lost": "node",
+   "node": "carryon-worker2",
+   "needed": "the node brought back",
+   "seconds_to_go_on": 310.5,
+   "turns_done_before": 6,
+   "turns_lost": 0,
+   "pieces_of_the_turn_in_progress": 4,
+   "of_them_still_there": 5,
+   "came_back_on": "carryon-worker2"
+  },
+  {
+   "lost": "node",
+   "node": "carryon-worker2",
+   "needed": "the node brought back",
+   "seconds_to_go_on": 309.8,
+   "turns_done_before": 7,
+   "turns_lost": 0,
+   "pieces_of_the_turn_in_progress": 5,
+   "of_them_still_there": 5,
+   "came_back_on": "carryon-worker2"
+  },
+  {
+   "lost": "node",
+   "node": "carryon-worker2",
+   "needed": "the node brought back",
+   "seconds_to_go_on": 309.9,
+   "turns_done_before": 8,
+   "turns_lost": 0,
+   "pieces_of_the_turn_in_progress": 6,
+   "of_them_still_there": 6,
+   "came_back_on": "carryon-worker2"
+  },
+  {
+   "lost": "node",
+   "node": "carryon-worker2",
+   "needed": "the node brought back",
+   "seconds_to_go_on": 309.6,
+   "turns_done_before": 9,
+   "turns_lost": 0,
+   "pieces_of_the_turn_in_progress": 2,
+   "of_them_still_there": 2,
+   "came_back_on": "carryon-worker2"
+  },
+  {
+   "lost": "node",
+   "node": "carryon-worker2",
+   "needed": "the node brought back",
+   "seconds_to_go_on": 309.5,
+   "turns_done_before": 10,
+   "turns_lost": 0,
+   "pieces_of_the_turn_in_progress": 1,
+   "of_them_still_there": 1,
+   "came_back_on": "carryon-worker2"
+  }
+ ],
+ "three_turns_back": {
+  "possible": false
+ }
+}

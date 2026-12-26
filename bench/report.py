@@ -5,6 +5,7 @@ python bench/report.py bench/results/mounted-*.json
 python bench/report.py bench/results/handover-*.json
 python bench/report.py bench/results/kubernetes.json
 python bench/report.py bench/results/stored-*.json
+python bench/report.py bench/results/sandbox-*.json
 
 Each file is one run; every number shown is the median of the runs.
 """
@@ -332,11 +333,90 @@ def render_stored(runs: list[dict[str, object]], sources: list[str]) -> str:
     )
 
 
+def render_sandbox(runs: list[dict[str, object]], sources: list[str]) -> str:
+    names = {
+        "carryon": "carryon, no volume",
+        "pvc-local": "volume on the node's disk",
+        "pvc-nfs": "volume over the network (NFS)",
+    }
+    of = {str(run["keep"]): run for run in runs}
+    of = {keep: of[keep] for keep in names}
+
+    def losses(run: dict[str, object], lost: str) -> list[dict[str, object]]:
+        return [loss for loss in run["losses"] if loss["lost"] == lost]  # type: ignore
+
+    def back(run: dict[str, object], lost: str) -> str:
+        helps = {"nothing": 0, "the pod removed by force": 1, "the node brought back": 2}
+        after = [
+            float(loss["seconds_to_go_on"]) - 150 * helps[str(loss["needed"])]
+            for loss in losses(run, lost)
+        ]
+        return f"{statistics.median(after):.0f} s"
+
+    def cut_off(run: dict[str, object], lost: str) -> str:
+        kept = [
+            (int(loss["of_them_still_there"]), int(loss["pieces_of_the_turn_in_progress"]))  # type: ignore
+            for loss in losses(run, lost)
+        ]
+        if all(there >= written for there, written in kept):
+            return "kept"
+        if all(there == 0 for there, _ in kept):
+            return "lost"
+        return f"kept {sum(there >= written for there, written in kept)} of {len(kept)} times"
+
+    def needed(run: dict[str, object]) -> str:
+        found = sorted({str(loss["needed"]) for loss in losses(run, "node")})
+        said = {"the pod removed by force": "the old pod removed by force"}
+        return ", ".join(said.get(each, each) for each in found)
+
+    def earlier(run: dict[str, object]) -> str:
+        back3 = run["three_turns_back"]
+        return f"{back3['seconds']} s" if back3["possible"] else "not kept"  # type: ignore
+
+    rows = [
+        ("first start", lambda r: f"{r['seconds_to_first_start']} s"),
+        ("pod killed: agent working again", lambda r: back(r, "pod")),
+        ("pod killed: files of the turn in progress", lambda r: cut_off(r, "pod")),
+        ("node killed: what somebody had to do", needed),
+        ("node killed: agent working again, after that", lambda r: back(r, "node")),
+        ("node killed: files of the turn in progress", lambda r: cut_off(r, "node")),
+        (
+            "finished turns lost, all ten kills",
+            lambda r: str(sum(int(loss["turns_lost"]) for loss in r["losses"])),
+        ),
+        ("files as they were three turns ago", earlier),
+    ]
+    head = ["", *(names[keep] for keep in of)]
+    lines = [[label, *(str(cell(run)) for run in of.values())] for label, cell in rows]
+    one = of["carryon"]
+    data = ", ".join(f"[{Path(s).stem.removeprefix('sandbox-')}]({s})" for s in sources)
+    return "\n\n".join(
+        [
+            f"`deploy/test/sandbox.py`, kind with Kubernetes {one['kubernetes']} and agent-sandbox "
+            f"{one['agent_sandbox']} on GitHub runners: one `Sandbox` running the stand-in agent "
+            "(a file a turn), its pod killed 5 times and then its node 5 times, always in the "
+            "middle of a turn; medians. The test gives a lost agent 150 s to come back by itself "
+            "before it helps. The NFS server is on the runner, outside the cluster, so no kill "
+            f"touches it. Raw data: {data}.",
+            table(head, lines),
+            "A volume on the network keeps what carryon drops when a node is lost, the files of "
+            "the turn in progress, it needs no service or database, and it keeps the whole disk, "
+            "not only the work folder. A volume on the node's disk keeps everything too, but only "
+            "if that node returns. carryon needs no volume, lets the pod start on any node, and "
+            f"keeps every turn: saving one took {one['seconds_to_save_a_turn']} s. Not measured: "
+            "a cloud block volume, which has to be detached from the lost node before another "
+            "can attach it, and volume snapshots, which can give a volume a history.",
+        ]
+    )
+
+
 def main() -> None:
     sources = [Path(name) for name in sys.argv[1:]]
     runs = [json.loads(source.read_text()) for source in sources]
     here = [source.resolve().relative_to(RESULTS.parent.resolve()).as_posix() for source in sources]
-    if "stored_project" in runs[0]:
+    if "keep" in runs[0]:
+        (start, end), how = ("<!-- sandbox -->", "<!-- /sandbox -->"), render_sandbox
+    elif "stored_project" in runs[0]:
         (start, end), how = ("<!-- stored -->", "<!-- /stored -->"), render_stored
     elif "kills" in runs[0]:
         (start, end), how = ("<!-- kubernetes -->", "<!-- /kubernetes -->"), render_kubernetes
