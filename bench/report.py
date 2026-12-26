@@ -356,7 +356,7 @@ def render_agent(files: list[list[dict[str, object]]], sources: list[str]) -> st
             cells.append(middle([r for r in done if r["how"] == how], "seconds_until_back"))
         lines.append(cells)
     head = ["way of going on", "runs", "job done", "finished turns done again"]
-    head += ["lost turn done again after, pod killed", "node killed"]
+    head += ["turn 3 done again: pod killed", "node killed"]
     ready = {how: middle([r for r in runs if r["how"] == how], "seconds_to_ready")
              for how in ("pod", "node")}  # fmt: skip
     a_turn = {

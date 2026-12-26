@@ -3,7 +3,7 @@ name: agent
 # A real agent with an open model, its pod or node killed mid-turn. No key, no account.
 on:
   push:
-    branches: [real-agent]
+    branches: [main]
     paths: ["deploy/test/**", "deploy/agent-pod.yaml", ".github/workflows/agent.yml"]
   workflow_dispatch:
 

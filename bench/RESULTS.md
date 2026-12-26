@@ -17,6 +17,25 @@
 
 <!-- /handover -->
 
+## A real agent with an open model, its machine lost
+
+<!-- agent -->
+
+`deploy/test/agent_chaos.py` on kind clusters on GitHub runners: Codex CLI 0.180.0 (Apache-2.0) in the pod of `deploy/agent-pod.yaml`, asking Qwen3.5 4B (Apache-2.0, Q4_K_M) served by llama.cpp on the runner's 4 processors. No key and no account. The job: four files, a turn each, from a plan of names and numbers that is said once in the first message and drawn anew for each run. While the third turn is running, the pod is force-deleted or its node's container is killed. Done means that all four functions return what the plan asked. Raw data: [pod](results/agent-pod.json), [node](results/agent-node.json).
+
+| way of going on | runs | job done | finished turns done again | turn 3 done again: pod killed | node killed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| carryon: files and conversation | 10 | 10 | 0 | 16 s | 74 s |
+| carryon, files only | 10 | 0 | 0 | — | — |
+| files only, the plan said again | 10 | 9 | 0 | 43 s | 106 s |
+| nothing kept: the job from the start | 10 | 10 | 2 | 40 s | 100 s |
+
+A new pod is ready 3 s after a pod is killed and 59 s after a node (medians). The ways take turns on one cluster, the two kinds of loss on two runners, where a turn takes 13 s and 14 s. The jobs not done had 2 to 3 of 4 steps right. 3 turns, in 2 of the runs, never ended by themselves (the model went on calling the shell) and were stopped after 240 s; those runs are judged like the others. The job is built so that the later steps are only in the conversation, so without it they can only be guessed: what the rows show is what has to be kept, said again or done again.
+
+<!-- /agent -->
+
+To repeat it: run the `agent` workflow.
+
 ## A pod or its node lost in the middle of a turn
 
 <!-- kubernetes -->

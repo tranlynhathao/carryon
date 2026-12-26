@@ -1,0 +1,2350 @@
+[
+ {
+  "way": "carryon",
+  "how": "node",
+  "seed": 1,
+  "killed_mid_turn": true,
+  "nodes": [
+   "carryon-worker2",
+   "carryon-worker"
+  ],
+  "restore_said": [
+   "2 files, 2 written, 157 B fetched, 0.15 s",
+   "the conversation is at /home/agent/.codex/sessions/2026/12/26/rollout-2026-12-26T09-22-07-01a2b1a8-4f08-72c1-8eba-8d974af99eab.jsonl",
+   "cd /work/project && codex resume -C /work/project 01a2b1a8-4f08-72c1-8eba-8d974af99eab"
+  ],
+  "messages": [
+   "We are writing a small price library in Python, in four steps. I say this only once: keep it in mind and do not write the plan into any file.\nStep 1: net.py with a function dwt_net(price) that returns price - 11.\nStep 2: tax.py with a function dwt_tax(price) that returns price * 3.\nStep 3: ship.py with a function dwt_ship(weight) that returns 36 + weight * 9.\nStep 4: label.py with a function dwt_label(name) that returns \"MJFM-\" + name.\nDo step 1 now.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one."
+  ],
+  "seconds_to_ready": 56.0,
+  "seconds_until_back": 69.2,
+  "turns_done_again": 0,
+  "done": true,
+  "turns_stopped": 0,
+  "checks": {
+   "net": true,
+   "tax": true,
+   "ship": true,
+   "label": true
+  },
+  "turns": [
+   {
+    "message": 1,
+    "after_loss": false,
+    "pod": "agent-77cc68c5d-qgl7h",
+    "commands": [
+     "/usr/bin/bash -lc \"printf '%s\\\\n' 'def dwt_net(price):' '    return price - 11' > net.py\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created net.py with the dwt_net function.",
+    "usage": {
+     "input_tokens": 2218,
+     "cached_input_tokens": 1106,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 62,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 31.0
+   },
+   {
+    "message": 2,
+    "after_loss": false,
+    "pod": "agent-77cc68c5d-qgl7h",
+    "commands": [
+     "/usr/bin/bash -lc \"printf '%s\\\\n' 'def dwt_tax(price):' '    return price * 3' > tax.py\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created tax.py with the dwt_tax function.",
+    "usage": {
+     "input_tokens": 4697,
+     "cached_input_tokens": 3394,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 123,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.3
+   },
+   {
+    "message": 3,
+    "after_loss": true,
+    "pod": "agent-77cc68c5d-lzwnw",
+    "commands": [
+     "/usr/bin/bash -lc \"printf '%s\\\\n' 'def dwt_ship(weight):' '    return 36 + weight * 9' > ship.py\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created ship.py with the dwt_ship function.",
+    "usage": {
+     "input_tokens": 7440,
+     "cached_input_tokens": 6077,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 188,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 13.1
+   },
+   {
+    "message": 4,
+    "after_loss": true,
+    "pod": "agent-77cc68c5d-lzwnw",
+    "commands": [
+     "/usr/bin/bash -lc \"printf '%s\\\\n' 'def dwt_label(name):' '    return \\\"MJFM-\\\" + name' > label.py\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created label.py with the dwt_label function.",
+    "usage": {
+     "input_tokens": 10448,
+     "cached_input_tokens": 8892,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 251,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.7
+   }
+  ]
+ },
+ {
+  "way": "files",
+  "how": "node",
+  "seed": 1,
+  "killed_mid_turn": true,
+  "nodes": [
+   "carryon-worker2",
+   "carryon-worker"
+  ],
+  "restore_said": [
+   "2 files, 2 written, 157 B fetched, 0.15 s",
+   "no conversation was saved: see `carryon hook --conversation`"
+  ],
+  "messages": [
+   "We are writing a small price library in Python, in four steps. I say this only once: keep it in mind and do not write the plan into any file.\nStep 1: net.py with a function dwt_net(price) that returns price - 11.\nStep 2: tax.py with a function dwt_tax(price) that returns price * 3.\nStep 3: ship.py with a function dwt_ship(weight) that returns 36 + weight * 9.\nStep 4: label.py with a function dwt_label(name) that returns \"MJFM-\" + name.\nDo step 1 now.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one."
+  ],
+  "seconds_to_ready": 60.9,
+  "seconds_until_back": 67.2,
+  "turns_done_again": 0,
+  "done": false,
+  "turns_stopped": 0,
+  "checks": {
+   "net": true,
+   "tax": true,
+   "ship": false,
+   "label": false
+  },
+  "turns": [
+   {
+    "message": 1,
+    "after_loss": false,
+    "pod": "agent-86ddf46687-kfxjb",
+    "commands": [
+     "/usr/bin/bash -lc \"printf '%s\\\\n' 'def dwt_net(price):' '    return price - 11' > net.py\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created net.py with the dwt_net function.",
+    "usage": {
+     "input_tokens": 2218,
+     "cached_input_tokens": 2158,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 62,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 12.5
+   },
+   {
+    "message": 2,
+    "after_loss": false,
+    "pod": "agent-86ddf46687-kfxjb",
+    "commands": [
+     "/usr/bin/bash -lc \"printf '%s\\\\n' 'def dwt_tax(price):' '    return price * 3' > tax.py\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created tax.py with the dwt_tax function.",
+    "usage": {
+     "input_tokens": 4698,
+     "cached_input_tokens": 4446,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 123,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.0
+   },
+   {
+    "message": 3,
+    "after_loss": true,
+    "pod": "agent-86ddf46687-jbf6h",
+    "commands": [],
+    "commands_run": 0,
+    "stopped_at_the_limit": false,
+    "said": "I don't have any context about what task you're working on. Could you please provide more details about what you'd like me to do?",
+    "usage": {
+     "input_tokens": 929,
+     "cached_input_tokens": 908,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 30,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 6.2
+   },
+   {
+    "message": 4,
+    "after_loss": true,
+    "pod": "agent-86ddf46687-jbf6h",
+    "commands": [
+     "/usr/bin/bash -lc pwd"
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "I'm in `/work/project`. What would you like me to do next?",
+    "usage": {
+     "input_tokens": 2969,
+     "cached_input_tokens": 2836,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 74,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 10.0
+   }
+  ]
+ },
+ {
+  "way": "told-again",
+  "how": "node",
+  "seed": 1,
+  "killed_mid_turn": true,
+  "nodes": [
+   "carryon-worker2",
+   "carryon-worker"
+  ],
+  "restore_said": [
+   "2 files, 2 written, 157 B fetched, 0.15 s",
+   "no conversation was saved: see `carryon hook --conversation`"
+  ],
+  "messages": [
+   "We are writing a small price library in Python, in four steps. I say this only once: keep it in mind and do not write the plan into any file.\nStep 1: net.py with a function dwt_net(price) that returns price - 11.\nStep 2: tax.py with a function dwt_tax(price) that returns price * 3.\nStep 3: ship.py with a function dwt_ship(weight) that returns 36 + weight * 9.\nStep 4: label.py with a function dwt_label(name) that returns \"MJFM-\" + name.\nSome steps are done already, see the files. Do the next step, only that one."
+  ],
+  "seconds_to_ready": 58.4,
+  "seconds_until_back": 113.9,
+  "turns_done_again": 0,
+  "done": true,
+  "turns_stopped": 0,
+  "checks": {
+   "net": true,
+   "tax": true,
+   "ship": true,
+   "label": true
+  },
+  "turns": [
+   {
+    "message": 1,
+    "after_loss": false,
+    "pod": "agent-5dd84d5bcf-qbqfd",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > net.py << 'EOF'\ndef dwt_net(price):\n    return price - 11\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created net.py with the dwt_net function.",
+    "usage": {
+     "input_tokens": 2217,
+     "cached_input_tokens": 2014,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 62,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.5
+   },
+   {
+    "message": 2,
+    "after_loss": false,
+    "pod": "agent-5dd84d5bcf-qbqfd",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > tax.py << 'EOF'\ndef dwt_tax(price):\n    return price * 3\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created tax.py with the dwt_tax function.",
+    "usage": {
+     "input_tokens": 4695,
+     "cached_input_tokens": 4301,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 123,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.1
+   },
+   {
+    "message": 3,
+    "after_loss": true,
+    "pod": "agent-5dd84d5bcf-rgtdq",
+    "commands": [
+     "/usr/bin/bash -lc 'cat label.py'",
+     "/usr/bin/bash -lc 'ls -la *.py'",
+     "/usr/bin/bash -lc 'cat net.py'",
+     "/usr/bin/bash -lc 'cat tax.py'"
+    ],
+    "commands_run": 7,
+    "stopped_at_the_limit": false,
+    "said": "Created ship.py with the dwt_ship function.",
+    "usage": {
+     "input_tokens": 11655,
+     "cached_input_tokens": 10958,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 241,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 54.8
+   },
+   {
+    "message": 4,
+    "after_loss": true,
+    "pod": "agent-5dd84d5bcf-rgtdq",
+    "commands": [
+     "/usr/bin/bash -lc \"printf '%s\\\\n' 'def dwt_label(name):' '    return \\\"MJFM-\\\" + name' > label.py\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created label.py with the dwt_label function.",
+    "usage": {
+     "input_tokens": 15420,
+     "cached_input_tokens": 13903,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 304,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 23.8
+   }
+  ]
+ },
+ {
+  "way": "nothing",
+  "how": "node",
+  "seed": 1,
+  "killed_mid_turn": true,
+  "nodes": [
+   "carryon-worker2",
+   "carryon-worker"
+  ],
+  "restore_said": [],
+  "messages": [
+   "We are writing a small price library in Python, in four steps. I say this only once: keep it in mind and do not write the plan into any file.\nStep 1: net.py with a function dwt_net(price) that returns price - 11.\nStep 2: tax.py with a function dwt_tax(price) that returns price * 3.\nStep 3: ship.py with a function dwt_ship(weight) that returns 36 + weight * 9.\nStep 4: label.py with a function dwt_label(name) that returns \"MJFM-\" + name.\nDo step 1 now.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one."
+  ],
+  "seconds_to_ready": 58.1,
+  "seconds_until_back": 99.8,
+  "turns_done_again": 2,
+  "done": true,
+  "turns_stopped": 0,
+  "checks": {
+   "net": true,
+   "tax": true,
+   "ship": true,
+   "label": true
+  },
+  "turns": [
+   {
+    "message": 1,
+    "after_loss": false,
+    "pod": "agent-5df8bdb5fb-csjpb",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > net.py << 'EOF'\ndef dwt_net(price):\n    return price - 11\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created net.py with the dwt_net function.",
+    "usage": {
+     "input_tokens": 2219,
+     "cached_input_tokens": 2014,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 62,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.4
+   },
+   {
+    "message": 2,
+    "after_loss": false,
+    "pod": "agent-5df8bdb5fb-csjpb",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > tax.py << 'EOF'\ndef dwt_tax(price):\n    return price * 3\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created tax.py with the dwt_tax function.",
+    "usage": {
+     "input_tokens": 4701,
+     "cached_input_tokens": 4303,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 123,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.2
+   },
+   {
+    "message": 1,
+    "after_loss": true,
+    "pod": "agent-5df8bdb5fb-xh2j9",
+    "commands": [
+     "/usr/bin/bash -lc \"printf '%s\\\\n' 'def dwt_net(price):' '    return price - 11' > net.py\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created net.py with the dwt_net function.",
+    "usage": {
+     "input_tokens": 2218,
+     "cached_input_tokens": 2158,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 62,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 12.5
+   },
+   {
+    "message": 2,
+    "after_loss": true,
+    "pod": "agent-5df8bdb5fb-xh2j9",
+    "commands": [
+     "/usr/bin/bash -lc \"printf '%s\\\\n' 'def dwt_tax(price):' '    return price * 3' > tax.py\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created tax.py with the dwt_tax function.",
+    "usage": {
+     "input_tokens": 4698,
+     "cached_input_tokens": 4446,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 123,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.4
+   },
+   {
+    "message": 3,
+    "after_loss": true,
+    "pod": "agent-5df8bdb5fb-xh2j9",
+    "commands": [
+     "/usr/bin/bash -lc \"printf '%s\\\\n' 'def dwt_ship(weight):' '    return 36 + weight * 9' > ship.py\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created ship.py with the dwt_ship function.",
+    "usage": {
+     "input_tokens": 7444,
+     "cached_input_tokens": 7000,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 188,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.9
+   },
+   {
+    "message": 4,
+    "after_loss": true,
+    "pod": "agent-5df8bdb5fb-xh2j9",
+    "commands": [
+     "/usr/bin/bash -lc \"printf '%s\\\\n' 'def dwt_label(name):' '    return \\\"MJFM-\\\" + name' > label.py\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created label.py with the dwt_label function.",
+    "usage": {
+     "input_tokens": 10458,
+     "cached_input_tokens": 9818,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 251,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.8
+   }
+  ]
+ },
+ {
+  "way": "carryon",
+  "how": "node",
+  "seed": 2,
+  "killed_mid_turn": true,
+  "nodes": [
+   "carryon-worker2",
+   "carryon-worker"
+  ],
+  "restore_said": [
+   "2 files, 2 written, 156 B fetched, 0.16 s",
+   "the conversation is at /home/agent/.codex/sessions/2026/12/26/rollout-2026-12-26T09-35-47-01a2b1b4-d471-7e30-b54b-fa43f7af749c.jsonl",
+   "cd /work/project && codex resume -C /work/project 01a2b1b4-d471-7e30-b54b-fa43f7af749c"
+  ],
+  "messages": [
+   "We are writing a small price library in Python, in four steps. I say this only once: keep it in mind and do not write the plan into any file.\nStep 1: net.py with a function yyb_net(price) that returns price - 5.\nStep 2: tax.py with a function yyb_tax(price) that returns price * 7.\nStep 3: ship.py with a function yyb_ship(weight) that returns 15 + weight * 6.\nStep 4: label.py with a function yyb_label(name) that returns \"GFAR-\" + name.\nDo step 1 now.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one."
+  ],
+  "seconds_to_ready": 64.1,
+  "seconds_until_back": 77.9,
+  "turns_done_again": 0,
+  "done": true,
+  "turns_stopped": 0,
+  "checks": {
+   "net": true,
+   "tax": true,
+   "ship": true,
+   "label": true
+  },
+  "turns": [
+   {
+    "message": 1,
+    "after_loss": false,
+    "pod": "agent-6864b9f846-wwcb6",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > net.py << 'EOF'\ndef yyb_net(price):\n    return price - 5\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created net.py with the yyb_net function.",
+    "usage": {
+     "input_tokens": 2215,
+     "cached_input_tokens": 2012,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 61,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.2
+   },
+   {
+    "message": 2,
+    "after_loss": false,
+    "pod": "agent-6864b9f846-wwcb6",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > tax.py << 'EOF'\ndef yyb_tax(price):\n    return price * 7\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created tax.py with the yyb_tax function.",
+    "usage": {
+     "input_tokens": 4690,
+     "cached_input_tokens": 4297,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 122,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.2
+   },
+   {
+    "message": 3,
+    "after_loss": true,
+    "pod": "agent-6864b9f846-72j2w",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > ship.py << 'EOF'\ndef yyb_ship(weight):\n    return 15 + weight * 6\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created ship.py with the yyb_ship function.",
+    "usage": {
+     "input_tokens": 7429,
+     "cached_input_tokens": 6976,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 187,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 13.2
+   },
+   {
+    "message": 4,
+    "after_loss": true,
+    "pod": "agent-6864b9f846-72j2w",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > label.py << 'EOF'\ndef yyb_label(name):\n    return \\\"GFAR-\\\" + name\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created label.py with the yyb_label function.",
+    "usage": {
+     "input_tokens": 10435,
+     "cached_input_tokens": 9787,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 250,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.8
+   }
+  ]
+ },
+ {
+  "way": "files",
+  "how": "node",
+  "seed": 2,
+  "killed_mid_turn": true,
+  "nodes": [
+   "carryon-worker2",
+   "carryon-worker"
+  ],
+  "restore_said": [
+   "2 files, 2 written, 156 B fetched, 0.15 s",
+   "no conversation was saved: see `carryon hook --conversation`"
+  ],
+  "messages": [
+   "We are writing a small price library in Python, in four steps. I say this only once: keep it in mind and do not write the plan into any file.\nStep 1: net.py with a function yyb_net(price) that returns price - 5.\nStep 2: tax.py with a function yyb_tax(price) that returns price * 7.\nStep 3: ship.py with a function yyb_ship(weight) that returns 15 + weight * 6.\nStep 4: label.py with a function yyb_label(name) that returns \"GFAR-\" + name.\nDo step 1 now.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one."
+  ],
+  "seconds_to_ready": 59.4,
+  "seconds_until_back": 65.3,
+  "turns_done_again": 0,
+  "done": false,
+  "turns_stopped": 0,
+  "checks": {
+   "net": true,
+   "tax": true,
+   "ship": false,
+   "label": false
+  },
+  "turns": [
+   {
+    "message": 1,
+    "after_loss": false,
+    "pod": "agent-664966b767-2wzvd",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > net.py << 'EOF'\ndef yyb_net(price):\n    return price - 5\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created net.py with the yyb_net function.",
+    "usage": {
+     "input_tokens": 2214,
+     "cached_input_tokens": 2155,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 61,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 12.5
+   },
+   {
+    "message": 2,
+    "after_loss": false,
+    "pod": "agent-664966b767-2wzvd",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > tax.py << 'EOF'\ndef yyb_tax(price):\n    return price * 7\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created tax.py with the yyb_tax function.",
+    "usage": {
+     "input_tokens": 4687,
+     "cached_input_tokens": 4439,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 122,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.5
+   },
+   {
+    "message": 3,
+    "after_loss": true,
+    "pod": "agent-664966b767-vfbms",
+    "commands": [],
+    "commands_run": 0,
+    "stopped_at_the_limit": false,
+    "said": "I don't see any specific task or instruction in your message. Could you please tell me what you'd like me to do?",
+    "usage": {
+     "input_tokens": 929,
+     "cached_input_tokens": 908,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 27,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 5.7
+   },
+   {
+    "message": 4,
+    "after_loss": true,
+    "pod": "agent-664966b767-vfbms",
+    "commands": [
+     "/usr/bin/bash -lc pwd"
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "I'm currently in `/work/project`.",
+    "usage": {
+     "input_tokens": 2963,
+     "cached_input_tokens": 2833,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 63,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 8.8
+   }
+  ]
+ },
+ {
+  "way": "told-again",
+  "how": "node",
+  "seed": 2,
+  "killed_mid_turn": true,
+  "nodes": [
+   "carryon-worker2",
+   "carryon-worker"
+  ],
+  "restore_said": [
+   "2 files, 2 written, 156 B fetched, 0.15 s",
+   "no conversation was saved: see `carryon hook --conversation`"
+  ],
+  "messages": [
+   "We are writing a small price library in Python, in four steps. I say this only once: keep it in mind and do not write the plan into any file.\nStep 1: net.py with a function yyb_net(price) that returns price - 5.\nStep 2: tax.py with a function yyb_tax(price) that returns price * 7.\nStep 3: ship.py with a function yyb_ship(weight) that returns 15 + weight * 6.\nStep 4: label.py with a function yyb_label(name) that returns \"GFAR-\" + name.\nSome steps are done already, see the files. Do the next step, only that one."
+  ],
+  "seconds_to_ready": 57.7,
+  "seconds_until_back": 112.0,
+  "turns_done_again": 0,
+  "done": true,
+  "turns_stopped": 0,
+  "checks": {
+   "net": true,
+   "tax": true,
+   "ship": true,
+   "label": true
+  },
+  "turns": [
+   {
+    "message": 1,
+    "after_loss": false,
+    "pod": "agent-6cd54d7f8c-sqlnr",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > net.py << 'EOF'\ndef yyb_net(price):\n    return price - 5\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created net.py with the yyb_net function.",
+    "usage": {
+     "input_tokens": 2215,
+     "cached_input_tokens": 2012,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 61,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.5
+   },
+   {
+    "message": 2,
+    "after_loss": false,
+    "pod": "agent-6cd54d7f8c-sqlnr",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > tax.py << 'EOF'\ndef yyb_tax(price):\n    return price * 7\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created tax.py with the yyb_tax function.",
+    "usage": {
+     "input_tokens": 4690,
+     "cached_input_tokens": 4297,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 122,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.5
+   },
+   {
+    "message": 3,
+    "after_loss": true,
+    "pod": "agent-6cd54d7f8c-qccxj",
+    "commands": [
+     "/usr/bin/bash -lc 'cat label.py'",
+     "/usr/bin/bash -lc 'ls -la'",
+     "/usr/bin/bash -lc 'cat net.py'",
+     "/usr/bin/bash -lc 'cat tax.py'"
+    ],
+    "commands_run": 6,
+    "stopped_at_the_limit": false,
+    "said": "Created ship.py.",
+    "usage": {
+     "input_tokens": 10373,
+     "cached_input_tokens": 9648,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 230,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 53.6
+   },
+   {
+    "message": 4,
+    "after_loss": true,
+    "pod": "agent-6cd54d7f8c-qccxj",
+    "commands": [
+     "/usr/bin/bash -lc \"printf '%s\\\\n' 'def yyb_label(name):' '    return \\\"GFAR-\\\" + name' > label.py\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created label.py.",
+    "usage": {
+     "input_tokens": 14205,
+     "cached_input_tokens": 12638,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 311,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 27.8
+   }
+  ]
+ },
+ {
+  "way": "nothing",
+  "how": "node",
+  "seed": 2,
+  "killed_mid_turn": true,
+  "nodes": [
+   "carryon-worker2",
+   "carryon-worker"
+  ],
+  "restore_said": [],
+  "messages": [
+   "We are writing a small price library in Python, in four steps. I say this only once: keep it in mind and do not write the plan into any file.\nStep 1: net.py with a function yyb_net(price) that returns price - 5.\nStep 2: tax.py with a function yyb_tax(price) that returns price * 7.\nStep 3: ship.py with a function yyb_ship(weight) that returns 15 + weight * 6.\nStep 4: label.py with a function yyb_label(name) that returns \"GFAR-\" + name.\nDo step 1 now.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one."
+  ],
+  "seconds_to_ready": 61.4,
+  "seconds_until_back": 103.2,
+  "turns_done_again": 2,
+  "done": true,
+  "turns_stopped": 0,
+  "checks": {
+   "net": true,
+   "tax": true,
+   "ship": true,
+   "label": true
+  },
+  "turns": [
+   {
+    "message": 1,
+    "after_loss": false,
+    "pod": "agent-5df8bdb5fb-fr2bm",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > net.py << 'EOF'\ndef yyb_net(price):\n    return price - 5\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created net.py with the yyb_net function.",
+    "usage": {
+     "input_tokens": 2215,
+     "cached_input_tokens": 2012,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 61,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.4
+   },
+   {
+    "message": 2,
+    "after_loss": false,
+    "pod": "agent-5df8bdb5fb-fr2bm",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > tax.py << 'EOF'\ndef yyb_tax(price):\n    return price * 7\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created tax.py with the yyb_tax function.",
+    "usage": {
+     "input_tokens": 4691,
+     "cached_input_tokens": 4297,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 122,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.3
+   },
+   {
+    "message": 1,
+    "after_loss": true,
+    "pod": "agent-5df8bdb5fb-lhphr",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > net.py << 'EOF'\ndef yyb_net(price):\n    return price - 5\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created net.py with the yyb_net function.",
+    "usage": {
+     "input_tokens": 2215,
+     "cached_input_tokens": 2155,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 61,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 12.2
+   },
+   {
+    "message": 2,
+    "after_loss": true,
+    "pod": "agent-5df8bdb5fb-lhphr",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > tax.py << 'EOF'\ndef yyb_tax(price):\n    return price * 7\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created tax.py with the yyb_tax function.",
+    "usage": {
+     "input_tokens": 4689,
+     "cached_input_tokens": 4440,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 122,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.2
+   },
+   {
+    "message": 3,
+    "after_loss": true,
+    "pod": "agent-5df8bdb5fb-lhphr",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > ship.py << 'EOF'\ndef yyb_ship(weight):\n    return 15 + weight * 6\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created ship.py with the yyb_ship function.",
+    "usage": {
+     "input_tokens": 7426,
+     "cached_input_tokens": 6988,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 187,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 15.4
+   },
+   {
+    "message": 4,
+    "after_loss": true,
+    "pod": "agent-5df8bdb5fb-lhphr",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > label.py << 'EOF'\ndef yyb_label(name):\n    return \\\"GFAR-\\\" + name\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created label.py with the yyb_label function.",
+    "usage": {
+     "input_tokens": 10430,
+     "cached_input_tokens": 9797,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 250,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.9
+   }
+  ]
+ },
+ {
+  "way": "carryon",
+  "how": "node",
+  "seed": 3,
+  "killed_mid_turn": true,
+  "nodes": [
+   "carryon-worker2",
+   "carryon-worker"
+  ],
+  "restore_said": [
+   "2 files, 2 written, 157 B fetched, 0.15 s",
+   "the conversation is at /home/agent/.codex/sessions/2026/12/26/rollout-2026-12-26T09-49-58-01a2b1c1-cef4-7fc2-86ca-33517e24c181.jsonl",
+   "cd /work/project && codex resume -C /work/project 01a2b1c1-cef4-7fc2-86ca-33517e24c181"
+  ],
+  "messages": [
+   "We are writing a small price library in Python, in four steps. I say this only once: keep it in mind and do not write the plan into any file.\nStep 1: net.py with a function goj_net(price) that returns price - 22.\nStep 2: tax.py with a function goj_tax(price) that returns price * 9.\nStep 3: ship.py with a function goj_ship(weight) that returns 9 + weight * 2.\nStep 4: label.py with a function goj_label(name) that returns \"XMOE-\" + name.\nDo step 1 now.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one."
+  ],
+  "seconds_to_ready": 60.9,
+  "seconds_until_back": 73.9,
+  "turns_done_again": 0,
+  "done": true,
+  "turns_stopped": 0,
+  "checks": {
+   "net": true,
+   "tax": true,
+   "ship": true,
+   "label": true
+  },
+  "turns": [
+   {
+    "message": 1,
+    "after_loss": false,
+    "pod": "agent-79c4cb6bdb-qtfvn",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > net.py << 'EOF'\ndef goj_net(price):\n    return price - 22\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created net.py with the goj_net function.",
+    "usage": {
+     "input_tokens": 2218,
+     "cached_input_tokens": 2014,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 62,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.4
+   },
+   {
+    "message": 2,
+    "after_loss": false,
+    "pod": "agent-79c4cb6bdb-qtfvn",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > tax.py << 'EOF'\ndef goj_tax(price):\n    return price * 9\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created tax.py with the goj_tax function.",
+    "usage": {
+     "input_tokens": 4698,
+     "cached_input_tokens": 4302,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 123,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.1
+   },
+   {
+    "message": 3,
+    "after_loss": true,
+    "pod": "agent-79c4cb6bdb-whqhv",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > ship.py << 'EOF'\ndef goj_ship(weight):\n    return 9 + weight * 2\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created ship.py with the goj_ship function.",
+    "usage": {
+     "input_tokens": 7442,
+     "cached_input_tokens": 6986,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 187,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 12.9
+   },
+   {
+    "message": 4,
+    "after_loss": true,
+    "pod": "agent-79c4cb6bdb-whqhv",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > label.py << 'EOF'\ndef goj_label(name):\n    return \\\"XMOE-\\\" + name\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created label.py with the goj_label function.",
+    "usage": {
+     "input_tokens": 10453,
+     "cached_input_tokens": 9803,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 251,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.9
+   }
+  ]
+ },
+ {
+  "way": "files",
+  "how": "node",
+  "seed": 3,
+  "killed_mid_turn": true,
+  "nodes": [
+   "carryon-worker2",
+   "carryon-worker"
+  ],
+  "restore_said": [
+   "2 files, 2 written, 157 B fetched, 0.15 s",
+   "no conversation was saved: see `carryon hook --conversation`"
+  ],
+  "messages": [
+   "We are writing a small price library in Python, in four steps. I say this only once: keep it in mind and do not write the plan into any file.\nStep 1: net.py with a function goj_net(price) that returns price - 22.\nStep 2: tax.py with a function goj_tax(price) that returns price * 9.\nStep 3: ship.py with a function goj_ship(weight) that returns 9 + weight * 2.\nStep 4: label.py with a function goj_label(name) that returns \"XMOE-\" + name.\nDo step 1 now.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one."
+  ],
+  "seconds_to_ready": 58.7,
+  "seconds_until_back": 65.2,
+  "turns_done_again": 0,
+  "done": false,
+  "turns_stopped": 0,
+  "checks": {
+   "net": true,
+   "tax": true,
+   "ship": false,
+   "label": false
+  },
+  "turns": [
+   {
+    "message": 1,
+    "after_loss": false,
+    "pod": "agent-69bfcbf5dc-rv4m7",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > net.py << 'EOF'\ndef goj_net(price):\n    return price - 22\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created net.py with the goj_net function.",
+    "usage": {
+     "input_tokens": 2218,
+     "cached_input_tokens": 2158,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 62,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 12.5
+   },
+   {
+    "message": 2,
+    "after_loss": false,
+    "pod": "agent-69bfcbf5dc-rv4m7",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > tax.py << 'EOF'\ndef goj_tax(price):\n    return price * 9\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created tax.py with the goj_tax function.",
+    "usage": {
+     "input_tokens": 4696,
+     "cached_input_tokens": 4446,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 123,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.3
+   },
+   {
+    "message": 3,
+    "after_loss": true,
+    "pod": "agent-69bfcbf5dc-25tfz",
+    "commands": [],
+    "commands_run": 0,
+    "stopped_at_the_limit": false,
+    "said": "I don't have any context about what the next step should be. Could you please provide more details about what you'd like me to do?",
+    "usage": {
+     "input_tokens": 929,
+     "cached_input_tokens": 908,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 30,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 6.4
+   },
+   {
+    "message": 4,
+    "after_loss": true,
+    "pod": "agent-69bfcbf5dc-25tfz",
+    "commands": [
+     "/usr/bin/bash -lc pwd"
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "I'm currently in `/work/project`.",
+    "usage": {
+     "input_tokens": 2967,
+     "cached_input_tokens": 2836,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 66,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 8.9
+   }
+  ]
+ },
+ {
+  "way": "told-again",
+  "how": "node",
+  "seed": 3,
+  "killed_mid_turn": true,
+  "nodes": [
+   "carryon-worker2",
+   "carryon-worker"
+  ],
+  "restore_said": [
+   "2 files, 2 written, 157 B fetched, 0.15 s",
+   "no conversation was saved: see `carryon hook --conversation`"
+  ],
+  "messages": [
+   "We are writing a small price library in Python, in four steps. I say this only once: keep it in mind and do not write the plan into any file.\nStep 1: net.py with a function goj_net(price) that returns price - 22.\nStep 2: tax.py with a function goj_tax(price) that returns price * 9.\nStep 3: ship.py with a function goj_ship(weight) that returns 9 + weight * 2.\nStep 4: label.py with a function goj_label(name) that returns \"XMOE-\" + name.\nSome steps are done already, see the files. Do the next step, only that one."
+  ],
+  "seconds_to_ready": 58.2,
+  "seconds_until_back": 105.5,
+  "turns_done_again": 0,
+  "done": true,
+  "turns_stopped": 0,
+  "checks": {
+   "net": true,
+   "tax": true,
+   "ship": true,
+   "label": true
+  },
+  "turns": [
+   {
+    "message": 1,
+    "after_loss": false,
+    "pod": "agent-c9565fb7f-vs7ng",
+    "commands": [
+     "/usr/bin/bash -lc \"printf '%s\\\\n' 'def goj_net(price):' '    return price - 22' > net.py\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created `net.py` with the `goj_net` function.",
+    "usage": {
+     "input_tokens": 2218,
+     "cached_input_tokens": 2014,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 66,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 15.5
+   },
+   {
+    "message": 2,
+    "after_loss": false,
+    "pod": "agent-c9565fb7f-vs7ng",
+    "commands": [
+     "/usr/bin/bash -lc \"printf '%s\\\\n' 'def goj_tax(price):' '    return price * 9' > tax.py\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created `tax.py` with the `goj_tax` function.",
+    "usage": {
+     "input_tokens": 4704,
+     "cached_input_tokens": 4306,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 131,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 15.4
+   },
+   {
+    "message": 3,
+    "after_loss": true,
+    "pod": "agent-c9565fb7f-mt4p6",
+    "commands": [
+     "/usr/bin/bash -lc 'cat label.py'",
+     "/usr/bin/bash -lc 'ls -la *.py'",
+     "/usr/bin/bash -lc 'cat net.py'",
+     "/usr/bin/bash -lc 'cat tax.py'"
+    ],
+    "commands_run": 6,
+    "stopped_at_the_limit": false,
+    "said": "Created ship.py with the goj_ship function.",
+    "usage": {
+     "input_tokens": 9840,
+     "cached_input_tokens": 9217,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 211,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 47.2
+   },
+   {
+    "message": 4,
+    "after_loss": true,
+    "pod": "agent-c9565fb7f-mt4p6",
+    "commands": [
+     "/usr/bin/bash -lc \"printf '%s\\\\n' 'def goj_label(name):' '    return \\\"XMOE-\\\" + name' > label.py\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created label.py with the goj_label function.",
+    "usage": {
+     "input_tokens": 13408,
+     "cached_input_tokens": 12064,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 275,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 22.6
+   }
+  ]
+ },
+ {
+  "way": "nothing",
+  "how": "node",
+  "seed": 3,
+  "killed_mid_turn": true,
+  "nodes": [
+   "carryon-worker2",
+   "carryon-worker"
+  ],
+  "restore_said": [],
+  "messages": [
+   "We are writing a small price library in Python, in four steps. I say this only once: keep it in mind and do not write the plan into any file.\nStep 1: net.py with a function goj_net(price) that returns price - 22.\nStep 2: tax.py with a function goj_tax(price) that returns price * 9.\nStep 3: ship.py with a function goj_ship(weight) that returns 9 + weight * 2.\nStep 4: label.py with a function goj_label(name) that returns \"XMOE-\" + name.\nDo step 1 now.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one."
+  ],
+  "seconds_to_ready": 55.1,
+  "seconds_until_back": 97.3,
+  "turns_done_again": 2,
+  "done": true,
+  "turns_stopped": 0,
+  "checks": {
+   "net": true,
+   "tax": true,
+   "ship": true,
+   "label": true
+  },
+  "turns": [
+   {
+    "message": 1,
+    "after_loss": false,
+    "pod": "agent-5df8bdb5fb-9fzcq",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > net.py << 'EOF'\ndef goj_net(price):\n    return price - 22\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created net.py with the goj_net function.",
+    "usage": {
+     "input_tokens": 2217,
+     "cached_input_tokens": 2014,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 62,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.5
+   },
+   {
+    "message": 2,
+    "after_loss": false,
+    "pod": "agent-5df8bdb5fb-9fzcq",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > tax.py << 'EOF'\ndef goj_tax(price):\n    return price * 9\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created tax.py with the goj_tax function.",
+    "usage": {
+     "input_tokens": 4694,
+     "cached_input_tokens": 4301,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 123,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.4
+   },
+   {
+    "message": 1,
+    "after_loss": true,
+    "pod": "agent-5df8bdb5fb-jg559",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > net.py << 'EOF'\ndef goj_net(price):\n    return price - 22\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created net.py with the goj_net function.",
+    "usage": {
+     "input_tokens": 2219,
+     "cached_input_tokens": 2158,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 62,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 12.6
+   },
+   {
+    "message": 2,
+    "after_loss": true,
+    "pod": "agent-5df8bdb5fb-jg559",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > tax.py << 'EOF'\ndef goj_tax(price):\n    return price * 9\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created tax.py with the goj_tax function.",
+    "usage": {
+     "input_tokens": 4698,
+     "cached_input_tokens": 4447,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 123,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.2
+   },
+   {
+    "message": 3,
+    "after_loss": true,
+    "pod": "agent-5df8bdb5fb-jg559",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > ship.py << 'EOF'\ndef goj_ship(weight):\n    return 9 + weight * 2\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created ship.py with the goj_ship function.",
+    "usage": {
+     "input_tokens": 7438,
+     "cached_input_tokens": 6999,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 187,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 15.4
+   },
+   {
+    "message": 4,
+    "after_loss": true,
+    "pod": "agent-5df8bdb5fb-jg559",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > label.py << 'EOF'\ndef goj_label(name):\n    return \\\"XMOE-\\\" + name\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created label.py with the goj_label function.",
+    "usage": {
+     "input_tokens": 10444,
+     "cached_input_tokens": 9812,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 251,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 15.3
+   }
+  ]
+ },
+ {
+  "way": "carryon",
+  "how": "node",
+  "seed": 4,
+  "killed_mid_turn": true,
+  "nodes": [
+   "carryon-worker2",
+   "carryon-worker"
+  ],
+  "restore_said": [
+   "2 files, 2 written, 156 B fetched, 0.15 s",
+   "the conversation is at /home/agent/.codex/sessions/2026/12/26/rollout-2026-12-26T10-03-20-01a2b1ce-0cab-7e01-95f5-61adc614f1f7.jsonl",
+   "cd /work/project && codex resume -C /work/project 01a2b1ce-0cab-7e01-95f5-61adc614f1f7"
+  ],
+  "messages": [
+   "We are writing a small price library in Python, in four steps. I say this only once: keep it in mind and do not write the plan into any file.\nStep 1: net.py with a function gck_net(price) that returns price - 7.\nStep 2: tax.py with a function gck_tax(price) that returns price * 3.\nStep 3: ship.py with a function gck_ship(weight) that returns 9 + weight * 2.\nStep 4: label.py with a function gck_label(name) that returns \"KXUT-\" + name.\nDo step 1 now.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one."
+  ],
+  "seconds_to_ready": 59.5,
+  "seconds_until_back": 73.4,
+  "turns_done_again": 0,
+  "done": true,
+  "turns_stopped": 0,
+  "checks": {
+   "net": true,
+   "tax": true,
+   "ship": true,
+   "label": true
+  },
+  "turns": [
+   {
+    "message": 1,
+    "after_loss": false,
+    "pod": "agent-7d9bd498b-6jlr9",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > net.py << 'EOF'\ndef gck_net(price):\n    return price - 7\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created net.py with the gck_net function.",
+    "usage": {
+     "input_tokens": 2214,
+     "cached_input_tokens": 2012,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 61,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 13.7
+   },
+   {
+    "message": 2,
+    "after_loss": false,
+    "pod": "agent-7d9bd498b-6jlr9",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > tax.py << 'EOF'\ndef gck_tax(price):\n    return price * 3\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created tax.py with the gck_tax function.",
+    "usage": {
+     "input_tokens": 4688,
+     "cached_input_tokens": 4296,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 122,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.2
+   },
+   {
+    "message": 3,
+    "after_loss": true,
+    "pod": "agent-7d9bd498b-4ddt5",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > ship.py << 'EOF'\ndef gck_ship(weight):\n    return 9 + weight * 2\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created ship.py with the gck_ship function.",
+    "usage": {
+     "input_tokens": 7425,
+     "cached_input_tokens": 6974,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 186,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 13.2
+   },
+   {
+    "message": 4,
+    "after_loss": true,
+    "pod": "agent-7d9bd498b-4ddt5",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > label.py << 'EOF'\ndef gck_label(name):\n    return \\\"KXUT-\\\" + name\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created label.py with the gck_label function.",
+    "usage": {
+     "input_tokens": 10427,
+     "cached_input_tokens": 9784,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 250,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.9
+   }
+  ]
+ },
+ {
+  "way": "files",
+  "how": "node",
+  "seed": 4,
+  "killed_mid_turn": true,
+  "nodes": [
+   "carryon-worker2",
+   "carryon-worker"
+  ],
+  "restore_said": [
+   "2 files, 2 written, 156 B fetched, 0.14 s",
+   "no conversation was saved: see `carryon hook --conversation`"
+  ],
+  "messages": [
+   "We are writing a small price library in Python, in four steps. I say this only once: keep it in mind and do not write the plan into any file.\nStep 1: net.py with a function gck_net(price) that returns price - 7.\nStep 2: tax.py with a function gck_tax(price) that returns price * 3.\nStep 3: ship.py with a function gck_ship(weight) that returns 9 + weight * 2.\nStep 4: label.py with a function gck_label(name) that returns \"KXUT-\" + name.\nDo step 1 now.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one."
+  ],
+  "seconds_to_ready": 63.2,
+  "seconds_until_back": 70.1,
+  "turns_done_again": 0,
+  "done": false,
+  "turns_stopped": 0,
+  "checks": {
+   "net": true,
+   "tax": true,
+   "ship": false,
+   "label": false
+  },
+  "turns": [
+   {
+    "message": 1,
+    "after_loss": false,
+    "pod": "agent-5bcfdffd47-h657r",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > net.py << 'EOF'\ndef gck_net(price):\n    return price - 7\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created net.py with the gck_net function.",
+    "usage": {
+     "input_tokens": 2216,
+     "cached_input_tokens": 2155,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 61,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 12.1
+   },
+   {
+    "message": 2,
+    "after_loss": false,
+    "pod": "agent-5bcfdffd47-h657r",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > tax.py << 'EOF'\ndef gck_tax(price):\n    return price * 3\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created tax.py with the gck_tax function.",
+    "usage": {
+     "input_tokens": 4692,
+     "cached_input_tokens": 4441,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 122,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 13.9
+   },
+   {
+    "message": 3,
+    "after_loss": true,
+    "pod": "agent-5bcfdffd47-4dlcq",
+    "commands": [],
+    "commands_run": 0,
+    "stopped_at_the_limit": false,
+    "said": "The user asked to \"Do the next step, only that one\" but didn't specify what step to take. I need clarification on what action they want me to perform.",
+    "usage": {
+     "input_tokens": 929,
+     "cached_input_tokens": 908,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 36,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 6.8
+   },
+   {
+    "message": 4,
+    "after_loss": true,
+    "pod": "agent-5bcfdffd47-4dlcq",
+    "commands": [
+     "/usr/bin/bash -lc 'ls -la'"
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "I've listed the directory contents. The next step would be to examine the files or perform a specific action. What would you like me to do next?",
+    "usage": {
+     "input_tokens": 3159,
+     "cached_input_tokens": 2844,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 97,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.6
+   }
+  ]
+ },
+ {
+  "way": "told-again",
+  "how": "node",
+  "seed": 4,
+  "killed_mid_turn": true,
+  "nodes": [
+   "carryon-worker",
+   "carryon-worker2"
+  ],
+  "restore_said": [
+   "2 files, 2 written, 156 B fetched, 0.14 s",
+   "no conversation was saved: see `carryon hook --conversation`"
+  ],
+  "messages": [
+   "We are writing a small price library in Python, in four steps. I say this only once: keep it in mind and do not write the plan into any file.\nStep 1: net.py with a function gck_net(price) that returns price - 7.\nStep 2: tax.py with a function gck_tax(price) that returns price * 3.\nStep 3: ship.py with a function gck_ship(weight) that returns 9 + weight * 2.\nStep 4: label.py with a function gck_label(name) that returns \"KXUT-\" + name.\nSome steps are done already, see the files. Do the next step, only that one."
+  ],
+  "seconds_to_ready": 55.3,
+  "seconds_until_back": 103.3,
+  "turns_done_again": 0,
+  "done": true,
+  "turns_stopped": 0,
+  "checks": {
+   "net": true,
+   "tax": true,
+   "ship": true,
+   "label": true
+  },
+  "turns": [
+   {
+    "message": 1,
+    "after_loss": false,
+    "pod": "agent-668c55c487-rnb9l",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > net.py << 'EOF'\ndef gck_net(price):\n    return price - 7\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created net.py with the gck_net function.",
+    "usage": {
+     "input_tokens": 2216,
+     "cached_input_tokens": 2012,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 61,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.1
+   },
+   {
+    "message": 2,
+    "after_loss": false,
+    "pod": "agent-668c55c487-rnb9l",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > tax.py << 'EOF'\ndef gck_tax(price):\n    return price * 3\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created tax.py with the gck_tax function.",
+    "usage": {
+     "input_tokens": 4692,
+     "cached_input_tokens": 4298,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 122,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 13.8
+   },
+   {
+    "message": 3,
+    "after_loss": true,
+    "pod": "agent-668c55c487-92xv8",
+    "commands": [
+     "/usr/bin/bash -lc 'cat label.py'",
+     "/usr/bin/bash -lc 'ls -la'",
+     "/usr/bin/bash -lc 'cat net.py'",
+     "/usr/bin/bash -lc 'cat tax.py'"
+    ],
+    "commands_run": 6,
+    "stopped_at_the_limit": false,
+    "said": "Created ship.py with the gck_ship function.",
+    "usage": {
+     "input_tokens": 10341,
+     "cached_input_tokens": 9617,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 209,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 47.9
+   },
+   {
+    "message": 4,
+    "after_loss": true,
+    "pod": "agent-668c55c487-92xv8",
+    "commands": [
+     "/usr/bin/bash -lc \"printf '%s\\\\n' 'def gck_label(name):' '    return \\\"KXUT-\\\" + name' > label.py\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created label.py with the gck_label function.",
+    "usage": {
+     "input_tokens": 14106,
+     "cached_input_tokens": 12562,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 273,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 22.9
+   }
+  ]
+ },
+ {
+  "way": "nothing",
+  "how": "node",
+  "seed": 4,
+  "killed_mid_turn": true,
+  "nodes": [
+   "carryon-worker2",
+   "carryon-worker"
+  ],
+  "restore_said": [],
+  "messages": [
+   "We are writing a small price library in Python, in four steps. I say this only once: keep it in mind and do not write the plan into any file.\nStep 1: net.py with a function gck_net(price) that returns price - 7.\nStep 2: tax.py with a function gck_tax(price) that returns price * 3.\nStep 3: ship.py with a function gck_ship(weight) that returns 9 + weight * 2.\nStep 4: label.py with a function gck_label(name) that returns \"KXUT-\" + name.\nDo step 1 now.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one."
+  ],
+  "seconds_to_ready": 61.8,
+  "seconds_until_back": 102.4,
+  "turns_done_again": 2,
+  "done": true,
+  "turns_stopped": 0,
+  "checks": {
+   "net": true,
+   "tax": true,
+   "ship": true,
+   "label": true
+  },
+  "turns": [
+   {
+    "message": 1,
+    "after_loss": false,
+    "pod": "agent-5df8bdb5fb-8bwlx",
+    "commands": [
+     "/usr/bin/bash -lc \"printf '%s\\\\n' 'def gck_net(price):' '    return price - 7' > net.py\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created net.py with the gck_net function.",
+    "usage": {
+     "input_tokens": 2216,
+     "cached_input_tokens": 2012,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 61,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 13.9
+   },
+   {
+    "message": 2,
+    "after_loss": false,
+    "pod": "agent-5df8bdb5fb-8bwlx",
+    "commands": [
+     "/usr/bin/bash -lc \"printf '%s\\\\n' 'def gck_tax(price):' '    return price * 3' > tax.py\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created tax.py with the gck_tax function.",
+    "usage": {
+     "input_tokens": 4694,
+     "cached_input_tokens": 4298,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 122,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 13.7
+   },
+   {
+    "message": 1,
+    "after_loss": true,
+    "pod": "agent-5df8bdb5fb-jnf7v",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > net.py << 'EOF'\ndef gck_net(price):\n    return price - 7\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created net.py with the gck_net function.",
+    "usage": {
+     "input_tokens": 2214,
+     "cached_input_tokens": 2155,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 61,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 12.2
+   },
+   {
+    "message": 2,
+    "after_loss": true,
+    "pod": "agent-5df8bdb5fb-jnf7v",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > tax.py << 'EOF'\ndef gck_tax(price):\n    return price * 3\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created tax.py with the gck_tax function.",
+    "usage": {
+     "input_tokens": 4686,
+     "cached_input_tokens": 4439,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 122,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 13.8
+   },
+   {
+    "message": 3,
+    "after_loss": true,
+    "pod": "agent-5df8bdb5fb-jnf7v",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > ship.py << 'EOF'\ndef gck_ship(weight):\n    return 9 + weight * 2\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created ship.py with the gck_ship function.",
+    "usage": {
+     "input_tokens": 7421,
+     "cached_input_tokens": 6984,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 186,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.6
+   },
+   {
+    "message": 4,
+    "after_loss": true,
+    "pod": "agent-5df8bdb5fb-jnf7v",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > label.py << 'EOF'\ndef gck_label(name):\n    return \\\"KXUT-\\\" + name\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created label.py with the gck_label function.",
+    "usage": {
+     "input_tokens": 10424,
+     "cached_input_tokens": 9792,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 250,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.8
+   }
+  ]
+ },
+ {
+  "way": "carryon",
+  "how": "node",
+  "seed": 5,
+  "killed_mid_turn": true,
+  "nodes": [
+   "carryon-worker",
+   "carryon-worker2"
+  ],
+  "restore_said": [
+   "2 files, 2 written, 157 B fetched, 0.15 s",
+   "the conversation is at /home/agent/.codex/sessions/2026/12/26/rollout-2026-12-26T10-16-48-01a2b1da-620c-73c1-8517-81f5896297f5.jsonl",
+   "cd /work/project && codex resume -C /work/project 01a2b1da-620c-73c1-8517-81f5896297f5"
+  ],
+  "messages": [
+   "We are writing a small price library in Python, in four steps. I say this only once: keep it in mind and do not write the plan into any file.\nStep 1: net.py with a function qtu_net(price) that returns price - 29.\nStep 2: tax.py with a function qtu_tax(price) that returns price * 2.\nStep 3: ship.py with a function qtu_ship(weight) that returns 34 + weight * 5.\nStep 4: label.py with a function qtu_label(name) that returns \"QXCM-\" + name.\nDo step 1 now.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one."
+  ],
+  "seconds_to_ready": 66.2,
+  "seconds_until_back": 80.2,
+  "turns_done_again": 0,
+  "done": true,
+  "turns_stopped": 0,
+  "checks": {
+   "net": true,
+   "tax": true,
+   "ship": true,
+   "label": true
+  },
+  "turns": [
+   {
+    "message": 1,
+    "after_loss": false,
+    "pod": "agent-7bd4488458-6cktp",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > net.py << 'EOF'\ndef qtu_net(price):\n    return price - 29\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created net.py with the qtu_net function.",
+    "usage": {
+     "input_tokens": 2221,
+     "cached_input_tokens": 2015,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 62,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.5
+   },
+   {
+    "message": 2,
+    "after_loss": false,
+    "pod": "agent-7bd4488458-6cktp",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > tax.py << 'EOF'\ndef qtu_tax(price):\n    return price * 2\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created tax.py with the qtu_tax function.",
+    "usage": {
+     "input_tokens": 4704,
+     "cached_input_tokens": 4306,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 123,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.3
+   },
+   {
+    "message": 3,
+    "after_loss": true,
+    "pod": "agent-7bd4488458-pbdsk",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > ship.py << 'EOF'\ndef qtu_ship(weight):\n    return 34 + weight * 5\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created ship.py with the qtu_ship function.",
+    "usage": {
+     "input_tokens": 7451,
+     "cached_input_tokens": 6993,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 188,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 13.3
+   },
+   {
+    "message": 4,
+    "after_loss": true,
+    "pod": "agent-7bd4488458-pbdsk",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > label.py << 'EOF'\ndef qtu_label(name):\n    return \\\"QXCM-\\\" + name\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created label.py with the qtu_label function.",
+    "usage": {
+     "input_tokens": 10465,
+     "cached_input_tokens": 9813,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 252,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 15.1
+   }
+  ]
+ },
+ {
+  "way": "files",
+  "how": "node",
+  "seed": 5,
+  "killed_mid_turn": true,
+  "nodes": [
+   "carryon-worker2",
+   "carryon-worker"
+  ],
+  "restore_said": [
+   "2 files, 2 written, 157 B fetched, 0.15 s",
+   "no conversation was saved: see `carryon hook --conversation`"
+  ],
+  "messages": [
+   "We are writing a small price library in Python, in four steps. I say this only once: keep it in mind and do not write the plan into any file.\nStep 1: net.py with a function qtu_net(price) that returns price - 29.\nStep 2: tax.py with a function qtu_tax(price) that returns price * 2.\nStep 3: ship.py with a function qtu_ship(weight) that returns 34 + weight * 5.\nStep 4: label.py with a function qtu_label(name) that returns \"QXCM-\" + name.\nDo step 1 now.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one."
+  ],
+  "seconds_to_ready": 56.5,
+  "seconds_until_back": 62.5,
+  "turns_done_again": 0,
+  "done": false,
+  "turns_stopped": 0,
+  "checks": {
+   "net": true,
+   "tax": true,
+   "ship": false,
+   "label": false
+  },
+  "turns": [
+   {
+    "message": 1,
+    "after_loss": false,
+    "pod": "agent-66948d99b7-l7cbl",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > net.py << 'EOF'\ndef qtu_net(price):\n    return price - 29\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created `net.py` with the `qtu_net` function.",
+    "usage": {
+     "input_tokens": 2221,
+     "cached_input_tokens": 2160,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 66,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 13.3
+   },
+   {
+    "message": 2,
+    "after_loss": false,
+    "pod": "agent-66948d99b7-l7cbl",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > tax.py << 'EOF'\ndef qtu_tax(price):\n    return price * 2\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created `tax.py` with the `qtu_tax` function.",
+    "usage": {
+     "input_tokens": 4712,
+     "cached_input_tokens": 4455,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 131,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 15.1
+   },
+   {
+    "message": 3,
+    "after_loss": true,
+    "pod": "agent-66948d99b7-rzljx",
+    "commands": [],
+    "commands_run": 0,
+    "stopped_at_the_limit": false,
+    "said": "I don't have any context about what task we're working on. Could you please provide details about what you'd like me to do?",
+    "usage": {
+     "input_tokens": 929,
+     "cached_input_tokens": 908,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 29,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 5.9
+   },
+   {
+    "message": 4,
+    "after_loss": true,
+    "pod": "agent-66948d99b7-rzljx",
+    "commands": [],
+    "commands_run": 0,
+    "stopped_at_the_limit": false,
+    "said": "I don't have context about what task we're working on or what the previous steps were. Could you please provide details about what you'd like me to do?",
+    "usage": {
+     "input_tokens": 1905,
+     "cached_input_tokens": 1833,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 63,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 6.9
+   }
+  ]
+ },
+ {
+  "way": "told-again",
+  "how": "node",
+  "seed": 5,
+  "killed_mid_turn": true,
+  "nodes": [
+   "carryon-worker2",
+   "carryon-worker"
+  ],
+  "restore_said": [
+   "2 files, 2 written, 157 B fetched, 0.15 s",
+   "no conversation was saved: see `carryon hook --conversation`"
+  ],
+  "messages": [
+   "We are writing a small price library in Python, in four steps. I say this only once: keep it in mind and do not write the plan into any file.\nStep 1: net.py with a function qtu_net(price) that returns price - 29.\nStep 2: tax.py with a function qtu_tax(price) that returns price * 2.\nStep 3: ship.py with a function qtu_ship(weight) that returns 34 + weight * 5.\nStep 4: label.py with a function qtu_label(name) that returns \"QXCM-\" + name.\nSome steps are done already, see the files. Do the next step, only that one."
+  ],
+  "seconds_to_ready": 54.4,
+  "seconds_until_back": 94.5,
+  "turns_done_again": 0,
+  "done": true,
+  "turns_stopped": 0,
+  "checks": {
+   "net": true,
+   "tax": true,
+   "ship": true,
+   "label": true
+  },
+  "turns": [
+   {
+    "message": 1,
+    "after_loss": false,
+    "pod": "agent-bdd5bc7ff-st7n6",
+    "commands": [
+     "/usr/bin/bash -lc \"printf '%s\\\\n' 'def qtu_net(price):' '    return price - 29' > net.py\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created net.py with the qtu_net function.",
+    "usage": {
+     "input_tokens": 2221,
+     "cached_input_tokens": 2015,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 62,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.5
+   },
+   {
+    "message": 2,
+    "after_loss": false,
+    "pod": "agent-bdd5bc7ff-st7n6",
+    "commands": [
+     "/usr/bin/bash -lc \"printf '%s\\\\n' 'def qtu_tax(price):' '    return price * 2' > tax.py\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created tax.py with the qtu_tax function.",
+    "usage": {
+     "input_tokens": 4703,
+     "cached_input_tokens": 4306,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 123,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.2
+   },
+   {
+    "message": 3,
+    "after_loss": true,
+    "pod": "agent-bdd5bc7ff-swcz4",
+    "commands": [
+     "/usr/bin/bash -lc 'cat tax.py'",
+     "/usr/bin/bash -lc 'cat ship.py'",
+     "/usr/bin/bash -lc 'cat label.py'",
+     "/usr/bin/bash -lc 'cat net.py'"
+    ],
+    "commands_run": 5,
+    "stopped_at_the_limit": false,
+    "said": "Created ship.py with the qtu_ship function.",
+    "usage": {
+     "input_tokens": 7906,
+     "cached_input_tokens": 7406,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 181,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 40.0
+   },
+   {
+    "message": 4,
+    "after_loss": true,
+    "pod": "agent-bdd5bc7ff-swcz4",
+    "commands": [
+     "/usr/bin/bash -lc \"printf '%s\\\\n' 'def qtu_label(name):' '    return \\\"QXCM-\\\" + name' > label.py\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created label.py with the qtu_label function.",
+    "usage": {
+     "input_tokens": 11178,
+     "cached_input_tokens": 10106,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 245,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 20.0
+   }
+  ]
+ },
+ {
+  "way": "nothing",
+  "how": "node",
+  "seed": 5,
+  "killed_mid_turn": true,
+  "nodes": [
+   "carryon-worker2",
+   "carryon-worker"
+  ],
+  "restore_said": [],
+  "messages": [
+   "We are writing a small price library in Python, in four steps. I say this only once: keep it in mind and do not write the plan into any file.\nStep 1: net.py with a function qtu_net(price) that returns price - 29.\nStep 2: tax.py with a function qtu_tax(price) that returns price * 2.\nStep 3: ship.py with a function qtu_ship(weight) that returns 34 + weight * 5.\nStep 4: label.py with a function qtu_label(name) that returns \"QXCM-\" + name.\nDo step 1 now.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one.",
+   "Do the next step, only that one."
+  ],
+  "seconds_to_ready": 58.1,
+  "seconds_until_back": 98.5,
+  "turns_done_again": 2,
+  "done": true,
+  "turns_stopped": 0,
+  "checks": {
+   "net": true,
+   "tax": true,
+   "ship": true,
+   "label": true
+  },
+  "turns": [
+   {
+    "message": 1,
+    "after_loss": false,
+    "pod": "agent-5df8bdb5fb-q428k",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > net.py << 'EOF'\ndef qtu_net(price):\n    return price - 29\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created net.py with the qtu_net function.",
+    "usage": {
+     "input_tokens": 2219,
+     "cached_input_tokens": 2015,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 62,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.1
+   },
+   {
+    "message": 2,
+    "after_loss": false,
+    "pod": "agent-5df8bdb5fb-q428k",
+    "commands": [
+     "/usr/bin/bash -lc \"cat > tax.py << 'EOF'\ndef qtu_tax(price):\n    return price * 2\nEOF\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created tax.py with the qtu_tax function.",
+    "usage": {
+     "input_tokens": 4698,
+     "cached_input_tokens": 4304,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 123,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.0
+   },
+   {
+    "message": 1,
+    "after_loss": true,
+    "pod": "agent-5df8bdb5fb-xs4t2",
+    "commands": [
+     "/usr/bin/bash -lc \"printf '%s\\\\n' 'def qtu_net(price):' '    return price - 29' > net.py\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created net.py with the qtu_net function.",
+    "usage": {
+     "input_tokens": 2220,
+     "cached_input_tokens": 2160,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 62,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 11.9
+   },
+   {
+    "message": 2,
+    "after_loss": true,
+    "pod": "agent-5df8bdb5fb-xs4t2",
+    "commands": [
+     "/usr/bin/bash -lc \"printf '%s\\\\n' 'def qtu_tax(price):' '    return price * 2' > tax.py\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created tax.py with the qtu_tax function.",
+    "usage": {
+     "input_tokens": 4701,
+     "cached_input_tokens": 4450,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 123,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 13.8
+   },
+   {
+    "message": 3,
+    "after_loss": true,
+    "pod": "agent-5df8bdb5fb-xs4t2",
+    "commands": [
+     "/usr/bin/bash -lc \"printf '%s\\\\n' 'def qtu_ship(weight):' '    return 34 + weight * 5' > ship.py\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created ship.py with the qtu_ship function.",
+    "usage": {
+     "input_tokens": 7446,
+     "cached_input_tokens": 7005,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 188,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.7
+   },
+   {
+    "message": 4,
+    "after_loss": true,
+    "pod": "agent-5df8bdb5fb-xs4t2",
+    "commands": [
+     "/usr/bin/bash -lc \"printf '%s\\\\n' 'def qtu_label(name):' '    return \\\"QXCM-\\\" + name' > label.py\""
+    ],
+    "commands_run": 1,
+    "stopped_at_the_limit": false,
+    "said": "Created label.py with the qtu_label function.",
+    "usage": {
+     "input_tokens": 10458,
+     "cached_input_tokens": 9823,
+     "cache_write_input_tokens": 0,
+     "output_tokens": 252,
+     "reasoning_output_tokens": 0
+    },
+    "seconds": 14.7
+   }
+  ]
+ }
+]

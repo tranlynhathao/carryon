@@ -6,7 +6,7 @@ carryon is for AI agents whose machine can be lost at any moment: after each tur
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/demo-dark.gif">
-  <img alt="Machine A saves three turns and is lost; machine B restores the folder byte for byte and carries on, its first turn sending 6.4 kB." src="docs/demo-light.gif" width="960">
+  <img alt="Codex does two steps of a job told once; its node is killed; on another node, with files and conversation back, it finishes." src="docs/demo-light.gif" width="960">
 </picture>
 
 ## Try it in a minute
@@ -19,7 +19,7 @@ docker compose up -d --wait   # Postgres and SeaweedFS, on the loopback interfac
 demo/try.sh                   # save, lose the folder, restore it elsewhere, carry on
 ```
 
-[`demo/index.html`](demo/index.html), opened from a clone, shows the same story step by step, and what a mounted folder fetches.
+Above: one run of [this test](bench/RESULTS.md#a-real-agent-with-an-open-model-its-machine-lost). [`demo/index.html`](demo/index.html), from a clone, shows more.
 
 ## With a coding agent
 
@@ -40,7 +40,7 @@ cp examples/codex-hooks.json your-project/.codex/hooks.json
 cat examples/codex-config.toml >> ~/.codex/config.toml
 ```
 
-The hook saves the project after every turn, with the first line of the agent's answer as the note. The agent gets five tools: `log`, `diff`, `save`, `restore` and `fork`. Merge by hand where a file exists already, and add `.carryon*` to `.gitignore`.
+The hook saves the project after every turn, with the first line of the agent's answer as the note. The agent gets five tools: `log`, `diff`, `save`, `restore` and `fork`. Merge existing files by hand; add `.carryon*` to `.gitignore`.
 
 **The conversation comes along** if the hook is `carryon hook --conversation` and `CARRYON_SECRET` holds a key from `carryon keygen`. On the next machine, with the same variables:
 
@@ -48,7 +48,7 @@ The hook saves the project after every turn, with the first line of the agent's 
 carryon resume project        # the newest files; prints `claude --resume …` or `codex resume …`
 ```
 
-It takes the transcript of that one session and nothing else from the agent's folders, and only ever stores it encrypted, since a transcript holds whatever the agent read. In [a real run with each agent](bench/RESULTS.md#going-on-after-the-machine-is-lost), the resumed one finished a half-done job that it was told once; with the files alone it could not.
+It takes the transcript of that one session and nothing else from the agent's folders, and only ever stores it encrypted, since a transcript holds whatever the agent read. In [a real run with each agent](bench/RESULTS.md#going-on-after-the-machine-is-lost), the resumed one finished a half-done job told once; with the files alone it could not.
 
 ## Start before it is all there
 
