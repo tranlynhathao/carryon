@@ -173,6 +173,7 @@ def one_run(way: str, how: str, number: int, seed: int) -> dict[str, object]:
     old, old_node = pod, node
     pod, node = until("a successor", lambda: agent_pod(old))
     ready = round(time.monotonic() - start, 1)
+    taken = kubectl("logs", pod, "-c", "take", check=False) if way != "nothing" else ""
     doomed.kill()
     doomed.communicate()
 
@@ -204,6 +205,9 @@ def one_run(way: str, how: str, number: int, seed: int) -> dict[str, object]:
         "how": how,
         "seed": seed,
         "killed_mid_turn": mid_turn,
+        "nodes": [old_node, node],
+        "restore_said": taken.splitlines(),
+        "messages": job.messages if way != "told-again" else [job.retold],
         "seconds_to_ready": ready,
         "seconds_until_back": again,
         "turns_done_again": sum(
