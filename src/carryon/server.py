@@ -344,7 +344,8 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
         checking = beside.submit(catalog.check, tenant, manifest)
         of = catalog.base_of(tenant, parent) if parent else ""
         smaller = _difference(store, of, raw, len(body)) if of else None
-        catalog.expect(tenant, name, len(smaller or body))
+        # Room for the whole of it, which is what is written if the base goes meanwhile.
+        catalog.expect(tenant, name, len(body))
         for kept, on in [(smaller, of), (body, "")] if smaller else [(body, "")]:
             store.write(name, kept)
             try:
