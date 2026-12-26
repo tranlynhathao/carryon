@@ -1,0 +1,23 @@
+# Codex with a model served by llama.cpp beside the cluster. MODEL_URL is filled in by the test.
+model = "qwen"
+model_provider = "llama"
+model_instructions_file = "/etc/codex-test/instructions.md"
+model_context_window = 16384
+web_search = "disabled"
+approval_policy = "never"
+sandbox_mode = "danger-full-access" # the pod is the sandbox
+project_doc_max_bytes = 0
+
+[features]
+multi_agent = false
+apps = false
+view_image = false
+unified_exec = false
+
+[model_providers.llama]
+name = "llama.cpp"
+base_url = "MODEL_URL"
+wire_api = "responses"
+stream_idle_timeout_ms = 900000
+request_max_retries = 1
+stream_max_retries = 1
