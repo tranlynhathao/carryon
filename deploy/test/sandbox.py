@@ -101,7 +101,15 @@ def manifest(keep: str) -> str:
             claims += "        storageClassName: nfs\n"
         claims += "        accessModes: [ReadWriteOnce]\n"
         claims += "        resources: { requests: { storage: 1Gi } }\n"
-    return head + "      containers:\n" + agents + claims
+    # A new volume belongs to root: without this the folder to work in would too.
+    prepare = (
+        "      initContainers:\n"
+        "        - name: prepare\n"
+        "          image: python:3.13-slim\n"
+        "          command: [mkdir, -p, /work/project]\n"
+        "          volumeMounts: [{ name: work, mountPath: /work }]\n"
+    )
+    return head + prepare + "      containers:\n" + agents + claims
 
 
 def pod() -> dict | None:
