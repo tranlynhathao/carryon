@@ -5,6 +5,7 @@ python bench/report.py bench/results/mounted-*.json
 python bench/report.py bench/results/handover-*.json
 python bench/report.py bench/results/kubernetes.json
 python bench/report.py bench/results/stored-*.json
+python bench/report.py bench/results/agent-*.json
 
 Each file is one run; every number shown is the median of the runs.
 """
@@ -332,11 +333,80 @@ def render_stored(runs: list[dict[str, object]], sources: list[str]) -> str:
     )
 
 
+def render_agent(files: list[list[dict[str, object]]], sources: list[str]) -> str:
+    ways = {
+        "carryon": "carryon: files and conversation",
+        "files": "carryon, files only",
+        "told-again": "files only, the plan said again",
+        "nothing": "nothing kept: the job from the start",
+    }
+    runs = [run for of in files for run in of]
+    data = ", ".join(f"[{Path(s).stem.removeprefix('agent-')}]({s})" for s in sources)
+
+    def middle(of: list[dict[str, object]], field: str) -> str:
+        return f"{statistics.median(float(r[field]) for r in of):.0f} s" if of else "—"
+
+    lines = []
+    for way, label in ways.items():
+        of = [r for r in runs if r["way"] == way]
+        done = [r for r in of if r["done"]]
+        again = statistics.median(float(r["turns_done_again"]) for r in of)
+        cells = [label, str(len(of)), str(len(done)), f"{again:.0f}"]
+        for how in ("pod", "node"):
+            cells.append(middle([r for r in done if r["how"] == how], "seconds_until_back"))
+        lines.append(cells)
+    head = ["way of going on", "runs", "job done", "finished turns done again"]
+    head += ["lost turn done again after, pod killed", "node killed"]
+    ready = {how: middle([r for r in runs if r["how"] == how], "seconds_to_ready")
+             for how in ("pod", "node")}  # fmt: skip
+    a_turn = {
+        how: statistics.median(
+            float(t["seconds"])
+            for r in runs
+            for t in r["turns"]  # type: ignore
+            if r["how"] == how and not t["stopped_at_the_limit"]
+        )
+        for how in ("pod", "node")
+    }
+    stopped = sum(int(r["turns_stopped"]) for r in runs)  # type: ignore
+    hit = sum(1 for r in runs if r["turns_stopped"])
+    steps = [sum(r["checks"].values()) for r in runs if not r["done"]]  # type: ignore
+    missed = (
+        f" The jobs not done had {min(steps)} to {max(steps)} of 4 steps right." if steps else ""
+    )
+    limit = (
+        f" {stopped} turns, in {hit} of the runs, never ended by themselves (the model went on"
+        " calling the shell) and were stopped after 240 s; those runs are judged like the others."
+        if stopped
+        else " No turn had to be stopped."
+    )
+    return "\n\n".join(
+        [
+            "`deploy/test/agent_chaos.py` on kind clusters on GitHub runners: Codex CLI 0.180.0 "
+            "(Apache-2.0) in the pod of `deploy/agent-pod.yaml`, asking Qwen3.5 4B (Apache-2.0, "
+            "Q4_K_M) served by llama.cpp on the runner's 4 processors. No key and no account. The "
+            "job: four files, a turn each, from a plan of names and numbers that is said once in "
+            "the first message and drawn anew for each run. While the third turn is running, the "
+            "pod is force-deleted or its node's container is killed. Done means that all four "
+            f"functions return what the plan asked. Raw data: {data}.",
+            table(head, lines),
+            f"A new pod is ready {ready['pod']} after a pod is killed and {ready['node']} after a "
+            f"node (medians). The ways take turns on one cluster, the two kinds of loss on two "
+            f"runners, where a turn takes {a_turn['pod']:.0f} s and {a_turn['node']:.0f} s."
+            f"{missed}{limit} The job is built so "
+            "that the later steps are only in the conversation, so without it they can only be "
+            "guessed: what the rows show is what has to be kept, said again or done again.",
+        ]
+    )
+
+
 def main() -> None:
     sources = [Path(name) for name in sys.argv[1:]]
     runs = [json.loads(source.read_text()) for source in sources]
     here = [source.resolve().relative_to(RESULTS.parent.resolve()).as_posix() for source in sources]
-    if "stored_project" in runs[0]:
+    if isinstance(runs[0], list):
+        (start, end), how = ("<!-- agent -->", "<!-- /agent -->"), render_agent
+    elif "stored_project" in runs[0]:
         (start, end), how = ("<!-- stored -->", "<!-- /stored -->"), render_stored
     elif "kills" in runs[0]:
         (start, end), how = ("<!-- kubernetes -->", "<!-- /kubernetes -->"), render_kubernetes
