@@ -38,51 +38,51 @@ In the end: all 40 steps and 300 files as written. Of the 2 silent pods that cam
 
 <!-- bench -->
 
-The Linux kernel tree at v6.11 with its `.git`: 85,823 files, 1847 MB. Turns: five files edited, five Python packages installed into the tree, checkout of v6.12, nothing. Measured on a GitHub runner (4 processors, 17 GB, restic 0.17.3, commit `610ab74`). Each number is the median of 3 runs, each on a runner of its own with all tools in one job; raw data of the runs: [1](results/linux-kernel-1.json), [2](results/linux-kernel-2.json), [3](results/linux-kernel-3.json).
+The Linux kernel tree at v6.11 with its `.git`: 85,823 files, 1847 MB. Turns: five files edited, five Python packages installed into the tree, checkout of v6.12, nothing. Measured on a GitHub runner (4 processors, 17 GB, restic 0.17.3, commit `554edfc`). Each number is the median of 3 runs, each on a runner of its own with all tools in one job; raw data of the runs: [1](results/linux-kernel-1.json), [2](results/linux-kernel-2.json), [3](results/linux-kernel-3.json).
 
 **Client to store over the runner's own loopback:**
 
 | save: time, bytes sent | carryon | restic | tar+zstd |
 | --- | ---: | ---: | ---: |
-| first save | 10.5 s, 623 MB | 10.5 s, 677 MB | 5.1 s, 592 MB |
-| 5 files edited | 1.6 s, 27 kB | 2.5 s, 88 kB | 5.4 s, 593 MB |
-| dependencies installed | 2.8 s, 50.6 MB | 3.8 s, 57.3 MB | 5.7 s, 638 MB |
-| branch switched | 3.6 s, 81.8 MB | 4.6 s, 95.4 MB | 5.4 s, 639 MB |
-| nothing changed | 1.2 s, 1 kB | 2.8 s, 13 kB | 5.4 s, 639 MB |
+| first save | 8.5 s, 623 MB | 9.9 s, 681 MB | 5.3 s, 592 MB |
+| 5 files edited | 1.3 s, 27 kB | 2.1 s, 88 kB | 4.3 s, 596 MB |
+| dependencies installed | 2.3 s, 50.6 MB | 3.1 s, 57.1 MB | 4.9 s, 639 MB |
+| branch switched | 2.8 s, 81.8 MB | 3.8 s, 95.3 MB | 4.8 s, 641 MB |
+| nothing changed | 1.1 s, 1 kB | 2.4 s, 13 kB | 4.8 s, 641 MB |
 
 | restore: time | carryon | carryon --in-place | restic | tar+zstd |
 | --- | ---: | ---: | ---: | ---: |
-| over the state before: 5 files edited | 3.1 s | 1.8 s | 4.1 s |  |
-| over the state before: dependencies installed | 4.2 s | 2.4 s | 5.0 s |  |
-| over the state before: branch switched | 5.4 s | 5.2 s | 6.4 s |  |
-| on a machine that has nothing | 7.8 s |  | 9.4 s | 7.6 s |
+| over the state before: 5 files edited | 3.2 s | 1.7 s | 4.2 s |  |
+| over the state before: dependencies installed | 3.7 s | 2.1 s | 5.0 s |  |
+| over the state before: branch switched | 5.1 s | 4.0 s | 5.4 s |  |
+| on a machine that has nothing | 6.4 s |  | 9.3 s | 8.5 s |
 
 **The same over a link limited to 200 Mbit/s with 10 ms round trip:**
 
 | save: time, bytes sent | carryon | restic | tar+zstd |
 | --- | ---: | ---: | ---: |
-| first save | 28.8 s, 627 MB | 29.6 s, 681 MB | 28.1 s, 602 MB |
-| 5 files edited | 1.6 s, 27 kB | 2.8 s, 89 kB | 28.1 s, 603 MB |
-| dependencies installed | 4.0 s, 50.9 MB | 4.2 s, 57.4 MB | 30.4 s, 650 MB |
-| branch switched | 5.1 s, 82.2 MB | 6.5 s, 95.9 MB | 30.5 s, 651 MB |
-| nothing changed | 1.3 s, 1 kB | 3.1 s, 13 kB | 30.6 s, 650 MB |
+| first save | 28.1 s, 627 MB | 29.5 s, 682 MB | 27.7 s, 603 MB |
+| 5 files edited | 1.4 s, 27 kB | 2.3 s, 89 kB | 27.6 s, 603 MB |
+| dependencies installed | 3.6 s, 50.9 MB | 3.7 s, 57.4 MB | 29.9 s, 649 MB |
+| branch switched | 5.1 s, 82.3 MB | 6.1 s, 95.9 MB | 29.9 s, 651 MB |
+| nothing changed | 1.1 s, 1 kB | 2.5 s, 13 kB | 30.0 s, 651 MB |
 
 | restore: time | carryon | carryon --in-place | restic | tar+zstd |
 | --- | ---: | ---: | ---: | ---: |
-| over the state before: 5 files edited | 3.3 s | 1.9 s | 4.3 s |  |
-| over the state before: dependencies installed | 6.3 s | 4.4 s | 7.5 s |  |
-| over the state before: branch switched | 8.2 s | 8.1 s | 10.4 s |  |
-| on a machine that has nothing | 33.5 s |  | 38.9 s | 34.0 s |
+| over the state before: 5 files edited | 3.0 s | 1.8 s | 4.2 s |  |
+| over the state before: dependencies installed | 6.0 s | 4.1 s | 7.4 s |  |
+| over the state before: branch switched | 8.1 s | 7.1 s | 10.1 s |  |
+| on a machine that has nothing | 33.3 s |  | 39.0 s | 33.1 s |
 
 |  | carryon | restic | tar+zstd |
 | --- | ---: | ---: | ---: |
-| stored after the five saves | 754 MB | 826 MB | 3096 MB |
-| client's memory, save: first save | 271 MB | 305 MB | 84 MB |
+| stored after the five saves | 742 MB | 826 MB | 3097 MB |
+| client's memory, save: first save | 271 MB | 308 MB | 84 MB |
 | client's memory, save: 5 files edited | 85 MB | 73 MB | 84 MB |
-| client's memory, save: dependencies installed | 163 MB | 186 MB | 84 MB |
-| client's memory, save: branch switched | 177 MB | 193 MB | 84 MB |
-| client's memory, save: nothing changed | 94 MB | 79 MB | 84 MB |
-| client's memory, any restore | 315 MB | 301 MB | 118 MB |
+| client's memory, save: dependencies installed | 167 MB | 181 MB | 84 MB |
+| client's memory, save: branch switched | 176 MB | 190 MB | 84 MB |
+| client's memory, save: nothing changed | 94 MB | 78 MB | 84 MB |
+| client's memory, any restore | 315 MB | 306 MB | 119 MB |
 
 `restic restore` changes files where they are, and so does `carryon restore --in-place`. Without it carryon builds the new tree beside the folder and swaps the two, so that a restore which is killed leaves the old tree or the new one.
 
