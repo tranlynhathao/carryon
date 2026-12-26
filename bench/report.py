@@ -4,6 +4,7 @@ python bench/report.py bench/results/linux-kernel-*.json
 python bench/report.py bench/results/mounted-*.json
 python bench/report.py bench/results/handover-*.json
 python bench/report.py bench/results/kubernetes.json
+python bench/report.py bench/results/stored-*.json
 
 Each file is one run; every number shown is the median of the runs.
 """
@@ -285,11 +286,46 @@ def render_kubernetes(runs: list[dict[str, object]], sources: list[str]) -> str:
     )
 
 
+def render_stored(runs: list[dict[str, object]], sources: list[str]) -> str:
+    def size(x: dict[str, object], field: str = "held") -> float:
+        return sum(float(v) for v in x[field].values()) / 1e6  # type: ignore[attr-defined]
+
+    lines, more = [], []
+    for run, source in zip(runs, sources, strict=True):
+        of = {
+            (x["code"], x["sealed"], x["turns"]): x
+            for x in run["runs"]  # type: ignore[attr-defined]
+        }
+        cells = [f"[{run['stored_project']}]({source})"]
+        for sealed in (False, True):
+            cells += [f"{size(of[code, sealed, 30]):.1f}" for code in ("before", "after")]
+        kept, fresh = size(of["after", True, 30], "held_after_prune"), size(of["after", True, 4])
+        more.append(100 * (kept / fresh - 1))
+        lines.append([*cells, f"{kept:.1f}", f"{fresh:.1f}"])
+    head = ["project", "before", "after", "encrypted: before", "after"]
+    head += ["encrypted, pruned to 5", "those 5 saved afresh"]
+    commit = next(x["commit"] for x in runs[0]["runs"] if x["code"] == "before")  # type: ignore
+    return "\n\n".join(
+        [
+            "`bench/stored.py` on a GitHub runner: 30 commits of each project saved as 30 turns "
+            "after a first save, without builds. MB of objects and of the database, after "
+            f"`VACUUM FULL`. Before is commit `{commit}`, which kept every manifest whole. "
+            "Pruned: `carryon prune --keep-last 5`, then `carryon gc`.",
+            table(head, lines),
+            f"Pruning leaves {min(more):.0f} to {max(more):.0f} % more than saving those five "
+            "turns alone would have: a pack stays while one of its chunks is needed, and nothing "
+            "repacks.",
+        ]
+    )
+
+
 def main() -> None:
     sources = [Path(name) for name in sys.argv[1:]]
     runs = [json.loads(source.read_text()) for source in sources]
     here = [source.resolve().relative_to(RESULTS.parent.resolve()).as_posix() for source in sources]
-    if "kills" in runs[0]:
+    if "stored_project" in runs[0]:
+        (start, end), how = ("<!-- stored -->", "<!-- /stored -->"), render_stored
+    elif "kills" in runs[0]:
         (start, end), how = ("<!-- kubernetes -->", "<!-- /kubernetes -->"), render_kubernetes
     elif "agent" in runs[0]:
         (start, end), how = ("<!-- handover -->", "<!-- /handover -->"), render_handover

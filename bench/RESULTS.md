@@ -96,46 +96,71 @@ To repeat it: run the `benchmark` workflow, or on Linux with Docker, restic and 
 
 <!-- projects -->
 
-30 first-parent commits up to the tag, replayed as 30 turns after a first save, with the project's build or install after each commit where it has one (django: byte compilation). Over 200 Mbit/s, 10 ms, on a GitHub runner (4 processors, 17 GB, restic 0.17.3, commit `94b23ab`), one run of each. "Stored" counts the objects and, for carryon, what the service's database grew by; `tar | zstd` keeps an archive of every turn. Each name links to its raw data.
+30 first-parent commits up to the tag, replayed as 30 turns after a first save, with the project's build or install after each commit where it has one (django: byte compilation). Over 200 Mbit/s, 10 ms, on a GitHub runner (4 processors, 16 GB, restic 0.17.3, commit `7aa5e71`), one run of each. "Stored" counts the objects and, for carryon, what the service's database grew by; `tar | zstd` keeps an archive of every turn. Each name links to its raw data.
 
 | project | tool | a turn (median) | sent in 30 | stored after | new machine |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [flask](results/project-flask.json) 3.1.0 | carryon | 0.30 s | 1.8 MB | 18.9 MB | 1.0 s |
-| 2,568 files, 33.1 MB | restic | 1.03 s | 2.4 MB | 16.6 MB | 1.8 s |
-|  | tar+zstd | 0.98 s | 349 MB | 359 MB | 0.9 s |
-| [django](results/project-django.json) 5.1.4 | carryon | 0.42 s | 8.0 MB | 50.0 MB | 1.8 s |
-| 7,737 files, 67.2 MB | restic | 1.15 s | 10.5 MB | 45.6 MB | 2.9 s |
-|  | tar+zstd | 1.68 s | 830 MB | 851 MB | 1.6 s |
-| [express](results/project-express.json) v5.0.1 | carryon | 0.39 s | 9.6 MB | 30.1 MB | 1.3 s |
-| 6,738 files, 44.4 MB | restic | 1.11 s | 12.5 MB | 24.0 MB | 2.2 s |
-|  | tar+zstd | 0.94 s | 297 MB | 304 MB | 1.0 s |
-| [axios](results/project-axios.json) v1.7.9 | carryon | 0.85 s | 4.5 MB | 98.5 MB | 4.5 s |
-| 34,715 files, 240 MB | restic | 1.93 s | 8.1 MB | 68.3 MB | 6.2 s |
-|  | tar+zstd | 3.06 s | 1411 MB | 1440 MB | 3.6 s |
-| [ripgrep](results/project-ripgrep.json) 14.1.1 | carryon | 0.47 s | 205 MB | 255 MB | 9.4 s |
-| 1,146 files, 976 MB | restic | 1.07 s | 203 MB | 252 MB | 10.8 s |
-|  | tar+zstd | 7.19 s | 3971 MB | 3947 MB | 10.0 s |
-| [gin](results/project-gin.json) v1.10.0 | carryon | 0.49 s | 84.2 MB | 239 MB | 10.0 s |
-| 14,540 files, 787 MB | restic | 1.24 s | 92.4 MB | 237 MB | 11.4 s |
-|  | tar+zstd | 7.89 s | 5064 MB | 5098 MB | 10.8 s |
-| [fmt](results/project-fmt.json) 11.1.1 | carryon | 0.32 s | 162 MB | 217 MB | 2.7 s |
-| 592 files, 251 MB | restic | 0.95 s | 197 MB | 251 MB | 4.0 s |
-|  | tar+zstd | 3.39 s | 1702 MB | 1731 MB | 3.1 s |
-| [redis](results/project-redis.json) 7.4.1 | carryon | 0.92 s | 326 MB | 392 MB | 3.6 s |
-| 2,254 files, 250 MB | restic | 1.65 s | 390 MB | 453 MB | 5.1 s |
-|  | tar+zstd | 3.96 s | 2229 MB | 2262 MB | 3.8 s |
+| [flask](results/project-flask.json) 3.1.0 | carryon | 0.30 s | 1.8 MB | 15.1 MB | 1.0 s |
+| 2,568 files, 33.1 MB | restic | 0.96 s | 2.4 MB | 16.6 MB | 1.7 s |
+|  | tar+zstd | 0.96 s | 348 MB | 358 MB | 0.8 s |
+| [django](results/project-django.json) 5.1.4 | carryon | 0.56 s | 6.9 MB | 37.7 MB | 2.1 s |
+| 7,737 files, 67.2 MB | restic | 1.44 s | 10.5 MB | 45.6 MB | 3.5 s |
+|  | tar+zstd | 1.87 s | 836 MB | 857 MB | 2.0 s |
+| [express](results/project-express.json) v5.0.1 | carryon | 0.37 s | 9.6 MB | 21.9 MB | 1.2 s |
+| 6,738 files, 44.4 MB | restic | 1.09 s | 12.5 MB | 24.0 MB | 2.2 s |
+|  | tar+zstd | 0.89 s | 298 MB | 305 MB | 0.9 s |
+| [axios](results/project-axios.json) v1.7.9 | carryon | 0.79 s | 4.5 MB | 53.2 MB | 3.1 s |
+| 34,715 files, 239 MB | restic | 1.62 s | 8.1 MB | 64.9 MB | 4.7 s |
+|  | tar+zstd | 2.87 s | 1410 MB | 1438 MB | 2.8 s |
+| [ripgrep](results/project-ripgrep.json) 14.1.1 | carryon | 0.52 s | 204 MB | 254 MB | 9.4 s |
+| 1,146 files, 976 MB | restic | 1.08 s | 205 MB | 256 MB | 10.6 s |
+|  | tar+zstd | 7.30 s | 3979 MB | 3954 MB | 10.4 s |
+| [gin](results/project-gin.json) v1.10.0 | carryon | 0.56 s | 84.3 MB | 224 MB | 9.9 s |
+| 14,539 files, 787 MB | restic | 1.25 s | 91.5 MB | 236 MB | 11.4 s |
+|  | tar+zstd | 8.10 s | 5071 MB | 5105 MB | 10.6 s |
+| [fmt](results/project-fmt.json) 11.1.1 | carryon | 0.33 s | 162 MB | 216 MB | 2.7 s |
+| 592 files, 251 MB | restic | 0.95 s | 196 MB | 249 MB | 4.2 s |
+|  | tar+zstd | 3.39 s | 1701 MB | 1731 MB | 3.2 s |
+| [redis](results/project-redis.json) 7.4.1 | carryon | 0.96 s | 326 MB | 390 MB | 3.7 s |
+| 2,254 files, 250 MB | restic | 1.60 s | 378 MB | 442 MB | 5.0 s |
+|  | tar+zstd | 4.18 s | 2230 MB | 2264 MB | 4.0 s |
 
 <!-- /projects -->
 
 Where carryon does not pay:
 
 - **A small project that is moved once** (flask, express, django, 33 to 67 MB): `tar | zstd` brings it onto a new machine as fast or faster, in one command and with no service. It loses only when the folder is saved again and again, as it then sends 10 to 28 MB a turn.
-- **Storage:** on six of the eight carryon keeps as much as restic or more (axios, with `node_modules`: 99 MB against 68 MB). restic packs its index and trees tighter than carryon keeps manifests and chunk rows.
+- **Time to commit:** the service now spends a moment telling a manifest as what differs from an earlier one; django's commit went from 0.07 to 0.12 s a turn (medians of one run before and one after).
 - **Build folders that are rewritten whole** (ripgrep's `target`): a turn sends more than restic at the median (0.85 MB against 0.34 MB), though the same over 30 turns.
 
 express counts one failed build: one of its commits has a `package.json` that npm cannot parse.
 
+restic encrypts what it stores and carryon in this table does not; what encryption adds is [below](#what-the-store-holds).
+
 To repeat it: run the `projects-benchmark` workflow, or `uv run python bench/projects.py ripgrep --out ripgrep.json`.
+
+### What the store holds
+
+<!-- stored -->
+
+`bench/stored.py` on a GitHub runner: 30 commits of each project saved as 30 turns after a first save, without builds. MB of objects and of the database, after `VACUUM FULL`. Before is commit `fad119f`, which kept every manifest whole. Pruned: `carryon prune --keep-last 5`, then `carryon gc`.
+
+| project | before | after | encrypted: before | after | encrypted, pruned to 5 | those 5 saved afresh |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [axios](results/stored-axios.json) | 8.5 | 8.0 | 8.9 | 8.5 | 7.1 | 6.5 |
+| [django](results/stored-django.json) | 44.6 | 34.8 | 51.1 | 35.9 | 34.0 | 28.9 |
+| [express](results/stored-express.json) | 4.0 | 3.6 | 4.5 | 4.2 | 3.1 | 2.3 |
+| [flask](results/stored-flask.json) | 4.4 | 4.1 | 4.8 | 4.6 | 3.6 | 3.0 |
+| [fmt](results/stored-fmt.json) | 3.0 | 2.8 | 3.2 | 3.2 | 2.2 | 2.1 |
+| [gin](results/stored-gin.json) | 1.6 | 1.4 | 1.8 | 1.7 | 1.1 | 1.0 |
+| [redis](results/stored-redis.json) | 16.8 | 14.6 | 18.6 | 16.1 | 14.0 | 9.8 |
+| [ripgrep](results/stored-ripgrep.json) | 2.9 | 2.5 | 3.1 | 3.0 | 2.3 | 2.0 |
+
+Pruning leaves 4 to 43 % more than saving those five turns alone would have: a pack stays while one of its chunks is needed, and nothing repacks.
+
+<!-- /stored -->
+
+To repeat it: run the `stored` workflow.
 
 ## Starting work: mount against a full restore
 

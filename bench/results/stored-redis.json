@@ -1,0 +1,101 @@
+{
+  "stored_project": "redis",
+  "runs": [
+    {
+      "repository": "https://github.com/redis/redis",
+      "tag": "7.4.1",
+      "turns": 30,
+      "sealed": false,
+      "sent": 13781103,
+      "held": {
+        "packs": 13781103,
+        "manifests": 2430857,
+        "database": 581632
+      },
+      "code": "before",
+      "commit": "fad119f"
+    },
+    {
+      "repository": "https://github.com/redis/redis",
+      "tag": "7.4.1",
+      "turns": 30,
+      "sealed": true,
+      "sent": 13775584,
+      "held": {
+        "packs": 16213929,
+        "manifests": 1729445,
+        "database": 622592
+      },
+      "code": "before",
+      "commit": "fad119f"
+    },
+    {
+      "repository": "https://github.com/redis/redis",
+      "tag": "7.4.1",
+      "turns": 30,
+      "sealed": false,
+      "sent": 13774854,
+      "held": {
+        "packs": 13774854,
+        "manifests": 189155,
+        "database": 598016
+      },
+      "keep": 5,
+      "held_after_prune": {
+        "packs": 13054221,
+        "manifests": 110526,
+        "database": 483328
+      },
+      "code": "after",
+      "commit": "e08c1bb"
+    },
+    {
+      "repository": "https://github.com/redis/redis",
+      "tag": "7.4.1",
+      "turns": 30,
+      "sealed": true,
+      "sent": 13779288,
+      "held": {
+        "packs": 14912186,
+        "manifests": 521382,
+        "database": 679936
+      },
+      "keep": 5,
+      "held_after_prune": {
+        "packs": 13456014,
+        "manifests": 84887,
+        "database": 499712
+      },
+      "code": "after",
+      "commit": "e08c1bb"
+    },
+    {
+      "repository": "https://github.com/redis/redis",
+      "tag": "7.4.1",
+      "turns": 4,
+      "sealed": false,
+      "sent": 8987288,
+      "held": {
+        "packs": 8987288,
+        "manifests": 80514,
+        "database": 450560
+      },
+      "code": "after",
+      "commit": "e08c1bb"
+    },
+    {
+      "repository": "https://github.com/redis/redis",
+      "tag": "7.4.1",
+      "turns": 4,
+      "sealed": true,
+      "sent": 8987558,
+      "held": {
+        "packs": 9271542,
+        "manifests": 74053,
+        "database": 450560
+      },
+      "code": "after",
+      "commit": "e08c1bb"
+    }
+  ]
+}

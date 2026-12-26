@@ -1,0 +1,101 @@
+{
+  "stored_project": "axios",
+  "runs": [
+    {
+      "repository": "https://github.com/axios/axios",
+      "tag": "v1.7.9",
+      "turns": 30,
+      "sealed": false,
+      "sent": 7714447,
+      "held": {
+        "packs": 7714447,
+        "manifests": 502471,
+        "database": 245760
+      },
+      "code": "before",
+      "commit": "fad119f"
+    },
+    {
+      "repository": "https://github.com/axios/axios",
+      "tag": "v1.7.9",
+      "turns": 30,
+      "sealed": true,
+      "sent": 7763314,
+      "held": {
+        "packs": 8272188,
+        "manifests": 326305,
+        "database": 278528
+      },
+      "code": "before",
+      "commit": "fad119f"
+    },
+    {
+      "repository": "https://github.com/axios/axios",
+      "tag": "v1.7.9",
+      "turns": 30,
+      "sealed": false,
+      "sent": 7714893,
+      "held": {
+        "packs": 7714893,
+        "manifests": 48564,
+        "database": 262144
+      },
+      "keep": 5,
+      "held_after_prune": {
+        "packs": 6766084,
+        "manifests": 27231,
+        "database": 155648
+      },
+      "code": "after",
+      "commit": "e08c1bb"
+    },
+    {
+      "repository": "https://github.com/axios/axios",
+      "tag": "v1.7.9",
+      "turns": 30,
+      "sealed": true,
+      "sent": 7763853,
+      "held": {
+        "packs": 8077309,
+        "manifests": 135813,
+        "database": 311296
+      },
+      "keep": 5,
+      "held_after_prune": {
+        "packs": 6909221,
+        "manifests": 37520,
+        "database": 155648
+      },
+      "code": "after",
+      "commit": "e08c1bb"
+    },
+    {
+      "repository": "https://github.com/axios/axios",
+      "tag": "v1.7.9",
+      "turns": 4,
+      "sealed": false,
+      "sent": 6171716,
+      "held": {
+        "packs": 6171716,
+        "manifests": 20859,
+        "database": 180224
+      },
+      "code": "after",
+      "commit": "e08c1bb"
+    },
+    {
+      "repository": "https://github.com/axios/axios",
+      "tag": "v1.7.9",
+      "turns": 4,
+      "sealed": true,
+      "sent": 6171633,
+      "held": {
+        "packs": 6242003,
+        "manifests": 37144,
+        "database": 188416
+      },
+      "code": "after",
+      "commit": "e08c1bb"
+    }
+  ]
+}

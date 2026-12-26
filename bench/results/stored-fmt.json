@@ -1,0 +1,101 @@
+{
+  "stored_project": "fmt",
+  "runs": [
+    {
+      "repository": "https://github.com/fmtlib/fmt",
+      "tag": "11.1.1",
+      "turns": 30,
+      "sealed": false,
+      "sent": 2514132,
+      "held": {
+        "packs": 2514132,
+        "manifests": 269133,
+        "database": 204800
+      },
+      "code": "before",
+      "commit": "fad119f"
+    },
+    {
+      "repository": "https://github.com/fmtlib/fmt",
+      "tag": "11.1.1",
+      "turns": 30,
+      "sealed": true,
+      "sent": 2514880,
+      "held": {
+        "packs": 2791421,
+        "manifests": 174495,
+        "database": 229376
+      },
+      "code": "before",
+      "commit": "fad119f"
+    },
+    {
+      "repository": "https://github.com/fmtlib/fmt",
+      "tag": "11.1.1",
+      "turns": 30,
+      "sealed": false,
+      "sent": 2508472,
+      "held": {
+        "packs": 2508472,
+        "manifests": 29154,
+        "database": 221184
+      },
+      "keep": 5,
+      "held_after_prune": {
+        "packs": 2001385,
+        "manifests": 12773,
+        "database": 114688
+      },
+      "code": "after",
+      "commit": "e08c1bb"
+    },
+    {
+      "repository": "https://github.com/fmtlib/fmt",
+      "tag": "11.1.1",
+      "turns": 30,
+      "sealed": true,
+      "sent": 2516072,
+      "held": {
+        "packs": 2793374,
+        "manifests": 142181,
+        "database": 245760
+      },
+      "keep": 5,
+      "held_after_prune": {
+        "packs": 2054559,
+        "manifests": 29626,
+        "database": 90112
+      },
+      "code": "after",
+      "commit": "e08c1bb"
+    },
+    {
+      "repository": "https://github.com/fmtlib/fmt",
+      "tag": "11.1.1",
+      "turns": 4,
+      "sealed": false,
+      "sent": 1879543,
+      "held": {
+        "packs": 1879543,
+        "manifests": 10307,
+        "database": 147456
+      },
+      "code": "after",
+      "commit": "e08c1bb"
+    },
+    {
+      "repository": "https://github.com/fmtlib/fmt",
+      "tag": "11.1.1",
+      "turns": 4,
+      "sealed": true,
+      "sent": 1879618,
+      "held": {
+        "packs": 1919840,
+        "manifests": 20462,
+        "database": 147456
+      },
+      "code": "after",
+      "commit": "e08c1bb"
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+{
+  "stored_project": "gin",
+  "runs": [
+    {
+      "repository": "https://github.com/gin-gonic/gin",
+      "tag": "v1.10.0",
+      "turns": 30,
+      "sealed": false,
+      "sent": 1107136,
+      "held": {
+        "packs": 1107136,
+        "manifests": 238044,
+        "database": 237568
+      },
+      "code": "before",
+      "commit": "fad119f"
+    },
+    {
+      "repository": "https://github.com/gin-gonic/gin",
+      "tag": "v1.10.0",
+      "turns": 30,
+      "sealed": true,
+      "sent": 1107767,
+      "held": {
+        "packs": 1353193,
+        "manifests": 161405,
+        "database": 253952
+      },
+      "code": "before",
+      "commit": "fad119f"
+    },
+    {
+      "repository": "https://github.com/gin-gonic/gin",
+      "tag": "v1.10.0",
+      "turns": 30,
+      "sealed": false,
+      "sent": 1107076,
+      "held": {
+        "packs": 1107076,
+        "manifests": 35921,
+        "database": 253952
+      },
+      "keep": 5,
+      "held_after_prune": {
+        "packs": 956293,
+        "manifests": 14613,
+        "database": 139264
+      },
+      "code": "after",
+      "commit": "e08c1bb"
+    },
+    {
+      "repository": "https://github.com/gin-gonic/gin",
+      "tag": "v1.10.0",
+      "turns": 30,
+      "sealed": true,
+      "sent": 1106658,
+      "held": {
+        "packs": 1312269,
+        "manifests": 148982,
+        "database": 270336
+      },
+      "keep": 5,
+      "held_after_prune": {
+        "packs": 993804,
+        "manifests": 24460,
+        "database": 122880
+      },
+      "code": "after",
+      "commit": "e08c1bb"
+    },
+    {
+      "repository": "https://github.com/gin-gonic/gin",
+      "tag": "v1.10.0",
+      "turns": 4,
+      "sealed": false,
+      "sent": 768615,
+      "held": {
+        "packs": 768615,
+        "manifests": 10091,
+        "database": 147456
+      },
+      "code": "after",
+      "commit": "e08c1bb"
+    },
+    {
+      "repository": "https://github.com/gin-gonic/gin",
+      "tag": "v1.10.0",
+      "turns": 4,
+      "sealed": true,
+      "sent": 768656,
+      "held": {
+        "packs": 805667,
+        "manifests": 27506,
+        "database": 139264
+      },
+      "code": "after",
+      "commit": "e08c1bb"
+    }
+  ]
+}
