@@ -76,7 +76,7 @@ Files are cut into chunks where their content says so (in Rust, with a Python ve
 ## What it does
 
 - **Turns:** every save has a parent and a note; `log`, `diff`, `restore @3`, and `fork` into workspaces that share their chunks. `carryon prune --keep-last 50 --keep-daily 14` removes older turns, but not those you `carryon pin`; `carryon gc` on the service frees their room.
-- **The same files back:** links, modes, times, empty folders, sparse files and names that are not text, checked by property tests on random trees.
+- **The same files back:** links, modes, times, empty folders, sparse files and names that are not text, property-tested on random trees.
 - **All or nothing:** a restore builds the new tree beside the folder and swaps it in; killed half-way, it leaves the old tree or the new one.
 - **Untrusted workspaces:** a snapshot cannot write outside its folder, sizes are bounded, chunks are checked against their BLAKE3 hash, and nothing is deduplicated between tenants. Each tenant has limits on storage and on requests a second (`CARRYON_QUOTA_BYTES`, `CARRYON_RATE`).
 - **On Kubernetes:** a [chart](deploy/chart) for the service, and a [pod](deploy/agent-pod.yaml) or [agent-sandbox `Sandbox`](deploy/agent-sandbox.yaml) that restores first and saves each turn, leased so that two pods never write one workspace. [Kills mid-turn](bench/RESULTS.md#a-pod-or-its-node-lost-in-the-middle-of-a-turn) cost at most that turn ([against a volume](bench/RESULTS.md#the-same-in-an-agent-sandbox-sandbox-against-a-volume)).
@@ -87,7 +87,7 @@ Files are cut into chunks where their content says so (in Rust, with a Python ve
 
 Against restic 0.17.3, saving and restoring the Linux kernel tree through five turns, medians of three runs:
 
-- **Saves:** every later save is quicker and sends less, with the store close by and over 200 Mbit/s. The first save is level: 28.1 s against 29.5 s over 200 Mbit/s, and with the store close by restic was quicker in two runs of the three.
+- **Saves:** every later save is quicker and sends less, with the store close by and over 200 Mbit/s. The first save is level: 28.1 s against 29.5 s over 200 Mbit/s, and close by restic was quicker in two runs of three.
 - **Restores:** onto an empty machine 6.4 s against 9.3 s (33 s against 39 s over the slow link). Over an earlier state carryon is ahead too: after a branch switch 5.1 s against 5.4 s, and 8.1 s against 10.1 s over the slow link.
 - **Memory:** no later save needs more than 176 MB (restic: 190 MB), but one that changes almost nothing needs 85 to 94 MB against 73 to 78 MB.
 
