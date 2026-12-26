@@ -38,7 +38,7 @@ class Scene:
         self.url, self.tmp = url, tmp_path
         self.secret = os.urandom(32) if sealed else b""
         self.kept = {"stays": os.urandom(200_000), "note": b"text " * 1000}
-        work = work_in(tmp_path / "work", goes=os.urandom(200_000), **self.kept)
+        work = work_in(tmp_path / "work", goes=os.urandom(600_000), **self.kept)
         remote = self.remote()
         first = save(work, remote).snapshot
         (work / "goes").unlink()

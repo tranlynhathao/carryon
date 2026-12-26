@@ -4,6 +4,9 @@ A pack stays as long as one of its chunks is needed, so after old snapshots are 
 what is stored belongs to none. The chunks still needed are moved into new packs, the snapshots
 are told where they are, and the old objects are removed once nobody can still be reading them.
 
+A frame that holds only needed chunks is copied as it is, and so is one that a client encrypted,
+which the service cannot open: of an encrypted pack only whole frames can be left behind.
+
 Saves may run meanwhile, under the rule that garbage collection has: a pack that was uploaded or
 asked about within `older_than` is left alone. Each move is one transaction, so that stopping at
 any point leaves every snapshot whole, and at most an upload that collection removes later.
@@ -16,9 +19,12 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import timedelta
 
+import zstandard
+
 from . import packs
 from .catalog import Catalog
-from .remote import Place
+from .chunks import digest
+from .remote import Pack, Place
 from .server import Store, whole
 from .tree import Manifest
 from .wire import NewPack
@@ -56,42 +62,65 @@ def repack(
     that were replaced stay for `keep`."""
     done = Repacked()
     for tenant, candidates in catalog.repackable(older_than):
-        needs = _needed(catalog, store, tenant, {pack for pack, _, _ in candidates})
+        needs, opaque = _needed(catalog, store, tenant, {pack for pack, _, _ in candidates})
         wanted = set[bytes]().union(*needs.values())
         chosen = []
         for pack, name, size in candidates:
             rows = catalog.chunks_of(tenant, pack)
-            live = [(chunk, place) for chunk, place in rows if chunk in wanted]
-            if _share(rows, wanted, size) < below:
+            if _share(rows, wanted, opaque, size) < below:
+                live = [(chunk, place) for chunk, place in rows if chunk in wanted]
                 weight = sum(place.size for _, place in live)
                 chosen.append(_Old(pack, name, size, live, weight))
         for batch in _batches(chosen):
-            _move(catalog, store, tenant, batch, needs, older_than, keep, done)
+            _move(catalog, store, tenant, batch, needs, opaque, older_than, keep, done)
     return done
 
 
 def _needed(
     catalog: Catalog, store: Store, tenant: int, packs_: set[bytes]
-) -> dict[str, set[bytes]]:
-    """For each snapshot that holds one of the packs, the chunks it names that are in one."""
+) -> tuple[dict[str, set[bytes]], set[bytes]]:
+    """For each snapshot that holds one of the packs, the chunks it names that are in one; and
+    those of all of them that are encrypted."""
     # Each id is kept once, however many manifests name it.
     inside = {chunk: chunk for pack in packs_ for chunk, _ in catalog.chunks_of(tenant, pack)}
-    needs = {}
+    needs, opaque = {}, set[bytes]()
     for snapshot, name, base in catalog.holders(tenant, packs_):
-        files = Manifest.decode(whole(store, name, base)).files()
-        needs[snapshot] = {inside[c] for file in files for c in file.chunks if c in inside}
-    return needs
+        manifest = Manifest.decode(whole(store, name, base))
+        named = set[bytes]()
+        for file in manifest.files():
+            here = [inside[c] for c in file.chunks if c in inside]
+            named.update(here)
+            # Of an encrypted snapshot, all but its head and the parts of its manifest.
+            if manifest.format != 1 and file.path not in (b"head", b"parts"):
+                opaque.update(here)
+        needs[snapshot] = named
+    return needs, opaque
 
 
-def _share(rows: list[tuple[bytes, Place]], wanted: set[bytes], size: int) -> float:
-    """About how much of a pack of `size` bytes holds chunks that are wanted."""
-    frames: dict[tuple[int, int], tuple[int, int]] = {}
-    for chunk, place in rows:
-        live, all_ = frames.get((place.start, place.length), (0, 0))
-        key = (place.start, place.length)
-        frames[key] = (live + place.size * (chunk in wanted), all_ + place.size)
+Frames = dict[tuple[int, int], dict[bytes, Place]]
+
+
+def _frames(rows: list[tuple[bytes, Place]]) -> Frames:
+    """Chunks by the frame they are in, in the order they lie in the pack."""
+    frames: Frames = {}
+    for chunk, place in sorted(rows, key=lambda row: (row[1].start, row[1].offset)):
+        frames.setdefault((place.start, place.length), {})[chunk] = place
+    return frames
+
+
+def _share(
+    rows: list[tuple[bytes, Place]], wanted: set[bytes], opaque: set[bytes], size: int
+) -> float:
+    """About how much of a pack of `size` bytes writing it again would keep."""
+    kept = 0.0
     # A frame nothing points into any more counts for nothing: it is not among these.
-    return sum(length * live / max(all_, 1) for (_, length), (live, all_) in frames.items()) / size
+    for (_, length), chunks in _frames(rows).items():
+        live = sum(place.size for chunk, place in chunks.items() if chunk in wanted)
+        if live and not opaque.isdisjoint(chunks):
+            kept += length
+        else:
+            kept += length * live / max(sum(place.size for place in chunks.values()), 1)
+    return kept / size
 
 
 def _batches(chosen: list[_Old]) -> Iterator[list[_Old]]:
@@ -108,17 +137,37 @@ def _batches(chosen: list[_Old]) -> Iterator[list[_Old]]:
         yield batch
 
 
-def _chunks(store: Store, batch: list[_Old]) -> Iterator[tuple[bytes, bytes]]:
-    """The chunks to move, each checked against its id."""
+def _build(store: Store, batch: list[_Old], opaque: set[bytes]) -> Pack:
+    """One pack of the live chunks of the old ones. Chunks taken out of a frame are checked
+    against their ids; a frame copied whole is what it was."""
+    body = bytearray()
+    places: dict[bytes, Place] = {}
+    loose: list[tuple[bytes, bytes]] = []
     for old in batch:
         if not old.live:
             continue
-        body = memoryview(store.read(old.object))
-        frames: dict[tuple[int, int], dict[bytes, Place]] = {}
-        for chunk, place in sorted(old.live, key=lambda x: (x[1].start, x[1].offset)):
-            frames.setdefault((place.start, place.length), {})[chunk] = place
-        for (start, length), chunks in frames.items():
-            yield from packs.unpack(body[start : start + length], chunks)
+        data = memoryview(store.read(old.object))
+        for (start, length), chunks in _frames(old.live).items():
+            frame = data[start : start + length]
+            if not opaque.isdisjoint(chunks) or zstandard.frame_content_size(frame) == sum(
+                place.size for place in chunks.values()
+            ):
+                for chunk, p in chunks.items():
+                    places[chunk] = Place(b"", len(body), length, p.offset, p.size)
+                body += frame
+            else:  # some of it is dead: the rest is packed afresh
+                loose += packs.unpack(frame, chunks)
+    if loose:
+        packed = packs.build(loose)
+        for chunk, p in packed.places.items():
+            places[chunk] = Place(b"", len(body) + p.start, p.length, p.offset, p.size)
+        body += packed.body
+    name = digest(bytes(body))
+    return Pack(
+        name,
+        bytes(body),
+        {c: Place(name, p.start, p.length, p.offset, p.size) for c, p in places.items()},
+    )
 
 
 def _move(
@@ -127,6 +176,7 @@ def _move(
     tenant: int,
     batch: list[_Old],
     needs: dict[str, set[bytes]],
+    opaque: set[bytes],
     older_than: timedelta,
     keep: timedelta,
     done: Repacked,
@@ -135,7 +185,7 @@ def _move(
     holding: list[str] = []
     if any(old.live for old in batch):
         try:
-            built = packs.build(_chunks(store, batch))
+            built = _build(store, batch, opaque)
         except Exception:  # damaged or gone: `check --data` says which
             log.exception("could not read a pack to write it again")
             done.left += len(batch)
