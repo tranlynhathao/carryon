@@ -38,6 +38,12 @@ jobs:
         run: |
           docker compose up -d --wait
           echo CARRYON_SERVICES=1 >> "$GITHUB_ENV"
+      - if: runner.os == 'Linux' # for tests/test_compat.py, which reads what it saves
+        run: |
+          uv venv .v010
+          release=https://github.com/tranlynhathao/carryon/releases/download/v0.1.0
+          VIRTUAL_ENV=.v010 uv pip install "carryon[server,crypto] @ $release/carryon-0.1.0-py3-none-any.whl"
+          echo "CARRYON_V010=$PWD/.v010/bin" >> "$GITHUB_ENV"
       - run: uv run pytest
       # The commands a reader is told to try.
       - if: runner.os == 'Linux'

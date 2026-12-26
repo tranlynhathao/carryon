@@ -129,7 +129,7 @@ def test_check_finds_what_is_damaged_and_what_is_not_needed(
     assert "its object is gone" in gone
 
     store.write(pack, body)
-    [(_, _, _, _, manifest)] = catalog.every_snapshot()
+    [(_, _, _, _, manifest, _)] = catalog.every_snapshot()
     store.remove([manifest])
     [lost] = check(catalog, store).damaged
     assert "its manifest is gone" in lost
