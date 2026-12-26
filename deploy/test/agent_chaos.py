@@ -84,7 +84,16 @@ def manifest(way: str, workspace: str) -> str:
             for n, p in (("work", "/work"), ("home", "/home/agent"), ("run", "/run/carryon"))
         )
         agents = rest.split("      containers:\n")[1].replace("*volumes", f"[{mounts}]")
-        text = head + "      containers:\n" + agents
+        # As without carryon anywhere: the folder to work in is made by the agent's own user, or
+        # it would belong to root and nothing could be written there.
+        prepare = (
+            "      initContainers:\n"
+            "        - name: prepare\n"
+            "          image: codex-agent:test\n"
+            "          command: [mkdir, -p, /work/project]\n"
+            "          volumeMounts: [{ name: work, mountPath: /work }]\n"
+        )
+        text = head + prepare + "      containers:\n" + agents
     return text
 
 

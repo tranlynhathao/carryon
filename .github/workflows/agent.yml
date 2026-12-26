@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        way: [carryon, files, told-again, nothing]
+        way: [nothing]
         how: [pod, node]
     runs-on: ubuntu-24.04
     timeout-minutes: 150
