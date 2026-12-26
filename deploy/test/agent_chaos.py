@@ -12,6 +12,9 @@ killed while the third is running. Ways of going on:
   told-again   as files, but the message also repeats the whole plan
   nothing      no carryon: the pod starts empty, and the job is given again from the start
 
+A turn that has not ended after TURN_LIMIT seconds is stopped and noted, and the job goes on: it
+is judged, like any other, by what its files do at the end.
+
 Run against the kind cluster of kind.yaml, with the chart installed as `carryon`, the Secret
 `agent`, and the images `carryon:test` and `codex-agent:test`.
 
@@ -32,6 +35,7 @@ from job import Job
 HERE = Path(__file__).parent
 WAYS = ("carryon", "files", "told-again", "nothing")
 LIMIT = 900  # seconds to wait for anything
+TURN_LIMIT = 240  # a turn takes some 15 s; a small model now and then never ends one
 TURN = 2  # counted from 0: the one that is cut off
 
 
@@ -100,7 +104,8 @@ def agent_pod(old: str = "") -> tuple[str, str] | None:
 
 
 def codex(pod: str, message: str, session: str) -> subprocess.Popen[str]:
-    command = ["kubectl", "exec", pod, "-c", "agent", "--", "codex", "exec", "--json"]
+    command = ["kubectl", "exec", pod, "-c", "agent", "--", "timeout", str(TURN_LIMIT)]
+    command += ["codex", "exec", "--json"]
     command += ["--skip-git-repo-check", "--dangerously-bypass-hook-trust"]
     command += ["resume", session, message] if session else [message]
     return subprocess.Popen(
@@ -113,20 +118,23 @@ def codex(pod: str, message: str, session: str) -> subprocess.Popen[str]:
 
 
 def finished(process: subprocess.Popen[str]) -> dict[str, object]:
-    """What a turn that ran to its end said of itself."""
+    """What a turn that ran to its end, or was stopped at the limit, said of itself."""
     out, err = process.communicate(timeout=LIMIT)
     events = [json.loads(line) for line in out.splitlines() if line.startswith("{")]
     items = [e["item"] for e in events if e["type"] == "item.completed"]
     used = [e["usage"] for e in events if e["type"] == "turn.completed"]
-    if process.returncode or not used:
+    stopped = process.returncode == 124
+    if not stopped and (process.returncode or not used):
         errors = [i for i in items if i["type"] == "error"]
         sys.exit(f"the agent failed: {err[-3000:]} {errors[-3:]} {out[-1000:]}")
     said = [i["text"] for i in items if i["type"] == "agent_message"]
     return {
         "session": next(e["thread_id"] for e in events if e["type"] == "thread.started"),
-        "commands": [i["command"] for i in items if i["type"] == "command_execution"],
+        "commands": [i["command"] for i in items if i["type"] == "command_execution"][:4],
+        "commands_run": sum(i["type"] == "command_execution" for i in items),
+        "stopped_at_the_limit": stopped,
         "said": said[-1] if said else "",
-        "usage": used[-1],
+        "usage": used[-1] if used else None,
     }
 
 
@@ -154,8 +162,8 @@ def one_run(way: str, how: str, number: int, seed: int) -> dict[str, object]:
         session = str(said.pop("session"))
         record = {"message": number_ + 1, "after_loss": lost, "pod": pod} | said
         turns.append(record | {"seconds": round(time.monotonic() - start, 1)})
-        if way != "nothing":  # the turn is safe once the sidecar says so
-            due = sum(1 for t in turns if t["pod"] == pod)
+        if way != "nothing" and not said["stopped_at_the_limit"]:  # safe once the sidecar says so
+            due = sum(1 for t in turns if t["pod"] == pod and not t["stopped_at_the_limit"])
             until("the save", lambda: True if saves(pod) >= due else None)
 
     for k in range(TURN):
@@ -163,7 +171,7 @@ def one_run(way: str, how: str, number: int, seed: int) -> dict[str, object]:
 
     # The third turn, cut off somewhere between a fifth and nine tenths of the time the second took.
     doomed = codex(pod, job.messages[TURN], session)
-    time.sleep(draw.uniform(0.2, 0.9) * float(turns[-1]["seconds"]))  # type: ignore[arg-type]
+    time.sleep(draw.uniform(0.2, 0.9) * min(float(turns[-1]["seconds"]), 30))  # type: ignore
     mid_turn = doomed.poll() is None
     start = time.monotonic()
     if how == "pod":
@@ -214,6 +222,7 @@ def one_run(way: str, how: str, number: int, seed: int) -> dict[str, object]:
             1 for t in turns if t["after_loss"] and int(str(t["message"])) <= TURN
         ),
         "done": all(checks.values()),
+        "turns_stopped": sum(bool(t["stopped_at_the_limit"]) for t in turns),
         "checks": checks,
         "turns": turns,
     }
