@@ -1,0 +1,81 @@
+name: stored
+
+# What the store holds after 30 turns of eight projects, by the code before retention and by this.
+on:
+  push:
+    branches: ["**"]
+    paths: ["bench/stored.py", ".github/workflows/stored.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  project:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { project: flask, repository: pallets/flask, tag: "3.1.0" }
+          - { project: django, repository: django/django, tag: "5.1.4" }
+          - { project: express, repository: expressjs/express, tag: v5.0.1 }
+          - { project: axios, repository: axios/axios, tag: v1.7.9 }
+          - { project: ripgrep, repository: BurntSushi/ripgrep, tag: 14.1.1 }
+          - { project: gin, repository: gin-gonic/gin, tag: v1.10.0 }
+          - { project: fmt, repository: fmtlib/fmt, tag: 11.1.1 }
+          - { project: redis, repository: redis/redis, tag: 7.4.1 }
+    env:
+      BEFORE: fad119f
+      DATABASE_URL: postgresql://carryon:carryon-dev@127.0.0.1:55433/sizes
+      S3_ENDPOINT: http://127.0.0.1:58334
+      S3_ACCESS_KEY: carryon-dev
+      S3_SECRET_KEY: carryon-dev-secret
+      CARRYON_SERVER: http://127.0.0.1:58090
+      CARRYON_KEY: bench
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - run: uv sync --locked --all-extras
+      - run: docker compose up -d --wait
+      - name: Measure
+        run: |
+          fresh() {  # an empty database and a service of the code that is checked out
+            kill $(cat serve.pid 2>/dev/null) 2>/dev/null && sleep 1
+            docker compose exec -T postgres dropdb -U carryon --force --if-exists sizes
+            docker compose exec -T postgres createdb -U carryon sizes
+            CARRYON_BOOTSTRAP_KEY=bench nohup .venv/bin/carryon serve --port 58090 > serve.log 2>&1 &
+            echo $! > serve.pid
+            for i in $(seq 60); do curl -sf -m 1 $CARRYON_SERVER/healthz >/dev/null && return; sleep 1; done
+            cat serve.log; exit 1
+          }
+          measure() {  # label, then what stored.py takes
+            label=$1; shift
+            fresh
+            PATH="$PWD/.venv/bin:$PATH" .venv/bin/python bench/stored.py \
+              https://github.com/${{ matrix.repository }} ${{ matrix.tag }} "$@" |
+              jq -c --arg code "$label" --arg commit "$(git rev-parse --short $label)" \
+                '. + {code: (if $code == "HEAD" then "after" else "before" end), commit: $commit}' \
+                | tee -a stored.jsonl
+          }
+          git checkout -q $BEFORE -- src
+          measure $BEFORE
+          measure $BEFORE --sealed
+          git checkout -q HEAD -- src
+          measure HEAD --keep 5
+          measure HEAD --sealed --keep 5
+          measure HEAD --turns 4
+          measure HEAD --turns 4 --sealed
+          jq -s --arg project ${{ matrix.project }} '{stored_project: $project, runs: .}' \
+            stored.jsonl > stored.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stored-${{ matrix.project }}
+          path: stored.json
+      - if: failure()
+        run: tail -50 serve.log

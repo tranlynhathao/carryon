@@ -1,9 +1,9 @@
 """Where the bytes of a store go: the commits of a project saved as turns, and then what the
 objects and the database hold, by kind. No build and no other tool: for finding what to make
 smaller. Needs a running service (CARRYON_SERVER, CARRYON_KEY) and, to read what it stores,
-DATABASE_URL and the S3_* variables it was started with.
+DATABASE_URL and the S3_* variables it was started with, all of them fresh for each run.
 
-    python bench/stored.py https://github.com/django/django 5.1.4
+    python bench/stored.py https://github.com/django/django 5.1.4 [--sealed] [--keep 5]
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import uuid
 from pathlib import Path
@@ -60,37 +61,47 @@ def main() -> None:
     parser.add_argument("tag")
     parser.add_argument("--turns", type=int, default=30)
     parser.add_argument("--sealed", action="store_true", help="encrypt with a key of its own")
+    parser.add_argument("--keep", type=int, help="then prune to this many turns and collect")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as scratch:
         work = Path(scratch) / "work"
-        depth = str(args.turns * 4)
+        depth = "200"
         clone = ["git", "clone", "-q", "--depth", depth, "--branch", args.tag]
         subprocess.run([*clone, args.repository, str(work)], check=True)
         commits = git(work, "rev-list", "--first-parent", "-n", str(args.turns + 1), "HEAD")
         before, rows = objects(), database()
-        remote: Remote = HttpRemote(
+        service = HttpRemote(
             os.environ["CARRYON_SERVER"], os.environ["CARRYON_KEY"], uuid.uuid4().hex
         )
-        if args.sealed:
-            remote = Sealed(remote, os.urandom(32))
+        remote: Remote = Sealed(service, os.urandom(32)) if args.sealed else service
         sent = 0
         for commit in commits.split()[::-1]:
             git(work, "checkout", "-q", "-f", commit)
             sent += save(work, remote).sent
-        after = objects()
-        print(
-            json.dumps(
-                {
-                    "repository": args.repository,
-                    "turns": args.turns,
-                    "sealed": args.sealed,
-                    "sent": sent,
-                    "packs": after["packs"] - before["packs"],
-                    "manifests": after["manifests"] - before["manifests"],
-                    "database": database() - rows,
-                }
-            )
-        )
+
+        def held() -> dict[str, int]:
+            now = objects()
+            return {
+                "packs": now["packs"] - before["packs"],
+                "manifests": now["manifests"] - before["manifests"],
+                "database": database() - rows,
+            }
+
+        record = {
+            "repository": args.repository,
+            "tag": args.tag,
+            "turns": args.turns,
+            "sealed": args.sealed,
+            "sent": sent,
+            "held": held(),
+        }
+        if args.keep:
+            from carryon.retention import prune
+
+            prune(service, remote, args.keep)
+            subprocess.run(["carryon", "gc", "--older-than", "0"], check=True, stdout=sys.stderr)
+            record |= {"keep": args.keep, "held_after_prune": held()}
+        print(json.dumps(record))
 
 
 if __name__ == "__main__":
