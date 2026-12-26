@@ -53,6 +53,29 @@ In the end: all 40 steps and 300 files as written. Of the 2 silent pods that cam
 
 <!-- /kubernetes -->
 
+## The same in an agent-sandbox Sandbox, against a volume
+
+<!-- sandbox -->
+
+`deploy/test/sandbox.py`, kind with Kubernetes v1.37.0 and agent-sandbox v1.0.15 on GitHub runners: one `Sandbox` running the stand-in agent (a file a turn), its pod killed 5 times and then its node 5 times, always in the middle of a turn; medians. The test gives a lost agent 150 s to come back by itself before it helps. The NFS server is on the runner, outside the cluster, so no kill touches it. Raw data: [carryon](results/sandbox-carryon.json), [pvc-local](results/sandbox-pvc-local.json), [pvc-nfs](results/sandbox-pvc-nfs.json).
+
+|  | carryon, no volume | volume on the node's disk | volume over the network (NFS) |
+| --- | ---: | ---: | ---: |
+| first start | 2.6 s | 9.7 s | 3.4 s |
+| pod killed: agent working again | 2 s | 2 s | 2 s |
+| pod killed: files of the turn in progress | kept | kept | kept |
+| node killed: what somebody had to do | the old pod removed by force | the node brought back | the old pod removed by force |
+| node killed: agent working again, after that | 8 s | 10 s | 7 s |
+| node killed: files of the turn in progress | lost | kept | kept |
+| finished turns lost, all ten kills | 0 | 0 | 0 |
+| files as they were three turns ago | 0.59 s | not kept | not kept |
+
+A volume on the network keeps what carryon drops when a node is lost, the files of the turn in progress, it needs no service or database, and it keeps the whole disk, not only the work folder. A volume on the node's disk keeps everything too, but only if that node returns. carryon needs no volume, lets the pod start on any node, and keeps every turn: saving one took 0.16 s. Not measured: a cloud block volume, which has to be detached from the lost node before another can attach it, and volume snapshots, which can give a volume a history.
+
+<!-- /sandbox -->
+
+To repeat it: run the `sandbox` workflow.
+
 ## Saving and restoring, against restic and tar | zstd
 
 <!-- bench -->

@@ -71,15 +71,15 @@ On the Linux kernel tree (85,823 files, 1.8 GB), from asking until `git status` 
 
 ![A save and a restore: the client asks the service which chunks are missing, sends only new packs straight to the object store through signed URLs, then commits the snapshot; a restore builds the new tree beside the folder and swaps it in.](docs/diagrams/architecture.svg)
 
-Files are cut into chunks where their content says so (in Rust, with a Python version that defines the result), each file is read once while new chunks are packed, compressed and uploaded, and a small service keeps snapshots in Postgres. Packs go straight between the client and an S3 store.
+Files are cut into chunks where their content says so (in Rust, with a Python version that defines the result), each file is read once while new chunks are packed, compressed and uploaded, and a small service keeps snapshots in Postgres, packs in an S3 store.
 
 ## What it does
 
 - **Turns:** every save has a parent and a note; `log`, `diff`, `restore @3`, and `fork` into workspaces that share their chunks. `carryon prune --keep-last 50 --keep-daily 14` removes older turns, but not those you `carryon pin`; `carryon gc` on the service frees their room.
-- **The same files back:** links, modes, times, empty folders, sparse files and names that are not text, checked by property tests on random trees.
+- **The same files back:** links, modes, times, empty folders, sparse files and names that are not text, property-tested on random trees.
 - **All or nothing:** a restore builds the new tree beside the folder and swaps it in; killed half-way, it leaves the old tree or the new one.
 - **Untrusted workspaces:** a snapshot cannot write outside its folder, sizes are bounded, chunks are checked against their BLAKE3 hash, and nothing is deduplicated between tenants. Each tenant has limits on storage and on requests a second (`CARRYON_QUOTA_BYTES`, `CARRYON_RATE`).
-- **On Kubernetes:** a [chart](deploy/chart) for the service and a [pod](deploy/agent-pod.yaml) that restores before the agent starts and saves after each turn, under a lease so that two pods never write one workspace. [Pods and nodes killed mid-turn](bench/RESULTS.md#a-pod-or-its-node-lost-in-the-middle-of-a-turn) cost at most the turn in progress.
+- **On Kubernetes:** a [chart](deploy/chart) for the service, and a [pod](deploy/agent-pod.yaml) or [agent-sandbox `Sandbox`](deploy/agent-sandbox.yaml) that restores first and saves each turn, leased so that two pods never write one workspace. [Kills mid-turn](bench/RESULTS.md#a-pod-or-its-node-lost-in-the-middle-of-a-turn) cost at most that turn ([against a volume](bench/RESULTS.md#the-same-in-an-agent-sandbox-sandbox-against-a-volume)).
 - **Many at once:** 200 clients saving at the same moment, on one service process or three, none failed or got another's files ([numbers](bench/RESULTS.md#many-clients-at-once)).
 - **Optional encryption:** with `CARRYON_SECRET`, contents and names are encrypted before they leave the machine; the store still sees the number and sizes of chunks. A store or service that gives one snapshot for another, or drops or reorders what this machine has seen, is reported; a machine new to a workspace cannot tell that the newest are being kept from it.
 
@@ -87,7 +87,7 @@ Files are cut into chunks where their content says so (in Rust, with a Python ve
 
 Against restic 0.17.3, saving and restoring the Linux kernel tree through five turns, medians of three runs:
 
-- **Saves:** every later save is quicker and sends less, with the store close by and over 200 Mbit/s. The first save is level: 28.1 s against 29.5 s over 200 Mbit/s, and with the store close by restic was quicker in two runs of the three.
+- **Saves:** every later save is quicker and sends less, with the store close by and over 200 Mbit/s. The first save is level: 28.1 s against 29.5 s over 200 Mbit/s, and close by restic was quicker in two runs of three.
 - **Restores:** onto an empty machine 6.4 s against 9.3 s (33 s against 39 s over the slow link). Over an earlier state carryon is ahead too: after a branch switch 5.1 s against 5.4 s, and 8.1 s against 10.1 s over the slow link.
 - **Memory:** no later save needs more than 176 MB (restic: 190 MB), but one that changes almost nothing needs 85 to 94 MB against 73 to 78 MB.
 
@@ -108,7 +108,7 @@ CARRYON_BOOTSTRAP_KEY=dev-key uv run carryon serve --port 58090
 
 In another terminal, with `export CARRYON_KEY=dev-key`: `uv run carryon save path/to/workspace`, then `log`, `diff @1 @-1`, `restore @1 another/folder` or `fork @1 attempt-a attempt-b`.
 
-`docker compose --profile many up -d --build --wait` runs three service processes behind nginx instead. Tests: `uv run pytest`, with `CARRYON_SERVICES=1` to include those against Postgres and the object store. To operate it: `carryon check [--data]` names the snapshots that can no longer be restored and counts what nothing needs; `/metrics` answers Prometheus when `CARRYON_METRICS_KEY` is set; each request is one log line under its `X-Request-Id`. To back up, dump the database first and copy the bucket after, with no `gc` in between; bring both back and run `carryon check`.
+With `--profile many` and `--build`, compose runs three service processes behind nginx. Tests: `uv run pytest`, with `CARRYON_SERVICES=1` to include those against Postgres and the object store. To operate it: `carryon check [--data]` names the snapshots that can no longer be restored and counts what nothing needs; `/metrics` answers Prometheus when `CARRYON_METRICS_KEY` is set; each request is one log line under its `X-Request-Id`. To back up, dump the database first and copy the bucket after, with no `gc` in between; bring both back and run `carryon check`.
 
 ## What it cannot do
 
@@ -121,6 +121,6 @@ In another terminal, with `export CARRYON_KEY=dev-key`: `uv run carryon save pat
 
 ## Related work
 
-[restic](https://restic.net) and [BorgBackup](https://www.borgbackup.org) are mature deduplicating backup programs with encryption and years of use; for backups, use them. carryon is narrower: a service with tenants in front of the object store, turns and forks as operations, and clients that never hold the store's credentials.
+[restic](https://restic.net) and [BorgBackup](https://www.borgbackup.org) are mature deduplicating backup programs with encryption; for backups, use them. carryon is narrower: a service with tenants in front of the object store, turns and forks as operations, and clients that never hold the store's credentials.
 
 Apache-2.0.
