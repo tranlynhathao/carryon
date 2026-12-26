@@ -6,96 +6,112 @@
       "tag": "14.1.1",
       "turns": 30,
       "sealed": false,
-      "sent": 2179543,
+      "sent": 2176472,
       "held": {
-        "packs": 2179543,
-        "manifests": 422211,
-        "database": 253952
+        "packs": 2176472,
+        "manifests": 45624,
+        "database": 270336
+      },
+      "gc_seconds": 0.4,
+      "keep": 5,
+      "held_after_prune": {
+        "packs": 2054584,
+        "manifests": 20861,
+        "database": 163840
       },
       "code": "before",
-      "commit": "fad119f"
+      "commit": "c369509"
     },
     {
       "repository": "https://github.com/BurntSushi/ripgrep",
       "tag": "14.1.1",
       "turns": 30,
       "sealed": true,
-      "sent": 2180026,
+      "sent": 2177319,
       "held": {
-        "packs": 2608237,
-        "manifests": 261739,
-        "database": 278528
+        "packs": 2507511,
+        "manifests": 211390,
+        "database": 303104
+      },
+      "gc_seconds": 0.4,
+      "keep": 5,
+      "held_after_prune": {
+        "packs": 2132652,
+        "manifests": 37466,
+        "database": 139264
       },
       "code": "before",
-      "commit": "fad119f"
+      "commit": "c369509"
     },
     {
       "repository": "https://github.com/BurntSushi/ripgrep",
       "tag": "14.1.1",
       "turns": 30,
       "sealed": false,
-      "sent": 2179929,
+      "sent": 2177863,
       "held": {
-        "packs": 2179929,
-        "manifests": 45845,
-        "database": 270336
+        "packs": 2177863,
+        "manifests": 45566,
+        "database": 278528
       },
+      "gc_seconds": 0.5,
       "keep": 5,
       "held_after_prune": {
-        "packs": 2057118,
-        "manifests": 20962,
-        "database": 163840
+        "packs": 1868078,
+        "manifests": 20829,
+        "database": 122880
       },
       "code": "after",
-      "commit": "e08c1bb"
+      "commit": "3771748"
     },
     {
       "repository": "https://github.com/BurntSushi/ripgrep",
       "tag": "14.1.1",
       "turns": 30,
       "sealed": true,
-      "sent": 2181902,
+      "sent": 2177277,
       "held": {
-        "packs": 2439360,
-        "manifests": 226838,
-        "database": 311296
+        "packs": 2427598,
+        "manifests": 227812,
+        "database": 327680
       },
+      "gc_seconds": 0.5,
       "keep": 5,
       "held_after_prune": {
-        "packs": 2113126,
-        "manifests": 46678,
-        "database": 163840
+        "packs": 2097880,
+        "manifests": 44632,
+        "database": 131072
       },
       "code": "after",
-      "commit": "e08c1bb"
+      "commit": "3771748"
     },
     {
       "repository": "https://github.com/BurntSushi/ripgrep",
       "tag": "14.1.1",
       "turns": 4,
       "sealed": false,
-      "sent": 1730592,
+      "sent": 1730501,
       "held": {
-        "packs": 1730592,
-        "manifests": 15335,
+        "packs": 1730501,
+        "manifests": 15294,
+        "database": 180224
+      },
+      "code": "after",
+      "commit": "3771748"
+    },
+    {
+      "repository": "https://github.com/BurntSushi/ripgrep",
+      "tag": "14.1.1",
+      "turns": 4,
+      "sealed": true,
+      "sent": 1730465,
+      "held": {
+        "packs": 1768221,
+        "manifests": 44173,
         "database": 172032
       },
       "code": "after",
-      "commit": "e08c1bb"
-    },
-    {
-      "repository": "https://github.com/BurntSushi/ripgrep",
-      "tag": "14.1.1",
-      "turns": 4,
-      "sealed": true,
-      "sent": 1730767,
-      "held": {
-        "packs": 1784309,
-        "manifests": 44205,
-        "database": 163840
-      },
-      "code": "after",
-      "commit": "e08c1bb"
+      "commit": "3771748"
     }
   ]
 }

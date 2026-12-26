@@ -35,6 +35,10 @@ class BaseGoneError(LookupError):
     """The manifest a difference was taken from was removed meanwhile."""
 
 
+class _NotNowError(Exception):
+    """A move that someone else's save or removal has got in the way of."""
+
+
 class NewerSchemaError(RuntimeError):
     """The database was changed by a later carryon, which this one does not know."""
 
@@ -516,7 +520,98 @@ class Catalog:
         except (errors.ForeignKeyViolation, errors.DeadlockDetected):
             pass  # a snapshot took one of the packs just now: nothing was removed, try next time
         with self.pool.connection() as db:
-            return [row[0] for row in db.execute("SELECT object FROM garbage LIMIT 1000")]
+            due = db.execute("SELECT object FROM garbage WHERE not_before <= now() LIMIT 1000")
+            return [row[0] for row in due]
+
+    def repackable(self, older_than: timedelta) -> list[tuple[int, list[tuple[bytes, str, int]]]]:
+        """For each tenant, the id, object and size of every pack that some snapshot holds and
+        that no save has uploaded or asked about within `older_than`, in the order written."""
+        with self.pool.connection() as db:
+            rows = db.execute(
+                "SELECT tenant, id, object, size FROM packs p WHERE created_at < now() - %s"
+                " AND EXISTS (SELECT FROM snapshot_packs s"
+                "             WHERE s.tenant = p.tenant AND s.pack = p.id)"
+                " ORDER BY tenant, created_at, id",
+                (older_than,),
+            ).fetchall()
+        found: dict[int, list[tuple[bytes, str, int]]] = {}
+        for tenant, pack, object_, size in rows:
+            found.setdefault(tenant, []).append((pack, object_, size))
+        return list(found.items())
+
+    def holders(self, tenant: int, packs: Collection[bytes]) -> list[tuple[str, str, str]]:
+        """Id, manifest object and base of every snapshot that holds one of `packs`."""
+        with self.pool.connection() as db:
+            return db.execute(
+                "SELECT id, object, base FROM snapshots WHERE tenant = %(tenant)s AND id IN"
+                " (SELECT snapshot FROM snapshot_packs"
+                "  WHERE tenant = %(tenant)s AND pack = ANY(%(packs)s))",
+                {"tenant": tenant, "packs": list(packs)},
+            ).fetchall()
+
+    def start_move(self, tenant: int, size: int) -> str:
+        """A name for a pack the service writes itself. It does not count towards a limit that the
+        move is about to get the tenant further below."""
+        name = f"{tenant}/packs/{uuid.uuid4().hex}"
+        with self.pool.connection() as db:
+            db.execute(
+                "INSERT INTO uploads (object, tenant, size) VALUES (%s, %s, %s)",
+                (name, tenant, size),
+            )
+        return name
+
+    def move(
+        self,
+        tenant: int,
+        old: list[bytes],
+        new: NewPack | None,
+        holding: list[str],
+        seen: set[str],
+        older_than: timedelta,
+        keep: timedelta,
+    ) -> bool:
+        """Put `new` in the place of the packs `old`, in one transaction: the chunks it holds are
+        found there from now on, and `holding` are the snapshots that need it. Without `new`,
+        nothing in `old` is needed. Changes nothing and says no if a save has asked about one of
+        them, or a snapshot not among `seen` has come to hold one."""
+        try:
+            with self.pool.connection() as db:
+                # Against a commit that is about to hold one of them, and a save that asks.
+                locked = db.execute(
+                    "SELECT object FROM packs WHERE tenant = %s AND id = ANY(%s)"
+                    " AND created_at < now() - %s ORDER BY id FOR UPDATE",
+                    (tenant, old, older_than),
+                ).fetchall()
+                if len(locked) != len(old):
+                    raise _NotNowError
+                now_holding = db.execute(
+                    "SELECT DISTINCT snapshot FROM snapshot_packs"
+                    " WHERE tenant = %s AND pack = ANY(%s)",
+                    (tenant, old),
+                )
+                if not seen.issuperset(row[0] for row in now_holding):
+                    raise _NotNowError
+                if new:
+                    _replace(db, tenant, old, new, holding)
+                db.execute(
+                    "DELETE FROM snapshot_packs WHERE tenant = %s AND pack = ANY(%s)", (tenant, old)
+                )
+                db.execute("DELETE FROM packs WHERE tenant = %s AND id = ANY(%s)", (tenant, old))
+                db.execute(
+                    "INSERT INTO garbage SELECT object, now() + %s FROM unnest(%s::text[])"
+                    " AS gone (object)",
+                    (keep, [row[0] for row in locked]),
+                )
+        except (_NotNowError, errors.ForeignKeyViolation, errors.DeadlockDetected):
+            if new:  # written for nothing
+                with self.pool.connection() as db:
+                    db.execute("DELETE FROM uploads WHERE object = %s", (new.object,))
+                    db.execute(
+                        "INSERT INTO garbage (object) VALUES (%s) ON CONFLICT DO NOTHING",
+                        (new.object,),
+                    )
+            return False
+        return True
 
     def totals(self) -> dict[str, int]:
         """How much of everything there is, for all tenants together."""
@@ -582,6 +677,47 @@ class Catalog:
     def removed(self, objects: list[str]) -> None:
         with self.pool.connection() as db:
             db.execute("DELETE FROM garbage WHERE object = ANY(%s)", (objects,))
+
+
+def _replace(
+    db: Connection[tuple[Any, ...]],
+    tenant: int,
+    old: list[bytes],
+    new: NewPack,
+    holding: list[str],
+) -> None:
+    """Make `new` known and point the chunks it holds, until now in `old`, at it."""
+    if not db.execute("DELETE FROM uploads WHERE object = %s", (new.object,)).rowcount:
+        raise _NotNowError  # collection took it for abandoned
+    added = db.execute(
+        "INSERT INTO packs (tenant, id, object, size) VALUES (%s, %s, %s, %s)"
+        " ON CONFLICT DO NOTHING",
+        (tenant, new.id, new.object, new.size),
+    )
+    if not added.rowcount:
+        raise _NotNowError
+    places = list(new.places.items())
+    moved = db.execute(
+        "UPDATE chunks c SET pack = %s, frame_start = n.frame_start,"
+        " frame_length = n.frame_length, chunk_offset = n.chunk_offset"
+        " FROM unnest(%s::bytea[], %s::int[], %s::int[], %s::int[])"
+        " AS n (id, frame_start, frame_length, chunk_offset)"
+        " WHERE c.tenant = %s AND c.id = n.id AND c.pack = ANY(%s)",
+        (
+            new.id,
+            [chunk for chunk, _ in places],
+            [p.start for _, p in places],
+            [p.length for _, p in places],
+            [p.offset for _, p in places],
+            tenant,
+            old,
+        ),
+    )
+    if moved.rowcount != len(places):
+        raise _NotNowError
+    db.execute(
+        "INSERT INTO snapshot_packs SELECT %s, unnest(%s::text[]), %s", (tenant, holding, new.id)
+    )
 
 
 def _keep_base(db: Connection[tuple[Any, ...]], tenant: int, base: str) -> None:

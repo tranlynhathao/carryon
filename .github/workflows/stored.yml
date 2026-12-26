@@ -1,6 +1,6 @@
 name: stored
 
-# What the store holds after 30 turns of eight projects, by the code before retention and by this.
+# What the store holds after 30 turns of eight projects and pruning to 5, by 0.2.0 and by this.
 on:
   push:
     branches: ["**"]
@@ -27,7 +27,7 @@ jobs:
           - { project: fmt, repository: fmtlib/fmt, tag: 11.1.1 }
           - { project: redis, repository: redis/redis, tag: 7.4.1 }
     env:
-      BEFORE: fad119f
+      BEFORE: c369509 # 0.2.0, which leaves packs as they are
       DATABASE_URL: postgresql://carryon:carryon-dev@127.0.0.1:55433/sizes
       S3_ENDPOINT: http://127.0.0.1:58334
       S3_ACCESS_KEY: carryon-dev
@@ -63,10 +63,10 @@ jobs:
                 '. + {code: (if $code == "HEAD" then "after" else "before" end), commit: $commit}' \
                 | tee -a stored.jsonl
           }
-          git checkout -q $BEFORE -- src
-          measure $BEFORE
-          measure $BEFORE --sealed
-          git checkout -q HEAD -- src
+          git restore --source=$BEFORE --no-overlay -- src
+          measure $BEFORE --keep 5
+          measure $BEFORE --sealed --keep 5
+          git restore --source=HEAD --no-overlay -- src
           measure HEAD --keep 5
           measure HEAD --sealed --keep 5
           measure HEAD --turns 4

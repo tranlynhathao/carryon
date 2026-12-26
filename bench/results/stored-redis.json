@@ -6,96 +6,112 @@
       "tag": "7.4.1",
       "turns": 30,
       "sealed": false,
-      "sent": 13781103,
+      "sent": 13768207,
       "held": {
-        "packs": 13781103,
-        "manifests": 2430857,
-        "database": 581632
-      },
-      "code": "before",
-      "commit": "fad119f"
-    },
-    {
-      "repository": "https://github.com/redis/redis",
-      "tag": "7.4.1",
-      "turns": 30,
-      "sealed": true,
-      "sent": 13775584,
-      "held": {
-        "packs": 16213929,
-        "manifests": 1729445,
-        "database": 622592
-      },
-      "code": "before",
-      "commit": "fad119f"
-    },
-    {
-      "repository": "https://github.com/redis/redis",
-      "tag": "7.4.1",
-      "turns": 30,
-      "sealed": false,
-      "sent": 13774854,
-      "held": {
-        "packs": 13774854,
-        "manifests": 189155,
+        "packs": 13768207,
+        "manifests": 188758,
         "database": 598016
       },
+      "gc_seconds": 0.4,
       "keep": 5,
       "held_after_prune": {
-        "packs": 13054221,
-        "manifests": 110526,
+        "packs": 13049463,
+        "manifests": 110466,
         "database": 483328
       },
-      "code": "after",
-      "commit": "e08c1bb"
+      "code": "before",
+      "commit": "c369509"
     },
     {
       "repository": "https://github.com/redis/redis",
       "tag": "7.4.1",
       "turns": 30,
       "sealed": true,
-      "sent": 13779288,
+      "sent": 13776982,
       "held": {
-        "packs": 14912186,
-        "manifests": 521382,
-        "database": 679936
+        "packs": 14872698,
+        "manifests": 467985,
+        "database": 688128
       },
+      "gc_seconds": 0.4,
       "keep": 5,
       "held_after_prune": {
-        "packs": 13456014,
-        "manifests": 84887,
+        "packs": 13450392,
+        "manifests": 85803,
         "database": 499712
       },
+      "code": "before",
+      "commit": "c369509"
+    },
+    {
+      "repository": "https://github.com/redis/redis",
+      "tag": "7.4.1",
+      "turns": 30,
+      "sealed": false,
+      "sent": 13833022,
+      "held": {
+        "packs": 13833022,
+        "manifests": 189120,
+        "database": 606208
+      },
+      "gc_seconds": 0.7,
+      "keep": 5,
+      "held_after_prune": {
+        "packs": 9125020,
+        "manifests": 110526,
+        "database": 401408
+      },
       "code": "after",
-      "commit": "e08c1bb"
+      "commit": "3771748"
+    },
+    {
+      "repository": "https://github.com/redis/redis",
+      "tag": "7.4.1",
+      "turns": 30,
+      "sealed": true,
+      "sent": 13825965,
+      "held": {
+        "packs": 15034233,
+        "manifests": 473925,
+        "database": 688128
+      },
+      "gc_seconds": 0.6,
+      "keep": 5,
+      "held_after_prune": {
+        "packs": 11871099,
+        "manifests": 84248,
+        "database": 458752
+      },
+      "code": "after",
+      "commit": "3771748"
     },
     {
       "repository": "https://github.com/redis/redis",
       "tag": "7.4.1",
       "turns": 4,
       "sealed": false,
-      "sent": 8987288,
+      "sent": 8985757,
       "held": {
-        "packs": 8987288,
-        "manifests": 80514,
-        "database": 450560
+        "packs": 8985757,
+        "manifests": 80295,
+        "database": 458752
       },
       "code": "after",
-      "commit": "e08c1bb"
+      "commit": "3771748"
     },
     {
       "repository": "https://github.com/redis/redis",
       "tag": "7.4.1",
       "turns": 4,
       "sealed": true,
-      "sent": 8987558,
+      "sent": 9040358,
       "held": {
-        "packs": 9271542,
-        "manifests": 74053,
-        "database": 450560
+        "packs": 9275196,
+        "manifests": 72750,
+        "database": 458752
       },
       "code": "after",
-      "commit": "e08c1bb"
+      "commit": "3771748"
     }
   ]
 }

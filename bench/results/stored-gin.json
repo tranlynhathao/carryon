@@ -6,96 +6,112 @@
       "tag": "v1.10.0",
       "turns": 30,
       "sealed": false,
-      "sent": 1107136,
+      "sent": 1105985,
       "held": {
-        "packs": 1107136,
-        "manifests": 238044,
-        "database": 237568
-      },
-      "code": "before",
-      "commit": "fad119f"
-    },
-    {
-      "repository": "https://github.com/gin-gonic/gin",
-      "tag": "v1.10.0",
-      "turns": 30,
-      "sealed": true,
-      "sent": 1107767,
-      "held": {
-        "packs": 1353193,
-        "manifests": 161405,
+        "packs": 1105985,
+        "manifests": 35926,
         "database": 253952
       },
-      "code": "before",
-      "commit": "fad119f"
-    },
-    {
-      "repository": "https://github.com/gin-gonic/gin",
-      "tag": "v1.10.0",
-      "turns": 30,
-      "sealed": false,
-      "sent": 1107076,
-      "held": {
-        "packs": 1107076,
-        "manifests": 35921,
-        "database": 253952
-      },
+      "gc_seconds": 0.3,
       "keep": 5,
       "held_after_prune": {
-        "packs": 956293,
-        "manifests": 14613,
+        "packs": 955502,
+        "manifests": 14623,
         "database": 139264
       },
-      "code": "after",
-      "commit": "e08c1bb"
+      "code": "before",
+      "commit": "c369509"
     },
     {
       "repository": "https://github.com/gin-gonic/gin",
       "tag": "v1.10.0",
       "turns": 30,
       "sealed": true,
-      "sent": 1106658,
+      "sent": 1106153,
       "held": {
-        "packs": 1312269,
-        "manifests": 148982,
+        "packs": 1315065,
+        "manifests": 148021,
         "database": 270336
       },
+      "gc_seconds": 0.3,
       "keep": 5,
       "held_after_prune": {
-        "packs": 993804,
-        "manifests": 24460,
+        "packs": 993923,
+        "manifests": 23427,
         "database": 122880
       },
+      "code": "before",
+      "commit": "c369509"
+    },
+    {
+      "repository": "https://github.com/gin-gonic/gin",
+      "tag": "v1.10.0",
+      "turns": 30,
+      "sealed": false,
+      "sent": 1106454,
+      "held": {
+        "packs": 1106454,
+        "manifests": 35966,
+        "database": 262144
+      },
+      "gc_seconds": 0.4,
+      "keep": 5,
+      "held_after_prune": {
+        "packs": 840414,
+        "manifests": 14626,
+        "database": 98304
+      },
       "code": "after",
-      "commit": "e08c1bb"
+      "commit": "3771748"
+    },
+    {
+      "repository": "https://github.com/gin-gonic/gin",
+      "tag": "v1.10.0",
+      "turns": 30,
+      "sealed": true,
+      "sent": 1106744,
+      "held": {
+        "packs": 1287784,
+        "manifests": 158443,
+        "database": 294912
+      },
+      "gc_seconds": 0.3,
+      "keep": 5,
+      "held_after_prune": {
+        "packs": 990023,
+        "manifests": 23499,
+        "database": 114688
+      },
+      "code": "after",
+      "commit": "3771748"
     },
     {
       "repository": "https://github.com/gin-gonic/gin",
       "tag": "v1.10.0",
       "turns": 4,
       "sealed": false,
-      "sent": 768615,
+      "sent": 768689,
       "held": {
-        "packs": 768615,
-        "manifests": 10091,
-        "database": 147456
+        "packs": 768689,
+        "manifests": 10060,
+        "database": 155648
       },
       "code": "after",
-      "commit": "e08c1bb"
+      "commit": "3771748"
     },
     {
       "repository": "https://github.com/gin-gonic/gin",
       "tag": "v1.10.0",
       "turns": 4,
       "sealed": true,
-      "sent": 768656,
+      "sent": 768716,
       "held": {
-        "packs": 805667,
-        "manifests": 27506,
-        "database": 139264
+        "packs": 805736,
+        "manifests": 23258,
+        "database": 155648
       },
       "code": "after",
-      "commit": "e08c1bb"
+      "commit": "3771748"
     }
   ]
 }

@@ -14,6 +14,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 from pathlib import Path
 
@@ -99,7 +100,13 @@ def main() -> None:
             from carryon.retention import prune
 
             prune(service, remote, args.keep)
-            subprocess.run(["carryon", "gc", "--older-than", "0"], check=True, stdout=sys.stderr)
+            gc = ["carryon", "gc", "--older-than", "0"]
+            asked = subprocess.run([*gc, "--help"], check=True, capture_output=True, text=True)
+            if "--keep-moved" in asked.stdout:  # an earlier carryon removes what it moved at once
+                gc += ["--keep-moved", "0"]
+            start = time.perf_counter()
+            subprocess.run(gc, check=True, stdout=sys.stderr)
+            record["gc_seconds"] = round(time.perf_counter() - start, 1)
             record |= {"keep": args.keep, "held_after_prune": held()}
         print(json.dumps(record))
 

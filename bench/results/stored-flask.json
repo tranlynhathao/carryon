@@ -6,96 +6,112 @@
       "tag": "3.1.0",
       "turns": 30,
       "sealed": false,
-      "sent": 3709400,
+      "sent": 3713544,
       "held": {
-        "packs": 3709400,
-        "manifests": 476960,
-        "database": 262144
-      },
-      "code": "before",
-      "commit": "fad119f"
-    },
-    {
-      "repository": "https://github.com/pallets/flask",
-      "tag": "3.1.0",
-      "turns": 30,
-      "sealed": true,
-      "sent": 3709536,
-      "held": {
-        "packs": 4192834,
-        "manifests": 307163,
+        "packs": 3713544,
+        "manifests": 72858,
         "database": 278528
       },
-      "code": "before",
-      "commit": "fad119f"
-    },
-    {
-      "repository": "https://github.com/pallets/flask",
-      "tag": "3.1.0",
-      "turns": 30,
-      "sealed": false,
-      "sent": 3708042,
-      "held": {
-        "packs": 3708042,
-        "manifests": 73232,
-        "database": 278528
-      },
+      "gc_seconds": 0.4,
       "keep": 5,
       "held_after_prune": {
-        "packs": 3345170,
-        "manifests": 31101,
+        "packs": 3350362,
+        "manifests": 30945,
         "database": 155648
       },
-      "code": "after",
-      "commit": "e08c1bb"
+      "code": "before",
+      "commit": "c369509"
     },
     {
       "repository": "https://github.com/pallets/flask",
       "tag": "3.1.0",
       "turns": 30,
       "sealed": true,
-      "sent": 3708981,
+      "sent": 3710279,
       "held": {
-        "packs": 4094304,
-        "manifests": 204140,
+        "packs": 4134753,
+        "manifests": 205583,
         "database": 303104
       },
+      "gc_seconds": 0.4,
       "keep": 5,
       "held_after_prune": {
-        "packs": 3421240,
-        "manifests": 38983,
+        "packs": 3425375,
+        "manifests": 45191,
         "database": 188416
       },
-      "code": "after",
-      "commit": "e08c1bb"
+      "code": "before",
+      "commit": "c369509"
     },
     {
       "repository": "https://github.com/pallets/flask",
       "tag": "3.1.0",
-      "turns": 4,
+      "turns": 30,
       "sealed": false,
-      "sent": 2710037,
+      "sent": 3714824,
       "held": {
-        "packs": 2710037,
-        "manifests": 20018,
+        "packs": 3714824,
+        "manifests": 73199,
+        "database": 286720
+      },
+      "gc_seconds": 0.5,
+      "keep": 5,
+      "held_after_prune": {
+        "packs": 2901006,
+        "manifests": 31074,
+        "database": 131072
+      },
+      "code": "after",
+      "commit": "3771748"
+    },
+    {
+      "repository": "https://github.com/pallets/flask",
+      "tag": "3.1.0",
+      "turns": 30,
+      "sealed": true,
+      "sent": 3714493,
+      "held": {
+        "packs": 4201691,
+        "manifests": 193674,
+        "database": 311296
+      },
+      "gc_seconds": 0.5,
+      "keep": 5,
+      "held_after_prune": {
+        "packs": 3430958,
+        "manifests": 37943,
         "database": 172032
       },
       "code": "after",
-      "commit": "e08c1bb"
+      "commit": "3771748"
+    },
+    {
+      "repository": "https://github.com/pallets/flask",
+      "tag": "3.1.0",
+      "turns": 4,
+      "sealed": false,
+      "sent": 2714903,
+      "held": {
+        "packs": 2714903,
+        "manifests": 19959,
+        "database": 180224
+      },
+      "code": "after",
+      "commit": "3771748"
     },
     {
       "repository": "https://github.com/pallets/flask",
       "tag": "3.1.0",
       "turns": 4,
       "sealed": true,
-      "sent": 2709899,
+      "sent": 2714762,
       "held": {
-        "packs": 2763368,
-        "manifests": 35537,
-        "database": 180224
+        "packs": 2774426,
+        "manifests": 35526,
+        "database": 188416
       },
       "code": "after",
-      "commit": "e08c1bb"
+      "commit": "3771748"
     }
   ]
 }

@@ -6,96 +6,112 @@
       "tag": "11.1.1",
       "turns": 30,
       "sealed": false,
-      "sent": 2514132,
+      "sent": 2513582,
       "held": {
-        "packs": 2514132,
-        "manifests": 269133,
-        "database": 204800
-      },
-      "code": "before",
-      "commit": "fad119f"
-    },
-    {
-      "repository": "https://github.com/fmtlib/fmt",
-      "tag": "11.1.1",
-      "turns": 30,
-      "sealed": true,
-      "sent": 2514880,
-      "held": {
-        "packs": 2791421,
-        "manifests": 174495,
-        "database": 229376
-      },
-      "code": "before",
-      "commit": "fad119f"
-    },
-    {
-      "repository": "https://github.com/fmtlib/fmt",
-      "tag": "11.1.1",
-      "turns": 30,
-      "sealed": false,
-      "sent": 2508472,
-      "held": {
-        "packs": 2508472,
-        "manifests": 29154,
+        "packs": 2513582,
+        "manifests": 29247,
         "database": 221184
       },
+      "gc_seconds": 0.4,
       "keep": 5,
       "held_after_prune": {
-        "packs": 2001385,
-        "manifests": 12773,
+        "packs": 2007648,
+        "manifests": 12757,
         "database": 114688
       },
-      "code": "after",
-      "commit": "e08c1bb"
+      "code": "before",
+      "commit": "c369509"
     },
     {
       "repository": "https://github.com/fmtlib/fmt",
       "tag": "11.1.1",
       "turns": 30,
       "sealed": true,
-      "sent": 2516072,
+      "sent": 2513872,
       "held": {
-        "packs": 2793374,
-        "manifests": 142181,
-        "database": 245760
+        "packs": 2790635,
+        "manifests": 169655,
+        "database": 237568
       },
+      "gc_seconds": 0.4,
       "keep": 5,
       "held_after_prune": {
-        "packs": 2054559,
-        "manifests": 29626,
+        "packs": 2053475,
+        "manifests": 29649,
         "database": 90112
       },
+      "code": "before",
+      "commit": "c369509"
+    },
+    {
+      "repository": "https://github.com/fmtlib/fmt",
+      "tag": "11.1.1",
+      "turns": 30,
+      "sealed": false,
+      "sent": 2513489,
+      "held": {
+        "packs": 2513489,
+        "manifests": 29089,
+        "database": 229376
+      },
+      "gc_seconds": 0.4,
+      "keep": 5,
+      "held_after_prune": {
+        "packs": 1970557,
+        "manifests": 12734,
+        "database": 98304
+      },
       "code": "after",
-      "commit": "e08c1bb"
+      "commit": "3771748"
+    },
+    {
+      "repository": "https://github.com/fmtlib/fmt",
+      "tag": "11.1.1",
+      "turns": 30,
+      "sealed": true,
+      "sent": 2513275,
+      "held": {
+        "packs": 2790312,
+        "manifests": 150803,
+        "database": 253952
+      },
+      "gc_seconds": 0.4,
+      "keep": 5,
+      "held_after_prune": {
+        "packs": 2053351,
+        "manifests": 30919,
+        "database": 106496
+      },
+      "code": "after",
+      "commit": "3771748"
     },
     {
       "repository": "https://github.com/fmtlib/fmt",
       "tag": "11.1.1",
       "turns": 4,
       "sealed": false,
-      "sent": 1879543,
+      "sent": 1879440,
       "held": {
-        "packs": 1879543,
+        "packs": 1879440,
         "manifests": 10307,
-        "database": 147456
+        "database": 155648
       },
       "code": "after",
-      "commit": "e08c1bb"
+      "commit": "3771748"
     },
     {
       "repository": "https://github.com/fmtlib/fmt",
       "tag": "11.1.1",
       "turns": 4,
       "sealed": true,
-      "sent": 1879618,
+      "sent": 1879500,
       "held": {
-        "packs": 1919840,
-        "manifests": 20462,
+        "packs": 1924304,
+        "manifests": 29526,
         "database": 147456
       },
       "code": "after",
-      "commit": "e08c1bb"
+      "commit": "3771748"
     }
   ]
 }

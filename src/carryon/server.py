@@ -346,26 +346,32 @@ def create_app(settings: Settings, *, bootstrap_key: str = "") -> Starlette:
         smaller = _difference(store, of, raw, len(body)) if of else None
         # Room for the whole of it, which is what is written if the base goes meanwhile.
         catalog.expect(tenant, name, len(body))
+        needed = checking.result()
         for kept, on in [(smaller, of), (body, "")] if smaller else [(body, "")]:
             store.write(name, kept)
-            try:
-                catalog.commit(
-                    tenant,
-                    workspace,
-                    snapshot,
-                    manifest,
-                    name,
-                    checking.result(),
-                    parent=parent,
-                    note=note,
-                    tree=tree,
-                    stored=len(kept),
-                    fence=fence,
-                    base=on,
-                )
-                break
-            except BaseGoneError:  # deleted this moment: store it whole
-                continue
+            for left in (2, 1, 0):
+                try:
+                    catalog.commit(
+                        tenant,
+                        workspace,
+                        snapshot,
+                        manifest,
+                        name,
+                        needed,
+                        parent=parent,
+                        note=note,
+                        tree=tree,
+                        stored=len(kept),
+                        fence=fence,
+                        base=on,
+                    )
+                    return Committed(snapshot)
+                except BaseGoneError:  # deleted this moment: store it whole
+                    break
+                except MissingChunksError:  # a pack was written again this moment: look again
+                    if not left:
+                        raise
+                    needed = catalog.check(tenant, manifest)
         return Committed(snapshot)
 
     def take_lease(tenant: int, request: Request, _: bytes) -> object:

@@ -143,20 +143,20 @@ To repeat it: run the `projects-benchmark` workflow, or `uv run python bench/pro
 
 <!-- stored -->
 
-`bench/stored.py` on a GitHub runner: 30 commits of each project saved as 30 turns after a first save, without builds. MB of objects and of the database, after `VACUUM FULL`. Before is commit `fad119f`, which kept every manifest whole. Pruned: `carryon prune --keep-last 5`, then `carryon gc`.
+`bench/stored.py` on a GitHub runner: 30 commits of each project saved as 30 turns after a first save, without builds, then `carryon prune --keep-last 5` and `carryon gc`. MB of objects and of the database, after `VACUUM FULL`. 0.2.0 is commit `c369509`, whose `gc` leaves packs as they are. Saved afresh: those five states alone, as a store that never held the others.
 
-| project | before | after | encrypted: before | after | encrypted, pruned to 5 | those 5 saved afresh |
+| project | 0.2.0 | repacked | saved afresh | encrypted: 0.2.0 | repacked | saved afresh |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [axios](results/stored-axios.json) | 8.5 | 8.0 | 8.9 | 8.5 | 7.1 | 6.5 |
-| [django](results/stored-django.json) | 44.6 | 34.8 | 51.1 | 35.9 | 34.0 | 28.9 |
-| [express](results/stored-express.json) | 4.0 | 3.6 | 4.5 | 4.2 | 3.1 | 2.3 |
-| [flask](results/stored-flask.json) | 4.4 | 4.1 | 4.8 | 4.6 | 3.6 | 3.0 |
-| [fmt](results/stored-fmt.json) | 3.0 | 2.8 | 3.2 | 3.2 | 2.2 | 2.1 |
-| [gin](results/stored-gin.json) | 1.6 | 1.4 | 1.8 | 1.7 | 1.1 | 1.0 |
-| [redis](results/stored-redis.json) | 16.8 | 14.6 | 18.6 | 16.1 | 14.0 | 9.8 |
-| [ripgrep](results/stored-ripgrep.json) | 2.9 | 2.5 | 3.1 | 3.0 | 2.3 | 2.0 |
+| [axios](results/stored-axios.json) | 7.0 | 6.8 | 6.4 | 7.1 | 7.1 | 6.5 |
+| [django](results/stored-django.json) | 33.5 | 29.0 | 28.6 | 33.6 | 29.0 | 29.1 |
+| [express](results/stored-express.json) | 2.9 | 2.4 | 2.2 | 3.1 | 3.0 | 2.3 |
+| [flask](results/stored-flask.json) | 3.5 | 3.1 | 2.9 | 3.7 | 3.6 | 3.0 |
+| [fmt](results/stored-fmt.json) | 2.1 | 2.1 | 2.0 | 2.2 | 2.2 | 2.1 |
+| [gin](results/stored-gin.json) | 1.1 | 1.0 | 0.9 | 1.1 | 1.1 | 1.0 |
+| [redis](results/stored-redis.json) | 13.6 | 9.6 | 9.5 | 14.0 | 12.4 | 9.8 |
+| [ripgrep](results/stored-ripgrep.json) | 2.2 | 2.0 | 1.9 | 2.3 | 2.3 | 2.0 |
 
-Pruning leaves 4 to 43 % more than saving those five turns alone would have: a pack stays while one of its chunks is needed, and nothing repacks.
+Left over a fresh store: 4 to 43 % with 0.2.0, 1 to 6 % repacked; encrypted 3 to 43 % and 0 to 30 %. The service cannot open what a client encrypted, so of such a pack it can only leave out whole frames. `gc` took at most 0.8 s here.
 
 <!-- /stored -->
 

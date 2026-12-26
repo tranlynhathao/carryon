@@ -6,96 +6,112 @@
       "tag": "v5.0.1",
       "turns": 30,
       "sealed": false,
-      "sent": 3188286,
+      "sent": 3187412,
       "held": {
-        "packs": 3188286,
-        "manifests": 554206,
-        "database": 303104
+        "packs": 3187412,
+        "manifests": 130564,
+        "database": 319488
+      },
+      "gc_seconds": 0.5,
+      "keep": 5,
+      "held_after_prune": {
+        "packs": 2681550,
+        "manifests": 38423,
+        "database": 204800
       },
       "code": "before",
-      "commit": "fad119f"
+      "commit": "c369509"
     },
     {
       "repository": "https://github.com/expressjs/express",
       "tag": "v5.0.1",
       "turns": 30,
       "sealed": true,
-      "sent": 3189220,
+      "sent": 3187902,
       "held": {
-        "packs": 3750757,
-        "manifests": 380161,
-        "database": 335872
+        "packs": 3635964,
+        "manifests": 210821,
+        "database": 376832
+      },
+      "gc_seconds": 0.5,
+      "keep": 5,
+      "held_after_prune": {
+        "packs": 2783811,
+        "manifests": 37292,
+        "database": 229376
       },
       "code": "before",
-      "commit": "fad119f"
+      "commit": "c369509"
     },
     {
       "repository": "https://github.com/expressjs/express",
       "tag": "v5.0.1",
       "turns": 30,
       "sealed": false,
-      "sent": 3187290,
+      "sent": 3186849,
       "held": {
-        "packs": 3187290,
-        "manifests": 130383,
-        "database": 319488
+        "packs": 3186849,
+        "manifests": 130561,
+        "database": 327680
       },
+      "gc_seconds": 0.6,
       "keep": 5,
       "held_after_prune": {
-        "packs": 2681527,
-        "manifests": 38345,
+        "packs": 2164550,
+        "manifests": 38357,
+        "database": 163840
+      },
+      "code": "after",
+      "commit": "3771748"
+    },
+    {
+      "repository": "https://github.com/expressjs/express",
+      "tag": "v5.0.1",
+      "turns": 30,
+      "sealed": true,
+      "sent": 3188457,
+      "held": {
+        "packs": 3680431,
+        "manifests": 180279,
+        "database": 376832
+      },
+      "gc_seconds": 0.6,
+      "keep": 5,
+      "held_after_prune": {
+        "packs": 2760445,
+        "manifests": 37445,
+        "database": 221184
+      },
+      "code": "after",
+      "commit": "3771748"
+    },
+    {
+      "repository": "https://github.com/expressjs/express",
+      "tag": "v5.0.1",
+      "turns": 4,
+      "sealed": false,
+      "sent": 2018004,
+      "held": {
+        "packs": 2018004,
+        "manifests": 19598,
+        "database": 196608
+      },
+      "code": "after",
+      "commit": "3771748"
+    },
+    {
+      "repository": "https://github.com/expressjs/express",
+      "tag": "v5.0.1",
+      "turns": 4,
+      "sealed": true,
+      "sent": 2018049,
+      "held": {
+        "packs": 2100928,
+        "manifests": 22477,
         "database": 204800
       },
       "code": "after",
-      "commit": "e08c1bb"
-    },
-    {
-      "repository": "https://github.com/expressjs/express",
-      "tag": "v5.0.1",
-      "turns": 30,
-      "sealed": true,
-      "sent": 3186663,
-      "held": {
-        "packs": 3668982,
-        "manifests": 201587,
-        "database": 376832
-      },
-      "keep": 5,
-      "held_after_prune": {
-        "packs": 2791421,
-        "manifests": 38117,
-        "database": 229376
-      },
-      "code": "after",
-      "commit": "e08c1bb"
-    },
-    {
-      "repository": "https://github.com/expressjs/express",
-      "tag": "v5.0.1",
-      "turns": 4,
-      "sealed": false,
-      "sent": 2018192,
-      "held": {
-        "packs": 2018192,
-        "manifests": 19620,
-        "database": 188416
-      },
-      "code": "after",
-      "commit": "e08c1bb"
-    },
-    {
-      "repository": "https://github.com/expressjs/express",
-      "tag": "v5.0.1",
-      "turns": 4,
-      "sealed": true,
-      "sent": 2019450,
-      "held": {
-        "packs": 2110819,
-        "manifests": 32747,
-        "database": 188416
-      },
-      "code": "after",
-      "commit": "e08c1bb"
+      "commit": "3771748"
     }
   ]
 }

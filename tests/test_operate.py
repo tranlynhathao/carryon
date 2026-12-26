@@ -93,7 +93,7 @@ def test_a_database_from_before_versions_is_brought_up_to_date(fresh: Settings) 
         catalog.migrate()  # nothing left to do
         with pool.connection() as db:
             applied = db.execute("SELECT version FROM schema_version ORDER BY version").fetchall()
-            assert applied == [(1,), (2,), (3,)]
+            assert applied == [(1,), (2,), (3,), (4,)]
             db.execute("SELECT parent, note, tree, stored FROM snapshots")
             assert db.execute("SELECT count(*) FROM tenants").fetchone() == (1,)
             db.execute("INSERT INTO schema_version (version) VALUES (99)")
