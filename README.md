@@ -78,9 +78,9 @@ Files are cut into chunks where their content says so (in Rust, with a Python ve
 - **Turns:** every save has a parent and a note; `log`, `diff`, `restore @3`, and `fork` into workspaces that share their chunks.
 - **The same files back:** links, modes, times, empty folders, sparse files and names that are not text, checked by property tests on random trees.
 - **All or nothing:** a restore builds the new tree beside the folder and swaps it in; killed half-way, it leaves the old tree or the new one.
-- **Untrusted workspaces:** a snapshot cannot write outside its folder, sizes are bounded, chunks are checked against their BLAKE3 hash, and nothing is deduplicated between tenants.
+- **Untrusted workspaces:** a snapshot cannot write outside its folder, sizes are bounded, chunks are checked against their BLAKE3 hash, and nothing is deduplicated between tenants. Each tenant has limits on storage and on requests a second (`CARRYON_QUOTA_BYTES`, `CARRYON_RATE`).
+- **On Kubernetes:** a [chart](deploy/chart) for the service and a [pod](deploy/agent-pod.yaml) that restores before the agent starts and saves after each turn, under a lease so that two pods never write one workspace. [Pods and nodes killed mid-turn](bench/RESULTS.md#a-pod-or-its-node-lost-in-the-middle-of-a-turn) cost at most the turn in progress.
 - **Many at once:** 200 clients saving at the same moment, on one service process or three, none failed or got another's files, also with one process of the three killed mid-save ([numbers](bench/RESULTS.md#many-clients-at-once)).
-- **Limits per tenant:** storage (`CARRYON_QUOTA_BYTES`) and requests a second (`CARRYON_RATE`), counted for all service processes together.
 - **Optional encryption:** with `CARRYON_SECRET`, contents and names are encrypted before they leave the machine; the store still sees the number and sizes of chunks. A store or service that gives one snapshot for another, or drops or reorders what this machine has seen, is reported; a machine new to a workspace cannot tell that the newest are being kept from it.
 
 ## Measured

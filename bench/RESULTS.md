@@ -17,6 +17,11 @@
 
 <!-- /handover -->
 
+## A pod or its node lost in the middle of a turn
+
+<!-- kubernetes -->
+<!-- /kubernetes -->
+
 ## Saving and restoring, against restic and tar | zstd
 
 <!-- bench -->

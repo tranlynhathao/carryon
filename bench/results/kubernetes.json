@@ -1,0 +1,74 @@
+{
+ "seed": 528306,
+ "kubernetes": "v1.37.0",
+ "turns": 40,
+ "kills": [
+  {
+   "how": "delete",
+   "done_before": 3,
+   "restored": 3,
+   "turns_remembered": 3,
+   "turns_lost": 0,
+   "seconds_to_go_on": 3.4
+  },
+  {
+   "how": "force",
+   "done_before": 6,
+   "restored": 6,
+   "turns_remembered": 6,
+   "turns_lost": 0,
+   "seconds_to_go_on": 2.8
+  },
+  {
+   "how": "node",
+   "done_before": 8,
+   "restored": 8,
+   "turns_remembered": 8,
+   "turns_lost": 0,
+   "seconds_to_go_on": 58.8
+  },
+  {
+   "how": "delete",
+   "done_before": 10,
+   "restored": 10,
+   "turns_remembered": 10,
+   "turns_lost": 0,
+   "seconds_to_go_on": 2.8
+  },
+  {
+   "how": "force",
+   "done_before": 12,
+   "restored": 12,
+   "turns_remembered": 12,
+   "turns_lost": 0,
+   "seconds_to_go_on": 2.7
+  },
+  {
+   "how": "node",
+   "done_before": 14,
+   "restored": 14,
+   "turns_remembered": 14,
+   "turns_lost": 0,
+   "seconds_to_go_on": 60.5
+  },
+  {
+   "how": "cut off",
+   "done_before": 16,
+   "restored": 16,
+   "turns_remembered": 16,
+   "turns_lost": 0,
+   "seconds_to_go_on": 57.6
+  },
+  {
+   "how": "cut off",
+   "done_before": 19,
+   "restored": 19,
+   "turns_remembered": 19,
+   "turns_lost": 0,
+   "seconds_to_go_on": 64.8
+  }
+ ],
+ "writes_refused": 2,
+ "contents": "all 40 steps and 300 files as written",
+ "check": "86 snapshots, 172 packs of 575.9 kB, 174 chunks read and hashed\nnot needed: 2 packs of 12.8 kB, 0 objects waiting to be removed, 0 objects of 0 B that nothing refers to"
+}

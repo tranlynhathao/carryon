@@ -3,6 +3,7 @@
 python bench/report.py bench/results/linux-kernel-*.json
 python bench/report.py bench/results/mounted-*.json
 python bench/report.py bench/results/handover-*.json
+python bench/report.py bench/results/kubernetes.json
 
 Each file is one run; every number shown is the median of the runs.
 """
@@ -249,11 +250,46 @@ def render_handover(runs: list[dict[str, object]], sources: list[str]) -> str:
     )
 
 
+def render_kubernetes(runs: list[dict[str, object]], sources: list[str]) -> str:
+    ways = {
+        "delete": "`kubectl delete pod`",
+        "force": "`kubectl delete pod --force --grace-period=0`",
+        "node": "the node's container killed (`docker kill`)",
+        "cut off": "the node silent, and back once another has taken over",
+    }
+    run, source = runs[0], sources[0]
+    kills: list[Row] = run["kills"]  # type: ignore[assignment]
+    lines = []
+    for how, label in ways.items():
+        of = [k for k in kills if k["how"] == how]
+        seconds = [float(k["seconds_to_go_on"]) for k in of]
+        spent = f"{min(seconds):.0f} to {max(seconds):.0f} s"
+        lines.append([label, str(len(of)), f"{sum(int(k['turns_lost']) for k in of)}", spent])
+    back = [int(k["refused_once_it_was_back"]) for k in kills if "refused_once_it_was_back" in k]
+    head = ["how the pod is taken", "times", "finished turns lost", "until the successor goes on"]
+    return "\n\n".join(
+        [
+            "`deploy/test/chaos.py` on a kind cluster on a GitHub runner (Kubernetes "
+            f"{run['kubernetes']}, one control plane and two workers): the service from the chart, "
+            "and the pod of `deploy/agent-pod.yaml` with a stand-in for the agent that does "
+            f"{run['turns']} turns of 6 s. It is taken away {len(kills)} times, at random moments "
+            f"of a turn. [Raw data]({source}), one run.",
+            table(head, lines),
+            f"In the end: {run['contents']}. Of the {len(back)} silent pods that came back, the "
+            f"service refused {sum(1 for n in back if n)} ({sum(back)} requests answered 423 "
+            "Locked). A lost node takes Kubernetes about a minute to notice and give up; a "
+            "deleted pod is replaced in seconds.",
+        ]
+    )
+
+
 def main() -> None:
     sources = [Path(name) for name in sys.argv[1:]]
     runs = [json.loads(source.read_text()) for source in sources]
     here = [source.resolve().relative_to(RESULTS.parent.resolve()).as_posix() for source in sources]
-    if "agent" in runs[0]:
+    if "kills" in runs[0]:
+        (start, end), how = ("<!-- kubernetes -->", "<!-- /kubernetes -->"), render_kubernetes
+    elif "agent" in runs[0]:
         (start, end), how = ("<!-- handover -->", "<!-- /handover -->"), render_handover
     elif "project" in runs[0]:
         (start, end), how = ("<!-- projects -->", "<!-- /projects -->"), render_projects

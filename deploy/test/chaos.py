@@ -107,6 +107,12 @@ def work_until(pod: str, turn: int) -> None:
     until(f"turn {turn}", lambda: True if last_done(pod) >= turn else None)
 
 
+def refusals() -> int:
+    """How often the service has said 423 Locked, to a commit or to a lease."""
+    service = kubectl("logs", "-l", "app=carryon", "--tail=-1", "--max-log-requests=10")
+    return len(re.findall(r"operation=(?:commit|take_lease) status=423", service))
+
+
 def next_after(pod: str) -> tuple[str, str, tuple[int, int]]:
     return until("a successor", lambda: successor(pod))
 
@@ -146,15 +152,18 @@ def main() -> None:
             "turns_lost": max(0, before - restored),
             "seconds_to_go_on": round(time.monotonic() - start, 1),
         }
-        print(json.dumps(kill), flush=True)
         kills.append(kill)
         if how == "node":
             run("docker", "start", node)
             ready(node)
         elif how == "cut off":
             work_until(new, restored + 1)
+            refused = refusals()
             run("docker", "unpause", node)
             ready(node)
+            time.sleep(20)  # the old sidecar renews its lease every 10 s
+            kill["refused_once_it_was_back"] = refusals() - refused
+        print(json.dumps(kill), flush=True)
         pod, node, done = new, new_node, restored
 
     work_until(pod, STEPS)
@@ -162,13 +171,12 @@ def main() -> None:
     sidecar = ["exec", pod, "-c", "sidecar", "--"]
     kubectl(*sidecar, "carryon", "restore", "@-1", "/tmp/check")
     contents = kubectl(*sidecar, "python", "-c", CHECK, "/tmp/check").strip()
-    service = kubectl("logs", "-l", "app=carryon", "--tail=-1", "--max-log-requests=10")
     record = {
         "seed": args.seed,
         "kubernetes": json.loads(kubectl("version", "-o", "json"))["serverVersion"]["gitVersion"],
         "turns": STEPS,
         "kills": kills,
-        "writes_refused": len(re.findall(r"operation=(?:commit|take_lease) status=423", service)),
+        "refused": refusals(),
         "contents": contents,
         "check": kubectl("exec", "deploy/carryon", "--", "carryon", "check", "--data").strip(),
     }
